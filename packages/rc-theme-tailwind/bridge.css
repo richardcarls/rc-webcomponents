@@ -232,6 +232,17 @@
     --rc-progress-value-color: var(--color-slate-600, GrayText);
   }
 
+  .rc-theme-tailwind rc-meter,
+  :host(.rc-theme-tailwind) rc-meter {
+    --rc-meter-suboptimal-fill-background: var(
+      --color-amber-600,
+      light-dark(oklch(66.6% 0.179 58.318), oklch(76.9% 0.188 70.08))
+    );
+    --rc-meter-poor-fill-background: var(--tailwind-error);
+    --rc-meter-mark-color: var(--tailwind-on-surface-muted, CanvasText);
+    --rc-meter-mark-label-color: var(--tailwind-on-surface-muted, GrayText);
+  }
+
   .rc-theme-tailwind rc-bottom-sheet,
   :host(.rc-theme-tailwind) rc-bottom-sheet {
     --rc-bottom-sheet-bg: var(--color-white, Canvas);

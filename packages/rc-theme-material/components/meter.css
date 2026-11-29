@@ -1,0 +1,30 @@
+@layer rc-theme-material.components {
+  /*
+   * Each region's track is the container tone of its fill's ramp. A browser
+   * without custom states drops these rules and keeps the component default,
+   * the fill color at the track opacity, so the track never matches the fill.
+   */
+  :where(.rc-theme-material, :host(.rc-theme-material)) rc-meter:state(optimum) {
+    --rc-meter-track-background: var(--md-sys-color-primary-container);
+    --rc-meter-track-opacity: 1;
+  }
+
+  :where(.rc-theme-material, :host(.rc-theme-material)) rc-meter:state(suboptimal) {
+    --rc-meter-track-background: var(--md-sys-color-tertiary-container);
+    --rc-meter-track-opacity: 1;
+  }
+
+  :where(.rc-theme-material, :host(.rc-theme-material)) rc-meter:state(poor) {
+    --rc-meter-track-background: var(--md-sys-color-error-container);
+    --rc-meter-track-opacity: 1;
+  }
+
+  :where(.rc-theme-material, :host(.rc-theme-material)) rc-meter::part(mark-labels),
+  :where(.rc-theme-material, :host(.rc-theme-material)) rc-meter::part(value-display) {
+    font-size: var(--md-sys-typescale-label-small-size, 0.75rem);
+  }
+
+  :where(.rc-theme-material, :host(.rc-theme-material)) rc-meter[disabled] {
+    opacity: var(--md-sys-state-disabled-state-layer-opacity, 0.38);
+  }
+}

@@ -308,6 +308,17 @@
     --rc-progress-value-color: var(--md-sys-color-on-surface-variant, GrayText);
   }
 
+  .rc-theme-material rc-meter,
+  :host(.rc-theme-material) rc-meter {
+    --rc-meter-fill-background: var(--md-sys-color-primary, Highlight);
+    --rc-meter-suboptimal-fill-background: var(--md-sys-color-tertiary, Highlight);
+    --rc-meter-poor-fill-background: var(--md-sys-color-error, Mark);
+    --rc-meter-track-radius: var(--md-sys-shape-corner-full, 999px);
+    --rc-meter-mark-color: var(--md-sys-color-on-surface-variant, CanvasText);
+    --rc-meter-mark-label-color: var(--md-sys-color-on-surface-variant, GrayText);
+    --rc-meter-value-color: var(--md-sys-color-on-surface-variant, GrayText);
+  }
+
   .rc-theme-material rc-range-slider,
   :host(.rc-theme-material) rc-range-slider {
     --rc-range-slider-accent: var(
