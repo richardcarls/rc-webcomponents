@@ -37,6 +37,7 @@ import type { RCEditorToolbar, RCMarkdownEditor } from '@rcarls/rc-markdown-edit
 import type { RCMenu } from '@rcarls/rc-menu';
 import type { RCMenuButton } from '@rcarls/rc-menu-button';
 import type { RCMenubar } from '@rcarls/rc-menubar';
+import type { RCMeter } from '@rcarls/rc-meter';
 import type { RCNavigationBar } from '@rcarls/rc-navigation-bar';
 import type { RCNavigationRail } from '@rcarls/rc-navigation-rail';
 import type { RCPageTurner, RCPageTurnerPage } from '@rcarls/rc-page-turner';
@@ -592,6 +593,23 @@ declare module 'solid-js' {
           'prop:label'?: RCMenubar['label'];
           'prop:messages'?: RCMenubar['messages'];
           'prop:orientation'?: RCMenubar['orientation'];
+        },
+        never
+      >;
+
+      'rc-meter': RCElementProps<
+        RCMeter,
+        {
+          'default-value'?: RCAttribute<RCMeter['defaultValue']>;
+          disabled?: RCAttribute<RCMeter['disabled']>;
+          display?: RCAttribute<RCMeter['display']>;
+          value?: RCAttribute<RCMeter['value']>;
+          'value-text'?: RCAttribute<RCMeter['valueText']>;
+          'prop:defaultValue'?: RCMeter['defaultValue'];
+          'prop:disabled'?: RCMeter['disabled'];
+          'prop:display'?: RCMeter['display'];
+          'prop:value'?: RCMeter['value'];
+          'prop:valueText'?: RCMeter['valueText'];
         },
         never
       >;
@@ -1597,6 +1615,20 @@ declare module 'solid-js' {
       '--rc-menubar-padding-block'?: string | number;
       '--rc-menubar-padding-inline'?: string | number;
       '--rc-menubar-radius'?: string | number;
+      '--rc-meter-control-size'?: string | number;
+      '--rc-meter-fill-background'?: string | number;
+      '--rc-meter-gap'?: string | number;
+      '--rc-meter-mark-color'?: string | number;
+      '--rc-meter-mark-label-color'?: string | number;
+      '--rc-meter-mark-label-font-size'?: string | number;
+      '--rc-meter-mark-overhang'?: string | number;
+      '--rc-meter-mark-size'?: string | number;
+      '--rc-meter-poor-fill-background'?: string | number;
+      '--rc-meter-suboptimal-fill-background'?: string | number;
+      '--rc-meter-track-background'?: string | number;
+      '--rc-meter-track-opacity'?: string | number;
+      '--rc-meter-track-radius'?: string | number;
+      '--rc-meter-value-color'?: string | number;
       '--rc-navigation-bar-active-color'?: string | number;
       '--rc-navigation-bar-bg'?: string | number;
       '--rc-navigation-bar-block-size'?: string | number;

@@ -21,6 +21,7 @@ export * from '@rcarls/rc-markdown-editor';
 export * from '@rcarls/rc-menu';
 export * from '@rcarls/rc-menu-button';
 export * from '@rcarls/rc-menubar';
+export * from '@rcarls/rc-meter';
 export * from '@rcarls/rc-navigation-bar';
 export * from '@rcarls/rc-navigation-rail';
 export * from '@rcarls/rc-page-turner';

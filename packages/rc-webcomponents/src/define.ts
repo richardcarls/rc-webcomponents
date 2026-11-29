@@ -21,6 +21,7 @@ import '@rcarls/rc-markdown-editor/define';
 import '@rcarls/rc-menu/define';
 import '@rcarls/rc-menu-button/define';
 import '@rcarls/rc-menubar/define';
+import '@rcarls/rc-meter/define';
 import '@rcarls/rc-navigation-bar/define';
 import '@rcarls/rc-navigation-rail/define';
 import '@rcarls/rc-page-turner/define';

@@ -28,6 +28,7 @@ export const elementLoaders = {
   'rc-menu': () => import('@rcarls/rc-webcomponents/rc-menu/define'),
   'rc-menu-button': () => import('@rcarls/rc-webcomponents/rc-menu-button/define'),
   'rc-menubar': () => import('@rcarls/rc-webcomponents/rc-menubar/define'),
+  'rc-meter': () => import('@rcarls/rc-webcomponents/rc-meter/define'),
   'rc-navigation-bar': () => import('@rcarls/rc-webcomponents/rc-navigation-bar/define'),
   'rc-navigation-rail': () => import('@rcarls/rc-webcomponents/rc-navigation-rail/define'),
   'rc-page-turner': () => import('@rcarls/rc-webcomponents/rc-page-turner/define'),
