@@ -25,6 +25,7 @@ const componentEntries = [
   'menu',
   'menu-button',
   'menubar',
+  'meter',
   'modes',
   'navigation-bar',
   'navigation-rail',

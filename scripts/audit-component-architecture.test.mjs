@@ -8,6 +8,7 @@ import {
   PRIVATE_THEME_TOKEN_CONTRACTS,
   REMOVED_TOKEN_CONTRACTS,
   THEME_PACKAGES,
+  countIdSelectors,
   cssPropertySyntaxCoverage,
   extractMarkers,
   extractThemeSelectorMetrics,
@@ -219,6 +220,16 @@ test('selector metrics count ID selectors but not hex color fallbacks', () => {
   assert.equal(extractThemeSelectorMetrics(css).idSelectors, 2);
 });
 
+test('component source ID-selector counts skip hex color fallbacks', () => {
+  const source = `
+    .fill { background: var(--rc-meter-poor-fill-background, #b91c1c); }
+    .mark { color: #fff; border-color: #e2e8f0; }
+    #popup, :host > #panel { display: block; }
+  `;
+
+  assert.equal(countIdSelectors(source), 2);
+});
+
 test('theme entrypoints import and layer every component stylesheet', () => {
   for (const themeName of ['rc-theme-material', 'rc-theme-substrate']) {
     const theme = inspectTheme(process.cwd(), themeName);
@@ -232,8 +243,8 @@ test('the current component architecture satisfies hard guardrails', () => {
   const result = runAudit(process.cwd());
 
   assert.deepEqual(result.errors, []);
-  assert.equal(result.summary.componentPackages, 44);
-  assert.equal(result.summary.customElements, 48);
+  assert.equal(result.summary.componentPackages, 45);
+  assert.equal(result.summary.customElements, 49);
   // Substrate coverage is selective; rc-page-turner has no recipe there yet.
   assert.deepEqual(result.themeCoverage['rc-theme-substrate'].missing, ['rc-page-turner']);
 

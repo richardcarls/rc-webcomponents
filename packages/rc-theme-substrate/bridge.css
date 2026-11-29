@@ -192,6 +192,14 @@
     --rc-progress-value-color: var(--substrate-on-surface-muted, GrayText);
   }
 
+  .rc-theme-substrate rc-meter,
+  :host(.rc-theme-substrate) rc-meter {
+    --rc-meter-suboptimal-fill-background: light-dark(oklch(55% 0.13 65), oklch(80% 0.13 75));
+    --rc-meter-poor-fill-background: var(--substrate-error);
+    --rc-meter-mark-color: var(--substrate-on-surface-muted, CanvasText);
+    --rc-meter-mark-label-color: var(--substrate-on-surface-muted, GrayText);
+  }
+
   .rc-theme-substrate rc-bottom-sheet,
   :host(.rc-theme-substrate) rc-bottom-sheet {
     --rc-bottom-sheet-bg: var(--substrate-surface-raised, Canvas);

@@ -163,6 +163,12 @@
         "default": "./dist/components/rc-menubar.js"
       }
     },
+    "./rc-meter": {
+      "import": {
+        "types": "./dist/types/components/rc-meter.d.ts",
+        "default": "./dist/components/rc-meter.js"
+      }
+    },
     "./rc-navigation-bar": {
       "import": {
         "types": "./dist/types/components/rc-navigation-bar.d.ts",

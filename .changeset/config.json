@@ -28,6 +28,7 @@
       "@rcarls/rc-menu",
       "@rcarls/rc-menu-button",
       "@rcarls/rc-menubar",
+      "@rcarls/rc-meter",
       "@rcarls/rc-navigation-bar",
       "@rcarls/rc-navigation-rail",
       "@rcarls/rc-popover",

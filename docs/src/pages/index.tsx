@@ -94,6 +94,11 @@ const packages = [
   ],
   ['rc-data-table', 'Sortable-header enhancer for a native <table>', '/components/rc-data-table'],
   [
+    'rc-meter',
+    'Native <meter> enhancement with severity colors and threshold marks',
+    '/components/rc-meter',
+  ],
+  [
     'rc-pagination',
     'Pagination enhancer for a native <nav> holding page links or buttons',
     '/components/rc-pagination',

@@ -1303,6 +1303,12 @@ rc-card.card-outlined {
   Determinate when you know the amount; `indeterminate` otherwise. Label it,
   and use `value-text` for a readable status. The theme has no circular
   indicator yet.
+- **Meter.** `rc-meter` wraps `<meter>` for a level within a known range,
+  such as quota used or disk health, not for task progress. Set `low`, `high`,
+  and `optimum` on the `<meter>`: the theme colors the optimum region primary,
+  suboptimal tertiary, and poor error, each over its own container track. Mark
+  thresholds with a `<datalist>` and state their meaning in `value-text`, since
+  color alone doesn't carry it.
 - **Live regions.** Announce outcomes, such as Saved or 3 items imported, not
   every tick of progress.
 - **Empty states** use body text and one action, not an illustration alone.

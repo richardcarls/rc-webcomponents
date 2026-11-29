@@ -37,6 +37,7 @@ import type { RCEditorToolbar, RCMarkdownEditor } from '@rcarls/rc-markdown-edit
 import type { RCMenu } from '@rcarls/rc-menu';
 import type { RCMenuButton } from '@rcarls/rc-menu-button';
 import type { RCMenubar } from '@rcarls/rc-menubar';
+import type { RCMeter } from '@rcarls/rc-meter';
 import type { RCNavigationBar } from '@rcarls/rc-navigation-bar';
 import type { RCNavigationRail } from '@rcarls/rc-navigation-rail';
 import type { RCPageTurner, RCPageTurnerPage } from '@rcarls/rc-page-turner';
@@ -446,6 +447,18 @@ declare module 'vue' {
         label?: RCMenubar['label'];
         messages?: RCMenubar['messages'];
         orientation?: RCMenubar['orientation'];
+      },
+      never
+    >;
+
+    'rc-meter': RCVueElement<
+      RCMeter,
+      {
+        defaultValue?: RCMeter['defaultValue'];
+        disabled?: RCMeter['disabled'];
+        display?: RCMeter['display'];
+        value?: RCMeter['value'];
+        valueText?: RCMeter['valueText'];
       },
       never
     >;

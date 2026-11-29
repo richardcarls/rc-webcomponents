@@ -292,19 +292,19 @@
       "lazyChunks": 0
     },
     "substrateTheme": {
-      "initialGzip": 14242,
-      "initialBrotli": 11929,
-      "totalGzip": 14242,
-      "totalBrotli": 11929,
+      "initialGzip": 15318,
+      "initialBrotli": 12788,
+      "totalGzip": 15318,
+      "totalBrotli": 12788,
       "largestLazyGzip": 1024,
       "initialChunks": 1,
       "lazyChunks": 0
     },
     "win31Theme": {
-      "initialGzip": 19713,
-      "initialBrotli": 16335,
-      "totalGzip": 19713,
-      "totalBrotli": 16335,
+      "initialGzip": 20794,
+      "initialBrotli": 17143,
+      "totalGzip": 20794,
+      "totalBrotli": 17143,
       "largestLazyGzip": 1024,
       "initialChunks": 1,
       "lazyChunks": 0

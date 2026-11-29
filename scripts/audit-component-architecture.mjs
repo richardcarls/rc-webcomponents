@@ -139,7 +139,8 @@ export const THEME_SELECTOR_BUDGETS = {
   'rc-theme-material': {
     // Grouped fields and expanded list details add three part selectors.
     // +4: created chips in rc-select and rc-combobox, and their hover.
-    parts: 115,
+    // +2: rc-meter's mark labels and value display take the label-small type.
+    parts: 117,
     // Shared [data-rc-icon]/[data-rc-label] roles, custom states, and :has()
     // structure replaced most per-component markers (92 before). The rest:
     // rc-pagination and rc-data-table style their authored [data-rc-page] and
@@ -468,6 +469,14 @@ export function readSharedTokens(root) {
 }
 
 /**
+ * Counts `#id` selectors in CSS text, skipping hex colors such as `#fff` or
+ * `#b45309`, which also follow a space or comma inside a declaration value.
+ */
+export function countIdSelectors(text) {
+  return (text.match(/(^|[\s>,+~])#(?![0-9a-fA-F]{3,8}\b)[a-zA-Z_-]/gm) ?? []).length;
+}
+
+/**
  * Finds hand-written var() reads of shared tokens in component source. They
  * must go through rcToken() so their fallback matches the contract default.
  * Comments are ignored, since @cssprop text documents defaults as var().
@@ -730,8 +739,7 @@ export function extractThemeSelectorMetrics(css) {
     parts: (withoutComments.match(/::part\(/g) ?? []).length,
     markerHooks: (withoutComments.match(/\[data-rc-/g) ?? []).length,
     importantDeclarations: (withoutComments.match(/!important/g) ?? []).length,
-    idSelectors: (withoutComments.match(/(^|[\s>,+~])#(?![0-9a-fA-F]{3,8}\b)[a-zA-Z_-]/gm) ?? [])
-      .length,
+    idSelectors: countIdSelectors(withoutComments),
     modifierHooks: (withoutComments.match(/\.rc-[a-z0-9-]+--[a-z0-9-]+/g) ?? []).length,
   };
 }
@@ -857,7 +865,7 @@ function inspectPackage(directory, declarations, baseTokens) {
     componentTokenDependencies: sorted([...tokens].filter((token) => !baseTokens.has(token))),
     markers: sorted(markers),
     selectorMetrics: {
-      idSelectors: (source.match(/(^|[\s>,+~])#[a-zA-Z_-]/gm) ?? []).length,
+      idSelectors: countIdSelectors(source),
     },
     animatedLayoutProperties: sorted(transitionAnalysis.layoutProperties),
     transitionsAll: transitionAnalysis.transitionsAll,

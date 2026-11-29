@@ -343,6 +343,18 @@
         "default": "./dist/rc-menubar/define.js"
       }
     },
+    "./rc-meter": {
+      "import": {
+        "types": "./dist/types/rc-meter/index.d.ts",
+        "default": "./dist/rc-meter/index.js"
+      }
+    },
+    "./rc-meter/define": {
+      "import": {
+        "types": "./dist/types/rc-meter/define.d.ts",
+        "default": "./dist/rc-meter/define.js"
+      }
+    },
     "./rc-navigation-bar": {
       "import": {
         "types": "./dist/types/rc-navigation-bar/index.d.ts",
@@ -633,6 +645,7 @@
     "@rcarls/rc-menu": "workspace:*",
     "@rcarls/rc-menu-button": "workspace:*",
     "@rcarls/rc-menubar": "workspace:*",
+    "@rcarls/rc-meter": "workspace:*",
     "@rcarls/rc-navigation-bar": "workspace:*",
     "@rcarls/rc-navigation-rail": "workspace:*",
     "@rcarls/rc-page-turner": "workspace:*",

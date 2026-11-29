@@ -244,6 +244,22 @@
     --rc-progress-value-color: var(--win31-color-frame);
   }
 
+  .rc-theme-win31 rc-meter,
+  :host(.rc-theme-win31) rc-meter {
+    --rc-meter-track-background: var(--win31-color-field);
+    --rc-meter-track-opacity: 1;
+    --rc-meter-track-radius: var(--win31-radius);
+    --rc-meter-fill-background: var(--win31-color-selection);
+    /* The 16-color palette's olive and maroon, the period's caution and stop. */
+    --rc-meter-suboptimal-fill-background: #808000;
+    --rc-meter-poor-fill-background: #800000;
+    --rc-meter-mark-color: var(--win31-color-frame);
+    --rc-meter-mark-label-color: var(--win31-color-frame);
+    --rc-meter-value-color: var(--win31-color-frame);
+    --rc-meter-control-size: var(--win31-check-size);
+    --rc-meter-gap: var(--win31-gap);
+  }
+
   .rc-theme-win31 rc-bottom-sheet,
   :host(.rc-theme-win31) rc-bottom-sheet {
     --rc-bottom-sheet-bg: var(--win31-color-surface);
