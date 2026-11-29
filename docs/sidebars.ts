@@ -101,6 +101,7 @@ const sidebars: SidebarsConfig = {
         'components/rc-segmented-button',
         'components/rc-slider',
         'components/rc-progress',
+        'components/rc-meter',
         'components/rc-range-slider',
         {
           type: 'category',

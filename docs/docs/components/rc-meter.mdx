@@ -1,0 +1,101 @@
+---
+title: rc-meter
+description: 'Native <meter> enhancer with severity styling from low, high, and optimum, labeled threshold marks, and a formatted value display.'
+---
+
+import { ApiTable } from '@site/src/components/ApiTable';
+import { AtAGlance } from '@site/src/components/AtAGlance';
+import { MeterDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
+
+# rc-meter
+
+Native `<meter>` enhancer with severity styling from `low`, `high`, and `optimum`, labeled
+threshold marks, and a formatted value display. It follows the
+[WAI-ARIA APG Meter pattern](https://www.w3.org/WAI/ARIA/apg/patterns/meter/) by keeping the
+native element.
+
+<AtAGlance
+  packageName="@rcarls/rc-meter"
+  tag="rc-meter"
+  native="Requires a native meter child; an optional datalist adds marks"
+  state="Controlled or uncontrolled numeric value"
+  events={[]}
+  related={[
+    { label: 'rc-progress', href: '/components/rc-progress' },
+    { label: 'rc-slider', href: '/components/rc-slider' },
+  ]}
+/>
+
+## Installation
+
+<Install tag="rc-meter" />
+
+## Usage
+
+Wrap a native `<meter>`, and name it with a `<label for>` or `aria-label`; the component renders
+no label of its own. The `<meter>` owns `min`, `max`, `low`, `high`, and `optimum`. Both forms
+work before JavaScript loads, when the browser draws its own meter.
+
+```html
+<label for="requests">Requests today</label>
+<rc-meter display="inline-end" value-text="1,240 of 2,000 (62%)">
+  <meter id="requests" value="1240" max="2000" low="1000" high="1600" optimum="0"></meter>
+  <datalist>
+    <option value="1000" label="50%"></option>
+    <option value="1600" label="80%"></option>
+  </datalist>
+</rc-meter>
+```
+
+## Live demo
+
+<MeterDemo />
+
+## Accessibility
+
+The native `<meter>` keeps its `meter` role and value, so assistive technology reads the same
+value before and after upgrade. The component forwards `value-text` to `aria-valuetext`. Its
+track, fill, marks, and value display are decorative (`aria-hidden`). The meter takes no focus
+and has no keyboard interaction.
+
+Region color is not announced, and color alone must not carry meaning. Say what the value means
+in `value-text`, such as "1,240 of 2,000, over the warning threshold", or point
+`aria-describedby` at visible text that explains the thresholds.
+
+## Regions
+
+The fill color follows the region the value falls in, using the same rules browsers apply to a
+native `<meter>`:
+
+| `optimum` lies | Optimum region       | Suboptimal region         | Poor region  |
+| -------------- | -------------------- | ------------------------- | ------------ |
+| Below `low`    | up to `low`          | `low` to `high`           | above `high` |
+| Above `high`   | from `high` up       | `low` to `high`           | below `low`  |
+| Between them   | from `low` to `high` | below `low`, above `high` | none         |
+
+`low` defaults to `min` and `high` to `max`, so set both to get three regions. Theme the colors
+with `--rc-meter-fill-background`, `--rc-meter-suboptimal-fill-background`, and
+`--rc-meter-poor-fill-background`. The unfilled track takes the current region's color at
+`--rc-meter-track-opacity` unless a theme sets `--rc-meter-track-background`.
+
+Where the browser supports custom states, the host also matches `:state(optimum)`,
+`:state(suboptimal)`, or `:state(poor)`. The color tokens work in every supported browser, so
+prefer them for theming.
+
+## Marks
+
+A direct-child `<datalist>` of `<option>` elements draws threshold marks across the track, with
+a label row below it. Option values are in the meter's own units. An option's `label`, or else
+its text, is the visible label; without either, the label is the percentage of the range,
+formatted for the element's `lang`. A `<datalist>` renders nothing before upgrade.
+
+## Forced colors
+
+In forced-colors mode the fill uses `Highlight`, the track gets a `CanvasText` border, and marks
+use `CanvasText`. All regions look the same there, which is one more reason to state the
+meaning in text.
+
+## API
+
+<ApiTable tag="rc-meter" />

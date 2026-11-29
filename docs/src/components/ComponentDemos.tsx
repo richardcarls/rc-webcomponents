@@ -2241,6 +2241,52 @@ export function SliderDemo() {
   );
 }
 
+export function MeterDemo() {
+  const [requests, setRequests] = useState(1240);
+  const cap = 2000;
+  const share = new Intl.NumberFormat('en', { style: 'percent' }).format(requests / cap);
+
+  return (
+    <DemoFrame>
+      <label htmlFor="meter-demo-requests">Requests today</label>
+      <rc-meter
+        display="inline-end"
+        value-text={`${requests.toLocaleString('en')} of 2,000 (${share})`}
+      >
+        <meter
+          id="meter-demo-requests"
+          value={requests}
+          max={cap}
+          low={1000}
+          high={1600}
+          optimum={0}
+        ></meter>
+        <datalist>
+          <option value="1000" label="50%"></option>
+          <option value="1600" label="80%"></option>
+        </datalist>
+      </rc-meter>
+      <p>
+        <label>
+          Simulate requests{' '}
+          <input
+            type="range"
+            min="0"
+            max={cap}
+            step="20"
+            value={requests}
+            onChange={(event) => setRequests(Number(event.currentTarget.value))}
+          />
+        </label>
+      </p>
+      <label htmlFor="meter-demo-disk">Disk health</label>
+      <rc-meter display="inline-end">
+        <meter id="meter-demo-disk" value="0.35" low="0.4" high="0.7" optimum="1"></meter>
+      </rc-meter>
+    </DemoFrame>
+  );
+}
+
 export function ProgressDemo() {
   const [progressEl, setProgressEl] = useState<RCProgress | null>(null);
   const log = useEventLog<Record<string, never>>(
