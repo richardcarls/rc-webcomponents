@@ -455,7 +455,6 @@ declare module 'vue' {
       RCMeter,
       {
         defaultValue?: RCMeter['defaultValue'];
-        disabled?: RCMeter['disabled'];
         display?: RCMeter['display'];
         value?: RCMeter['value'];
         valueText?: RCMeter['valueText'];

@@ -601,12 +601,10 @@ declare module 'solid-js' {
         RCMeter,
         {
           'default-value'?: RCAttribute<RCMeter['defaultValue']>;
-          disabled?: RCAttribute<RCMeter['disabled']>;
           display?: RCAttribute<RCMeter['display']>;
           value?: RCAttribute<RCMeter['value']>;
           'value-text'?: RCAttribute<RCMeter['valueText']>;
           'prop:defaultValue'?: RCMeter['defaultValue'];
-          'prop:disabled'?: RCMeter['disabled'];
           'prop:display'?: RCMeter['display'];
           'prop:value'?: RCMeter['value'];
           'prop:valueText'?: RCMeter['valueText'];

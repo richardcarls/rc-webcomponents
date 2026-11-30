@@ -19,7 +19,7 @@ native element.
   packageName="@rcarls/rc-meter"
   tag="rc-meter"
   native="Requires a native meter child; an optional datalist adds marks"
-  state="Controlled or uncontrolled numeric value"
+  state="Native reading with optional host control"
   events={[]}
   related={[
     { label: 'rc-progress', href: '/components/rc-progress' },
@@ -39,42 +39,80 @@ work before JavaScript loads, when the browser draws its own meter.
 
 ```html
 <label for="requests">Requests today</label>
-<rc-meter display="inline-end" value-text="1,240 of 2,000 (62%)">
-  <meter id="requests" value="1240" max="2000" low="1000" high="1600" optimum="0"></meter>
+<rc-meter display="inline-end" value-text="1,240 of 2,000">
+  <meter
+    id="requests"
+    value="1240"
+    max="2000"
+    low="1000"
+    high="1600"
+    optimum="0"
+    aria-valuetext="1,240 of 2,000"
+    aria-describedby="requests-status"
+  ></meter>
   <datalist>
     <option value="1000" label="50%"></option>
     <option value="1600" label="80%"></option>
   </datalist>
 </rc-meter>
+<p id="requests-status">Above the warning threshold.</p>
 ```
 
 ## Live demo
 
 <MeterDemo />
 
+## Updating the value
+
+Bind the native child's `value` when your framework already renders the `<meter>`, as the live
+demo does. The component updates as the native value or bounds change. Use host `default-value`
+to seed an uncontrolled meter once. Include the same initial value on the native child so it is
+available before JavaScript loads.
+
+For host control, set the `rc-meter` element's `value` property or attribute. Set the property to
+`undefined` or remove the attribute to release control and keep the current reading. Subsequent
+native value changes then drive the display. While controlled, the host value takes precedence
+over direct changes to the native reading. The getter reports the native value after browser
+clamping. Non-finite writes leave the current reading in place. Programmatic updates are silent.
+
+```html
+<rc-meter value="1240">
+  <meter aria-label="Requests today" value="1240" max="2000"></meter>
+</rc-meter>
+```
+
+## Displaying the reading
+
+Use `display="inline-end"` or `display="inline-start"` for long or localized text. Use
+`display="overlay"` for a short reading centered on the track. With no `value-text` override,
+the display shows a localized percentage of the range. Supply plain text in the
+`value-display` slot to customize the visual reading independently.
+
 ## Accessibility
 
 The native `<meter>` keeps its `meter` role and value, so assistive technology reads the same
-value before and after upgrade. The component forwards `value-text` to `aria-valuetext`. Its
+value before and after upgrade. Put units or other value context in `aria-valuetext` on the
+native child. Host `value-text` overrides it while set and also supplies the default visible text. The
 track, fill, marks, and value display are decorative (`aria-hidden`). The meter takes no focus
 and has no keyboard interaction.
 
-Region color is not announced, and color alone must not carry meaning. Say what the value means
-in `value-text`, such as "1,240 of 2,000, over the warning threshold", or point
-`aria-describedby` at visible text that explains the thresholds.
+Pair region color with a visible status. Point the native meter's `aria-describedby` at that
+status or include the threshold meaning in its accessible value text. Use `rc-progress` for task
+completion.
 
 ## Regions
 
 The fill color follows the region the value falls in, using the same rules browsers apply to a
 native `<meter>`:
 
-| `optimum` lies | Optimum region       | Suboptimal region         | Poor region  |
-| -------------- | -------------------- | ------------------------- | ------------ |
-| Below `low`    | up to `low`          | `low` to `high`           | above `high` |
-| Above `high`   | from `high` up       | `low` to `high`           | below `low`  |
-| Between them   | from `low` to `high` | below `low`, above `high` | none         |
+| `optimum` lies  | Optimum region       | Suboptimal region           | Poor region    |
+| --------------- | -------------------- | --------------------------- | -------------- |
+| Below `low`     | `value ≤ low`        | `low < value ≤ high`        | `value > high` |
+| Above `high`    | `value ≥ high`       | `low ≤ value < high`        | `value < low`  |
+| Within the band | `low ≤ value ≤ high` | below `low` or above `high` | none           |
 
-`low` defaults to `min` and `high` to `max`, so set both to get three regions. Theme the colors
+`low` defaults to `min` and `high` to `max`. For three bands with room for each severity, set
+`min < low < high < max` and put `optimum` below `low` or above `high`. Theme the colors
 with `--rc-meter-fill-background`, `--rc-meter-suboptimal-fill-background`, and
 `--rc-meter-poor-fill-background`. The unfilled track takes the current region's color at
 `--rc-meter-track-opacity` unless a theme sets `--rc-meter-track-background`.
@@ -88,7 +126,10 @@ prefer them for theming.
 A direct-child `<datalist>` of `<option>` elements draws threshold marks across the track, with
 a label row below it. Option values are in the meter's own units. An option's `label`, or else
 its text, is the visible label; without either, the label is the percentage of the range,
-formatted for the element's `lang`. A `<datalist>` renders nothing before upgrade.
+formatted for the element's `lang`. The first valid mark at each position wins. Disabled options,
+invalid numbers, and values outside the meter's range are skipped. Endpoint labels align inward.
+When the labels would overlap or overflow, they wrap into a key below the track with their
+percentages. A `<datalist>` renders nothing before upgrade.
 
 ## Forced colors
 
