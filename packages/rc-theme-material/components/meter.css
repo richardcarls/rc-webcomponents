@@ -23,8 +23,4 @@
   :where(.rc-theme-material, :host(.rc-theme-material)) rc-meter::part(value-display) {
     font-size: var(--md-sys-typescale-label-small-size, 0.75rem);
   }
-
-  :where(.rc-theme-material, :host(.rc-theme-material)) rc-meter[disabled] {
-    opacity: var(--md-sys-state-disabled-state-layer-opacity, 0.38);
-  }
 }

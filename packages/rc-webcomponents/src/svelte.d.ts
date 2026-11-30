@@ -529,7 +529,6 @@ declare module 'svelte/elements' {
         'default-value'?: RCAttribute<RCMeter['defaultValue']>;
         'value-text'?: RCAttribute<RCMeter['valueText']>;
         defaultValue?: RCMeter['defaultValue'];
-        disabled?: RCMeter['disabled'];
         display?: RCMeter['display'];
         value?: RCMeter['value'];
         valueText?: RCMeter['valueText'];

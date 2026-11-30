@@ -1,15 +1,17 @@
 import { LitElement, css, html, nothing } from 'lit';
-import type { ComplexAttributeConverter, PropertyValues } from 'lit';
-import { property } from 'lit/decorators.js';
+import type { ComplexAttributeConverter } from 'lit';
+import { property, state } from 'lit/decorators.js';
 
 import {
   HydrationController,
   LocaleController,
   MorphRecoveryController,
   NativeChildController,
+  logicalRect,
   numberFormat,
   optionalInternals,
   rcToken,
+  resolveFlow,
   setCustomState,
   warnMissingDirectChild,
 } from '@rcarls/rc-common';
@@ -37,6 +39,7 @@ export interface RCMeterMark {
 }
 
 const REGIONS: readonly RCMeterRegion[] = ['optimum', 'suboptimal', 'poor'];
+const MARK_NUMBER = /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 
 /**
  * Normalises the `display` attribute. A bare `display` maps to `'overlay'`
@@ -96,15 +99,15 @@ const displayConverter: ComplexAttributeConverter<RCMeterDisplay> = {
  * @slot - Place a `<meter>` element here, optionally followed by a `<datalist>` of marks.
  * @slot value-display - Optional replacement for the rendered value text.
  *
- * @attr value - Current meter value. Host writes are silent.
- * @attr default-value - Initial uncontrolled value. Has no effect after the first
- *   host write.
+ * @attr value - Current meter value. Host writes are silent. Remove the attribute to
+ *   release control and keep the native reading.
+ * @attr default-value - Initial uncontrolled value, applied once when the first
+ *   native meter is attached.
  * @attr display - Controls the value display: absent (none), `overlay` (centered on
  *   the bar), `inline-start`, or `inline-end`. Without `value-text` it shows the rounded
  *   percentage of the range, formatted for the element's own `lang`, else `<html lang>`.
- * @attr value-text - Screen-reader value text, forwarded as `aria-valuetext` on the
- *   native `<meter>`. Also used as the default display text when set.
- * @attr disabled - Visual-only dimming; native `<meter>` has no disabled state.
+ * @attr value-text - Overrides the native meter's `aria-valuetext` while set.
+ *   Also used as the default display text.
  *
  * @cssprop {<length>} [--rc-meter-control-size=0.5rem] - Track block size.
  * @cssprop {<length-percentage>} [--rc-meter-gap=var(--rc-control-gap)] - Gap between the
@@ -129,7 +132,7 @@ const displayConverter: ComplexAttributeConverter<RCMeterDisplay> = {
  * @cssprop {<length-percentage>} [--rc-meter-mark-label-font-size=0.75em] - Mark label
  *   font size.
  * @cssprop {<color>} [--rc-meter-value-color] - Value display text color. Defaults to the
- *   inherited text color.
+ *   inherited text color in inline displays and CanvasText in the overlay.
  *
  * @csspart root - Root layout wrapper.
  * @csspart control - Track positioning wrapper.
@@ -167,11 +170,11 @@ export class RCMeter extends LitElement {
     }
 
     .rc-meter-root[data-display='inline-start'] {
-      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-columns: fit-content(50%) minmax(0, 1fr);
     }
 
     .rc-meter-root[data-display='inline-end'] {
-      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr) fit-content(50%);
     }
 
     .rc-meter-control,
@@ -205,7 +208,7 @@ export class RCMeter extends LitElement {
     .rc-meter-control {
       position: relative;
       display: block;
-      min-width: 0;
+      min-inline-size: 0;
       /* Everything inside is absolutely positioned, so the row needs a size. */
       block-size: var(--rc-meter-control-size, 0.5rem);
     }
@@ -245,7 +248,7 @@ export class RCMeter extends LitElement {
       background: var(--rc-meter-mark-color, CanvasText);
     }
 
-    ::slotted(meter) {
+    .rc-meter-control > slot::slotted(meter) {
       position: absolute;
       inset: 0;
       inline-size: 100%;
@@ -254,11 +257,6 @@ export class RCMeter extends LitElement {
       opacity: 0;
     }
 
-    /*
-     * Every label shares one grid cell and is offset by a percentage margin,
-     * so the row takes its height from the text. A zero-width box with
-     * centered content centers each label on its mark in either direction.
-     */
     .rc-meter-mark-labels {
       display: grid;
       color: var(--rc-meter-mark-label-color, inherit);
@@ -271,26 +269,78 @@ export class RCMeter extends LitElement {
       display: flex;
       justify-content: center;
       inline-size: 0;
+      margin-inline-start: var(--_rc-meter-mark-position);
+    }
+
+    .rc-meter-mark-label[data-edge='start'] {
+      justify-content: flex-start;
+    }
+
+    .rc-meter-mark-label[data-edge='end'] {
+      justify-content: flex-end;
+    }
+
+    .rc-meter-mark-text {
       white-space: nowrap;
+    }
+
+    .rc-meter-key-text {
+      display: none;
+      overflow-wrap: anywhere;
+    }
+
+    .rc-meter-mark-labels[data-compact] {
+      position: relative;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25em 1em;
+      min-inline-size: 0;
+      overflow: hidden;
+      overflow: clip;
+    }
+
+    [data-compact] .rc-meter-mark-label {
+      display: block;
+      inline-size: auto;
+      max-inline-size: 100%;
+      margin-inline-start: 0;
+    }
+
+    [data-compact] .rc-meter-mark-text {
+      position: absolute;
+      inset-inline-start: 0;
+      inline-size: max-content;
+      visibility: hidden;
+    }
+
+    [data-compact] .rc-meter-key-text {
+      display: inline;
     }
 
     .rc-meter-value {
       font-variant-numeric: tabular-nums;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
       color: var(--rc-meter-value-color, inherit);
     }
 
-    .rc-meter-root[data-display='overlay'] .rc-meter-value {
-      position: absolute;
-      inset: 0;
-      display: flex;
+    .rc-meter-root[data-display='overlay'] .rc-meter-control {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
       align-items: center;
-      justify-content: center;
-      pointer-events: none;
+      box-sizing: border-box;
+      block-size: auto;
+      min-block-size: var(--rc-meter-control-size, 0.5rem);
+      padding-block: 0.125em;
     }
 
-    :host([disabled]) {
-      opacity: ${rcToken('--rc-disabled-opacity')};
+    .rc-meter-root[data-display='overlay'] .rc-meter-value {
+      z-index: 0;
+      justify-self: center;
+      padding-inline: 0.25em;
+      background: Canvas;
+      color: var(--rc-meter-value-color, CanvasText);
+      text-align: center;
+      pointer-events: none;
     }
 
     @media (forced-colors: active) {
@@ -317,12 +367,7 @@ export class RCMeter extends LitElement {
   `;
 
   /** Writes the native `<meter>` state again after a DOM morph removes it. */
-  protected readonly _morphRecovery = new MorphRecoveryController(this, {
-    resync: () => {
-      this._applyInitialValueToNative();
-      this.requestUpdate();
-    },
-  });
+  protected readonly _morphRecovery = new MorphRecoveryController(this, { attributes: ['value'] });
 
   protected readonly _internals = optionalInternals(this);
 
@@ -334,42 +379,40 @@ export class RCMeter extends LitElement {
   private _defaultValue: number | undefined;
   private _valueInitialized = false;
 
-  /** Current meter value. Host writes are silent. */
+  /** Current native value. Host writes are silent. Clear to release control. */
   @property({ type: Number })
   get value(): number {
-    return this._value ?? this._defaultValue ?? this._nativeValue;
+    return this._$meter?.value ?? this._value ?? this._defaultValue ?? 0;
   }
 
   set value(value: number | undefined) {
+    if (value != null && !Number.isFinite(value)) {
+      return;
+    }
+
     const oldValue = this.value;
 
     this._value = value ?? undefined;
-    this._valueInitialized = true;
-    this._applyValueToNative(this.value);
+    this._applyValueToNative(this._value);
     this.requestUpdate('value', oldValue);
   }
 
-  /** Initial uncontrolled value. Has no effect after the first host write. */
+  /** Initial uncontrolled value, applied once when the first native meter attaches. */
   @property({ type: Number, attribute: 'default-value' })
   get defaultValue(): number | undefined {
     return this._defaultValue;
   }
 
   set defaultValue(value: number | undefined) {
-    const oldValue = this._defaultValue;
-
-    this._defaultValue = value;
-
-    if (!this._valueInitialized && this._value === undefined && value !== undefined) {
-      this._applyValueToNative(value);
-      this.requestUpdate('value', undefined);
+    if (value != null && !Number.isFinite(value)) {
+      return;
     }
 
+    const oldValue = this._defaultValue;
+
+    this._defaultValue = value ?? undefined;
     this.requestUpdate('defaultValue', oldValue);
   }
-
-  /** Visual-only dimming; native `<meter>` has no disabled state. */
-  @property({ type: Boolean, reflect: true }) disabled = false;
 
   /**
    * Controls the value display.
@@ -383,8 +426,8 @@ export class RCMeter extends LitElement {
   display: RCMeterDisplay = null;
 
   /**
-   * Screen-reader value text. When set, forwarded as `aria-valuetext` on the
-   * native `<meter>` and used as the default display text.
+   * Overrides the native meter's `aria-valuetext` while set and supplies the
+   * default display text. Clearing it restores the native description.
    */
   @property({ attribute: 'value-text' }) valueText = '';
 
@@ -433,19 +476,42 @@ export class RCMeter extends LitElement {
       return [];
     }
 
-    return Array.from($datalist.options).flatMap(($option) => {
-      const value = parseFloat($option.value);
+    const marks = new Map<number, RCMeterMark>();
 
-      if (!Number.isFinite(value)) {
-        return [];
+    for (const $option of $datalist.options) {
+      const token = $option.value.trim();
+      const value = Number(token);
+
+      if (
+        $option.disabled ||
+        !MARK_NUMBER.test(token) ||
+        !Number.isFinite(value) ||
+        value < this.min ||
+        value > this.max ||
+        marks.has(value)
+      ) {
+        continue;
       }
 
-      return [{ value, label: $option.label.trim() || this._formatPercent(this._ratio(value)) }];
-    });
+      const label =
+        $option.label.trim() || $option.text.trim() || this._formatPercent(this._ratio(value));
+
+      marks.set(value, { value, label });
+    }
+
+    return [...marks.values()];
   }
 
   private _$meter: HTMLMeterElement | null = null;
   private _observer: MutationObserver | null = null;
+  private _authoredValueText: string | null = null;
+  private _appliedValueText: string | null = null;
+  private _markObserver: ResizeObserver | undefined;
+  private _markTargets = new Set<Element>();
+  private _markPositions = '';
+
+  @state()
+  private _compactMarks = true;
 
   private readonly _nativeMeterController = new NativeChildController<HTMLMeterElement>(this, {
     selector: ':scope > meter',
@@ -464,55 +530,84 @@ export class RCMeter extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
 
-    // One observer covers the meter's boundaries and the datalist's marks.
+    // Watch authored readings, bounds, value text, and marks.
     if (typeof MutationObserver === 'function') {
-      this._observer ??= new MutationObserver(() => this.requestUpdate());
+      this._observer ??= new MutationObserver((records) => {
+        if (
+          records.some(
+            ({ attributeName, target }) =>
+              attributeName !== 'aria-valuetext' ||
+              (target === this._$meter &&
+                this._$meter.getAttribute('aria-valuetext') !== this._appliedValueText),
+          )
+        ) {
+          this.requestUpdate();
+        }
+      });
 
       this._observer.observe(this, {
         subtree: true,
         childList: true,
         characterData: true,
         attributes: true,
-        attributeFilter: ['value', 'min', 'max', 'low', 'high', 'optimum', 'label'],
+        attributeFilter: [
+          'value',
+          'min',
+          'max',
+          'low',
+          'high',
+          'optimum',
+          'label',
+          'disabled',
+          'aria-valuetext',
+        ],
       });
     }
   }
 
   override disconnectedCallback(): void {
     this._observer?.disconnect();
+    this._markObserver?.disconnect();
+    this._markTargets.clear();
+    this._markPositions = '';
 
     super.disconnectedCallback();
   }
 
-  override updated(changed: PropertyValues): void {
-    void changed;
+  protected override willUpdate(): void {
+    if (this._$meter) {
+      this._applyValueToNative(
+        this._value ?? (this._valueInitialized ? undefined : this._defaultValue),
+      );
 
-    const $meter = this._$meter;
-
-    if ($meter) {
-      if (this.valueText) {
-        $meter.setAttribute('aria-valuetext', this.valueText);
-      } else {
-        $meter.removeAttribute('aria-valuetext');
-      }
+      this._valueInitialized = true;
+      this._syncValueText(this._$meter, this.valueText || null);
     }
+  }
 
-    const region = $meter ? this.region : null;
+  protected override updated(): void {
+    const region = this._$meter ? this.region : null;
 
     for (const name of REGIONS) {
       setCustomState(this._internals, name, name === region);
     }
+
+    this._observeMarkLabels();
   }
 
   override render() {
-    // The server cannot see the native child, so hydrate without it first.
+    // A plain slot keeps the native fallback visible before hydration.
     const $meter = this._hydration.serverView ? null : this._$meter;
 
     if (!$meter) {
-      return nothing;
+      return html`<slot></slot>`;
     }
 
-    const marks = this.marks;
+    const marks = this.marks.map(({ label, value }) => {
+      const ratio = this._ratio(value);
+
+      return { label, position: this._percent(ratio), percentLabel: this._formatPercent(ratio) };
+    });
     const valueDisplay = html`
       <span part="value-display" class="rc-meter-value" aria-hidden="true">
         <slot name="value-display">${this._displayText}</slot>
@@ -534,7 +629,7 @@ export class RCMeter extends LitElement {
             part="fill"
             class="rc-meter-fill"
             aria-hidden="true"
-            style=${`inline-size:${this._percent(this.value)}%`}
+            style=${`inline-size:${this._percent(this._ratio(this.value))}`}
           ></span>
           ${marks.map(
             (mark) => html`
@@ -542,7 +637,7 @@ export class RCMeter extends LitElement {
                 part="mark"
                 class="rc-meter-mark"
                 aria-hidden="true"
-                style=${`inset-inline-start:${this._percent(mark.value)}%`}
+                style=${`inset-inline-start:${mark.position}`}
               ></span>
             `,
           )}
@@ -553,15 +648,31 @@ export class RCMeter extends LitElement {
         ${this.display === 'inline-end' ? valueDisplay : nothing}
         ${marks.length
           ? html`
-              <span part="mark-labels" class="rc-meter-mark-labels" aria-hidden="true">
+              <span
+                part="mark-labels"
+                class="rc-meter-mark-labels"
+                ?data-compact=${this._compactMarks}
+                aria-hidden="true"
+              >
                 ${marks.map(
                   (mark) => html`
                     <span
                       part="mark-label"
                       class="rc-meter-mark-label"
-                      style=${`margin-inline-start:${this._percent(mark.value)}%`}
-                      >${mark.label}</span
+                      data-edge=${mark.position === '0%'
+                        ? 'start'
+                        : mark.position === '100%'
+                          ? 'end'
+                          : nothing}
+                      style=${`--_rc-meter-mark-position:${mark.position}`}
                     >
+                      <span class="rc-meter-mark-text">${mark.label}</span>
+                      <span class="rc-meter-key-text"
+                        >${mark.label === mark.percentLabel
+                          ? mark.label
+                          : html`<bdi>${mark.percentLabel}</bdi> <bdi>${mark.label}</bdi>`}</span
+                      >
+                    </span>
                   `,
                 )}
               </span>
@@ -575,12 +686,6 @@ export class RCMeter extends LitElement {
     return this.valueText || this._formatPercent(this._ratio(this.value));
   }
 
-  private get _nativeValue(): number {
-    const value = this._$meter?.value;
-
-    return value === undefined || isNaN(value) ? 0 : value;
-  }
-
   /** Position of `value` along the range, clamped to `[0, 1]`. */
   private _ratio(value: number): number {
     const span = this.max - this.min;
@@ -588,8 +693,8 @@ export class RCMeter extends LitElement {
     return span > 0 ? Math.min(1, Math.max(0, (value - this.min) / span)) : 0;
   }
 
-  private _percent(value: number): string {
-    return (this._ratio(value) * 100).toFixed(3);
+  private _percent(ratio: number): string {
+    return `${Number((ratio * 100).toFixed(3))}%`;
   }
 
   private _formatPercent(ratio: number): string {
@@ -600,11 +705,11 @@ export class RCMeter extends LitElement {
   }
 
   private _setupMeter($meter: HTMLMeterElement | null): void {
-    this._$meter = $meter;
-
-    if ($meter) {
-      this._applyInitialValueToNative();
+    if (this._$meter && this._$meter !== $meter) {
+      this._syncValueText(this._$meter, null);
     }
+
+    this._$meter = $meter;
 
     this.requestUpdate();
   }
@@ -614,19 +719,116 @@ export class RCMeter extends LitElement {
     this.requestUpdate();
   };
 
-  private _applyInitialValueToNative(): void {
-    // With no host-owned value, the native `<meter>` stays the source of truth.
-    const value = this._value ?? this._defaultValue;
+  private _syncValueText($meter: HTMLMeterElement, override: string | null): void {
+    const current = $meter.getAttribute('aria-valuetext');
 
-    if (value !== undefined) {
-      this._applyValueToNative(value);
+    if (this._appliedValueText === null || current !== this._appliedValueText) {
+      this._authoredValueText = current;
+    }
+
+    if (override === null && this._appliedValueText === null) {
+      return;
+    }
+
+    this._appliedValueText = override;
+
+    const value = override ?? this._authoredValueText;
+
+    if (value !== current) {
+      if (value === null) {
+        $meter.removeAttribute('aria-valuetext');
+      } else {
+        $meter.setAttribute('aria-valuetext', value);
+      }
     }
   }
 
-  private _applyValueToNative(value: number): void {
-    if (this._$meter) {
+  private _applyValueToNative(value: number | undefined): void {
+    if (
+      value !== undefined &&
+      this._$meter &&
+      this._$meter.getAttribute('value') !== String(value)
+    ) {
       this._$meter.value = value;
     }
+  }
+
+  private _observeMarkLabels(): void {
+    if (typeof ResizeObserver !== 'function' || !this.isConnected) {
+      return;
+    }
+
+    const $track = this.renderRoot.querySelector('.rc-meter-track');
+    const labels = [...this.renderRoot.querySelectorAll<HTMLElement>('.rc-meter-mark-label')];
+    const targets = new Set(
+      $track && labels.length
+        ? [$track, ...labels.flatMap(($label) => $label.querySelector('.rc-meter-mark-text') ?? [])]
+        : [],
+    );
+
+    this._markObserver ??= new ResizeObserver(() => this._measureMarkLabels());
+
+    for (const $target of this._markTargets) {
+      if (!targets.has($target)) {
+        this._markObserver.unobserve($target);
+      }
+    }
+
+    for (const $target of targets) {
+      if (!this._markTargets.has($target)) {
+        this._markObserver.observe($target);
+      }
+    }
+
+    this._markTargets = targets;
+
+    const positions = labels
+      .map(($label) => $label.style.getPropertyValue('--_rc-meter-mark-position'))
+      .join(',');
+
+    if (positions !== this._markPositions) {
+      this._markPositions = positions;
+      queueMicrotask(() => this._measureMarkLabels());
+    }
+  }
+
+  private _measureMarkLabels(): void {
+    const $track = this.renderRoot.querySelector('.rc-meter-track');
+
+    if (!$track || !this._markPositions) {
+      return;
+    }
+
+    const flow = resolveFlow($track);
+    const track = $track.getBoundingClientRect();
+    const span = logicalRect(track, track, flow).inlineSize;
+    const intervals = [...this.renderRoot.querySelectorAll<HTMLElement>('.rc-meter-mark-label')]
+      .flatMap(($label) => {
+        const $text = $label.querySelector('.rc-meter-mark-text');
+
+        if (!$text) {
+          return [];
+        }
+
+        const width = logicalRect($text.getBoundingClientRect(), track, flow).inlineSize;
+        const position =
+          (parseFloat($label.style.getPropertyValue('--_rc-meter-mark-position')) / 100) * span;
+        const start =
+          $label.dataset.edge === 'start'
+            ? position
+            : $label.dataset.edge === 'end'
+              ? position - width
+              : position - width / 2;
+
+        return [{ start, end: start + width }];
+      })
+      .sort((a, b) => a.start - b.start);
+
+    // The same logical intervals apply in either direction and in vertical writing modes.
+    this._compactMarks = intervals.some(
+      ({ start, end }, index) =>
+        start < 0 || end > span || (index > 0 && start < intervals[index - 1].end + 4),
+    );
   }
 }
 

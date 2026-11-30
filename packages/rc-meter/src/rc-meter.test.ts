@@ -241,6 +241,43 @@ test('rc-meter forwards value-text as aria-valuetext and display text', async ()
   expect(part(host, 'value-display')?.textContent?.trim()).toBe('62%');
 });
 
+test('rc-meter preserves authored value text and restores it after an override', async () => {
+  const { container } = render(html`
+    <rc-meter>
+      <meter value="0.5" aria-label="Fuel" aria-valuetext="20 liters remaining"></meter>
+    </rc-meter>
+  `);
+  const host = container.querySelector('rc-meter') as RCMeter;
+  const meter = host.querySelector('meter') as HTMLMeterElement;
+
+  await host.updateComplete;
+  expect(meter.getAttribute('aria-valuetext')).toBe('20 liters remaining');
+
+  host.valueText = 'Half full';
+  await host.updateComplete;
+  expect(meter.getAttribute('aria-valuetext')).toBe('Half full');
+
+  meter.setAttribute('aria-valuetext', '20 liters of 40');
+  await vi.waitFor(() => expect(meter.getAttribute('aria-valuetext')).toBe('Half full'));
+
+  host.valueText = '';
+  await host.updateComplete;
+  expect(meter.getAttribute('aria-valuetext')).toBe('20 liters of 40');
+
+  host.valueText = 'Half full';
+  await host.updateComplete;
+
+  const replacement = document.createElement('meter');
+
+  meter.replaceWith(replacement);
+  await vi.waitFor(() => expect(replacement.getAttribute('aria-valuetext')).toBe('Half full'));
+  expect(meter.getAttribute('aria-valuetext')).toBe('20 liters of 40');
+
+  host.valueText = '';
+  await host.updateComplete;
+  expect(replacement.hasAttribute('aria-valuetext')).toBe(false);
+});
+
 test('rc-meter default display shows the percentage of the range, not of max', async () => {
   const screen = render(html`
     <rc-meter data-testid="host" display>
@@ -270,6 +307,25 @@ test('rc-meter defaultValue sets the initial value without controlling', async (
 
   expect(meter.value).toBe(30);
   expect(host.value).toBe(30);
+
+  host.defaultValue = 40;
+  meter.value = 75;
+  await vi.waitFor(() => expect(part(host, 'fill')?.style.inlineSize).toBe('75%'));
+  expect(host.value).toBe(75);
+
+  const parent = host.parentElement as Element;
+
+  host.remove();
+  parent.append(host);
+  await host.updateComplete;
+  expect(meter.value).toBe(75);
+
+  const replacement = document.createElement('meter');
+
+  replacement.value = 0.5;
+  meter.replaceWith(replacement);
+  await vi.waitFor(() => expect(part(host, 'fill')?.style.inlineSize).toBe('50%'));
+  expect(host.value).toBe(0.5);
 });
 
 test('rc-meter controlled value overrides defaultValue and writes the native meter', async () => {
@@ -306,6 +362,49 @@ test('rc-meter without a host value follows the native meter', async () => {
   expect(host.value).toBe(0.75);
 });
 
+test('rc-meter normalizes controlled values and follows the child again when released', async () => {
+  const { container } = render(html`
+    <rc-meter value="125" default-value="30" display="inline-end">
+      <meter value="40" max="100" aria-label="Quota"></meter>
+    </rc-meter>
+  `);
+  const host = container.querySelector('rc-meter') as RCMeter;
+  const meter = host.querySelector('meter') as HTMLMeterElement;
+  const onChange = vi.fn();
+
+  host.addEventListener('change', onChange);
+  await host.updateComplete;
+  expect(host.value).toBe(100);
+  expect(part(host, 'fill')?.style.inlineSize).toBe('100%');
+
+  meter.value = 45;
+  await vi.waitFor(() => expect(meter.value).toBe(100));
+
+  meter.max = 200;
+  await vi.waitFor(() => expect(part(host, 'fill')?.style.inlineSize).toBe('62.5%'));
+  expect(host.value).toBe(125);
+
+  host.value = NaN;
+  host.setAttribute('default-value', 'Infinity');
+  host.setAttribute('value', 'invalid');
+  expect(host.defaultValue).toBe(30);
+  expect(host.value).toBe(125);
+
+  host.removeAttribute('value');
+  expect(meter.value).toBe(125);
+
+  meter.value = 60;
+  await vi.waitFor(() => expect(part(host, 'fill')?.style.inlineSize).toBe('30%'));
+  expect(host.value).toBe(60);
+
+  host.value = 80;
+  host.value = undefined;
+  meter.value = 50;
+  await vi.waitFor(() => expect(part(host, 'fill')?.style.inlineSize).toBe('25%'));
+  expect(host.value).toBe(50);
+  expect(onChange).not.toHaveBeenCalled();
+});
+
 test('rc-meter draws marks from a direct-child datalist', async () => {
   const screen = render(html`
     <rc-meter data-testid="host">
@@ -315,6 +414,11 @@ test('rc-meter draws marks from a direct-child datalist', async () => {
         <option value="160">Eighty</option>
         <option value="40"></option>
         <option value="not a number"></option>
+        <option value="100GB"></option>
+        <option value="-1"></option>
+        <option value="201"></option>
+        <option value="1e2" label="Duplicate"></option>
+        <option value="60" disabled></option>
       </datalist>
     </rc-meter>
   `);
@@ -330,11 +434,13 @@ test('rc-meter draws marks from a direct-child datalist', async () => {
 
   expect(parts(host, 'mark').map((el) => el.style.insetInlineStart)).toEqual(['50%', '80%', '20%']);
 
-  expect(parts(host, 'mark-label').map((el) => el.textContent?.trim())).toEqual([
-    'Half',
-    'Eighty',
-    '20%',
-  ]);
+  await vi.waitFor(() => {
+    expect(parts(host, 'mark-label').map((el) => el.innerText.trim())).toEqual([
+      'Half',
+      'Eighty',
+      '20%',
+    ]);
+  });
 
   expect(part(host, 'mark-labels')?.getAttribute('aria-hidden')).toBe('true');
 
@@ -346,6 +452,73 @@ test('rc-meter draws marks from a direct-child datalist', async () => {
   host.querySelector('datalist')?.remove();
   await vi.waitFor(() => expect(parts(host, 'mark')).toHaveLength(0));
   expect(part(host, 'mark-labels')).toBeNull();
+});
+
+test('rc-meter aligns endpoint labels inward and wraps crowded labels into a key', async () => {
+  const { container } = render(html`
+    <rc-meter style="inline-size: 640px; font-family: sans-serif; font-size: 16px">
+      <meter value="63" max="100" aria-label="Quota"></meter>
+      <datalist>
+        <option value="0" label="Minimum"></option>
+        <option value="50" label="Warning threshold"></option>
+        <option value="75" label="Action threshold"></option>
+        <option value="100" label="Maximum"></option>
+      </datalist>
+    </rc-meter>
+  `);
+  const host = container.querySelector('rc-meter') as RCMeter;
+
+  await host.updateComplete;
+
+  const track = part(host, 'track') as HTMLElement;
+  const row = part(host, 'mark-labels') as HTMLElement;
+  const labels = parts(host, 'mark-label');
+  const first = labels[0].firstElementChild as HTMLElement;
+  const last = labels[3].firstElementChild as HTMLElement;
+
+  await vi.waitFor(() => {
+    expect(labels.map((label) => label.innerText.trim())).toEqual([
+      'Minimum',
+      'Warning threshold',
+      'Action threshold',
+      'Maximum',
+    ]);
+  });
+
+  expect(first.getBoundingClientRect().left).toBeCloseTo(track.getBoundingClientRect().left, 0);
+  expect(last.getBoundingClientRect().right).toBeCloseTo(track.getBoundingClientRect().right, 0);
+
+  host.style.inlineSize = '160px';
+  await vi.waitFor(() => expect(labels[1].innerText.trim()).toBe('50% Warning threshold'));
+  expect(row.scrollWidth).toBe(row.clientWidth);
+
+  expect(parts(host, 'mark').map((mark) => mark.style.insetInlineStart)).toEqual([
+    '0%',
+    '50%',
+    '75%',
+    '100%',
+  ]);
+
+  host.style.inlineSize = '640px';
+  await vi.waitFor(() => expect(labels[1].innerText.trim()).toBe('Warning threshold'));
+});
+
+test('rc-meter reserves block space for overlay text on a narrow track', async () => {
+  const { container } = render(html`
+    <rc-meter style="inline-size: 72px" display="overlay" value-text="1,240 of 2,000 requests">
+      <meter value="1240" max="2000" aria-label="Quota"></meter>
+    </rc-meter>
+  `);
+  const host = container.querySelector('rc-meter') as RCMeter;
+
+  await host.updateComplete;
+
+  const track = (part(host, 'track') as HTMLElement).getBoundingClientRect();
+  const display = (part(host, 'value-display') as HTMLElement).getBoundingClientRect();
+
+  expect(display.height).toBeGreaterThan(8);
+  expect(display.height).toBeLessThan(track.height);
+  expect(display.width).toBeLessThanOrEqual(track.width);
 });
 
 test('rc-meter default mark labels follow the element locale', async () => {
@@ -361,10 +534,12 @@ test('rc-meter default mark labels follow the element locale', async () => {
 
   const expected = new Intl.NumberFormat('ar', { style: 'percent' }).format(0.25);
 
-  await vi.waitFor(() => expect(part(host, 'mark-label')?.textContent?.trim()).toBe(expected));
+  const labelText = () => part(host, 'mark-label')?.firstElementChild?.textContent?.trim();
+
+  await vi.waitFor(() => expect(labelText()).toBe(expected));
 
   host.lang = 'en';
-  await vi.waitFor(() => expect(part(host, 'mark-label')?.textContent?.trim()).toBe('25%'));
+  await vi.waitFor(() => expect(labelText()).toBe('25%'));
 });
 
 describe('rc-meter marks and fill follow the flow', () => {
@@ -375,7 +550,11 @@ describe('rc-meter marks and fill follow the flow', () => {
           html`
             <rc-meter data-testid="host" style="inline-size: 200px">
               <meter value="50" max="100" aria-label="Budget"></meter>
-              <datalist><option value="25" label="25%"></option></datalist>
+              <datalist>
+                <option value="0" label="Start"></option>
+                <option value="25" label="25%"></option>
+                <option value="100" label="End"></option>
+              </datalist>
             </rc-meter>
           `,
           flow,
@@ -387,10 +566,22 @@ describe('rc-meter marks and fill follow the flow', () => {
 
       const track = part(host, 'track')!;
       const length = inlineLength(track, flow);
+      const marks = parts(host, 'mark');
+      const labels = parts(host, 'mark-label');
 
       expect(length).toBeGreaterThan(0);
-      expect(inlineOffset(track, part(host, 'mark')!, flow)).toBeCloseTo(length * 0.25, 0);
-      expect(inlineOffset(track, part(host, 'mark-label')!, flow)).toBeCloseTo(length * 0.25, 0);
+      expect(inlineOffset(track, marks[1], flow)).toBeCloseTo(length * 0.25, 0);
+
+      await vi.waitFor(() => {
+        expect(inlineOffset(track, labels[1], flow)).toBeCloseTo(length * 0.25, 0);
+      });
+
+      const first = labels[0].firstElementChild as HTMLElement;
+      const last = labels[2].firstElementChild as HTMLElement;
+
+      expect(inlineOffset(track, first, flow)).toBeCloseTo(inlineLength(first, flow) / 2, 0);
+      expect(inlineOffset(track, last, flow)).toBeCloseTo(length - inlineLength(last, flow) / 2, 0);
+
       // The fill starts at the inline-start edge and covers half the track.
       expect(inlineOffset(track, part(host, 'fill')!, flow)).toBeCloseTo(length * 0.25, 0);
     });
