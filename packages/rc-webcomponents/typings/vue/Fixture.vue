@@ -19,7 +19,13 @@ function onChange(event: CustomEvent<RCSelectChangeEvent>) {
 
   <rc-select :value="['a', 'b']" :options="[{ value: 'a', label: 'A' }]" />
 
-  <rc-pagination :page="2" :total="12" @rc-pagination-change="(event) => event.detail.page" />
+  <rc-pagination
+    :page="2"
+    :total="12"
+    @rc-pagination-change="
+      (event) => (event.detail.mode === 'pages' ? event.detail.page : event.detail.step)
+    "
+  />
 
   <rc-navigation-rail :style="{ '--rc-navigation-rail-expanded-inline-size': '15rem' }" />
 

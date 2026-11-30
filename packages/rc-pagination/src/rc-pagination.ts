@@ -12,8 +12,14 @@ import { ensurePaginationBaseStyles } from './paginationBaseStyles.js';
 const NAV_SELECTOR = ':scope > nav';
 const ITEM_SELECTOR = '[data-rc-page]';
 
+/** A step control's `data-rc-page` value. */
+export type RCPaginationStep = 'previous' | 'next' | 'first' | 'last';
+
+/** How `rc-pagination` pages: by numbered pages, or by cursor steps with no page count. */
+export type RCPaginationMode = 'pages' | 'cursor';
+
 /** A `data-rc-page` value: a page number, or a step relative to the current page. */
-type PageTarget = number | 'previous' | 'next' | 'first' | 'last';
+type PageTarget = number | RCPaginationStep;
 
 /** Built-in text of `rc-pagination`. */
 export interface RCPaginationMessages {
@@ -53,13 +59,26 @@ declare module '@rcarls/rc-common' {
   }
 }
 
-/** Detail of `rc-pagination-change`. */
-export interface RCPaginationChangeEvent {
+/** Detail of `rc-pagination-change` in `pages` mode. */
+export interface RCPaginationPageChange {
+  mode: 'pages';
   /** The page the user asked for. */
   page: number;
   /** The page that was current when the user asked. */
   previousPage: number;
+  /** The step control the user activated; absent for a numbered control. */
+  step?: RCPaginationStep;
 }
+
+/** Detail of `rc-pagination-change` in `cursor` mode, which has no page numbers. */
+export interface RCPaginationCursorChange {
+  mode: 'cursor';
+  /** The step control the user activated. */
+  step: RCPaginationStep;
+}
+
+/** Detail of `rc-pagination-change`; narrow on `mode` before reading `page`. */
+export type RCPaginationChangeEvent = RCPaginationPageChange | RCPaginationCursorChange;
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -90,6 +109,12 @@ declare global {
  * In uncontrolled use the element moves to the requested page itself; set
  * `page` to control it.
  *
+ * Set `mode="cursor"` for cursor (keyset) paging, which has no page count: the
+ * list holds only step controls, and the consumer omits or disables a step at
+ * an end, since the element can't know where the ends are. `page`, `total`,
+ * numbered controls, and `aria-current` don't apply in that mode, and
+ * `rc-pagination-change` reports only the step.
+ *
  * Built-in text follows the element's own `lang`, else `<html lang>`: per
  * element through `messages`, or for every instance through
  * `registerMessages()` from `@rcarls/rc-common` under `rc-pagination`.
@@ -100,16 +125,23 @@ declare global {
  * @fires rc-pagination-change - Fired when the user activates a page control. Cancelable;
  *   canceling it also cancels the click, so a link does not navigate.
  *
+ * @attr mode - `pages` (default) for numbered paging, or `cursor` for step-only cursor paging
+ *   with no page count.
  * @attr page - Controlled current page, 1-based. Host writes are silent.
  * @attr default-page - Initial page for uncontrolled use. Defaults to 1.
  * @attr total - Number of pages.
- * @attr announce - Announces the new page through a polite live region after each user change.
+ * @attr announce - Announces the new page through a polite live region after each user change;
+ *   in cursor mode, the step's name, such as "Next page".
  *
  * @cssprop [--rc-pagination-gap=0.25em] - Space between items.
  * @cssprop [--rc-pagination-item-min-inline-size] - Minimum inline size of each item. Defers to
  *   the content size when unset.
  */
 export class RCPagination extends ReactiveElement {
+  /** `pages` for numbered paging, or `cursor` for step-only paging with no page count. */
+  @property()
+  mode: RCPaginationMode = 'pages';
+
   /** Number of pages. */
   @property({ type: Number })
   total = 1;
@@ -229,6 +261,10 @@ export class RCPagination extends ReactiveElement {
     return Math.min(Math.max(1, value), last);
   }
 
+  private get _cursor(): boolean {
+    return this.mode === 'cursor';
+  }
+
   private _target($item: Element): PageTarget | undefined {
     const raw = $item.getAttribute('data-rc-page')?.trim() ?? '';
 
@@ -290,6 +326,10 @@ export class RCPagination extends ReactiveElement {
       }
 
       if (typeof target === 'number') {
+        if (this._cursor) {
+          continue;
+        }
+
         if (target === page) {
           $current.add($item);
         }
@@ -297,8 +337,9 @@ export class RCPagination extends ReactiveElement {
         this._syncName($item, messages.page(target, total, locale), true);
       } else {
         const atEdge =
-          ((target === 'previous' || target === 'first') && page <= 1) ||
-          ((target === 'next' || target === 'last') && page >= total);
+          !this._cursor &&
+          (((target === 'previous' || target === 'first') && page <= 1) ||
+            ((target === 'next' || target === 'last') && page >= total));
 
         if (atEdge) {
           $disabled.add($item);
@@ -399,8 +440,24 @@ export class RCPagination extends ReactiveElement {
       return;
     }
 
-    if (this._$managedDisabled.has($item)) {
+    if (this._$managedDisabled.has($item) || $item.getAttribute('aria-disabled') === 'true') {
       event.preventDefault();
+
+      return;
+    }
+
+    if (this._cursor) {
+      if (typeof target === 'number') {
+        return;
+      }
+
+      if (!this._report({ mode: 'cursor', step: target })) {
+        event.preventDefault();
+
+        return;
+      }
+
+      this._announce(this._messages.value[target]);
 
       return;
     }
@@ -418,14 +475,13 @@ export class RCPagination extends ReactiveElement {
       return;
     }
 
-    const change = new CustomEvent<RCPaginationChangeEvent>('rc-pagination-change', {
-      bubbles: true,
-      composed: true,
-      cancelable: true,
-      detail: { page, previousPage },
-    });
+    const detail: RCPaginationPageChange = { mode: 'pages', page, previousPage };
 
-    if (!this.dispatchEvent(change)) {
+    if (typeof target !== 'number') {
+      detail.step = target;
+    }
+
+    if (!this._report(detail)) {
       event.preventDefault();
 
       return;
@@ -436,17 +492,34 @@ export class RCPagination extends ReactiveElement {
       this.requestUpdate('page', previousPage);
     }
 
-    if (this.announce) {
-      // The live region lives outside the host so it never joins the
-      // consumer's list markup, which a framework may own. It mounts in the
-      // open dialog around the host, else the current body.
-      this._announcer ??= new LiveAnnouncer(this);
-
-      this._announcer.announce(
-        this._messages.value.status(page, this._clamp(this.total), this._messages.locale),
-      );
-    }
+    this._announce(
+      this._messages.value.status(page, this._clamp(this.total), this._messages.locale),
+    );
   };
+
+  /** Dispatches `rc-pagination-change`; returns false when a listener canceled it. */
+  private _report(detail: RCPaginationChangeEvent): boolean {
+    return this.dispatchEvent(
+      new CustomEvent<RCPaginationChangeEvent>('rc-pagination-change', {
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+        detail,
+      }),
+    );
+  }
+
+  private _announce(text: string): void {
+    if (!this.announce) {
+      return;
+    }
+
+    // The live region lives outside the host so it never joins the
+    // consumer's list markup, which a framework may own. It mounts in the
+    // open dialog around the host, else the current body.
+    this._announcer ??= new LiveAnnouncer(this);
+    this._announcer.announce(text);
+  }
 }
 
 /** The native or ARIA disabled attribute owned by a pagination control. */

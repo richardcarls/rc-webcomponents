@@ -587,6 +587,7 @@ declare module 'react' {
           announce?: RCPagination['announce'];
           defaultPage?: RCPagination['defaultPage'];
           messages?: RCPagination['messages'];
+          mode?: RCPagination['mode'];
           page?: RCPagination['page'];
           total?: RCPagination['total'];
         },

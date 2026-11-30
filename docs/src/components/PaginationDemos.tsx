@@ -15,7 +15,11 @@ export function PaginationDemo() {
         total={TOTAL}
         page={page}
         announce
-        onrc-pagination-change={(event) => setPage(event.detail.page)}
+        onrc-pagination-change={(event) => {
+          if (event.detail.mode === 'pages') {
+            setPage(event.detail.page);
+          }
+        }}
       >
         <nav>
           <ul>
@@ -48,6 +52,70 @@ export function PaginationDemo() {
       <p>
         Showing page <strong>{page}</strong> of {TOTAL}.
       </p>
+    </DemoFrame>
+  );
+}
+
+const EVENTS = Array.from({ length: 23 }, (_, index) => `Event ${23 - index}`);
+const PAGE_SIZE = 5;
+
+/** Cursor paging: only Newest, Newer, and Older steps, each omitted at an end. */
+export function CursorPaginationDemo() {
+  const [start, setStart] = useState(0);
+  const rows = EVENTS.slice(start, start + PAGE_SIZE);
+  const hasNewer = start > 0;
+  const hasOlder = start + PAGE_SIZE < EVENTS.length;
+
+  return (
+    <DemoFrame>
+      <ul>
+        {rows.map((row) => (
+          <li key={row}>{row}</li>
+        ))}
+      </ul>
+      <rc-pagination
+        mode="cursor"
+        announce
+        onrc-pagination-change={(event) => {
+          const { step } = event.detail;
+
+          setStart((current) =>
+            step === 'first'
+              ? 0
+              : step === 'previous'
+                ? Math.max(0, current - PAGE_SIZE)
+                : step === 'next'
+                  ? current + PAGE_SIZE
+                  : current,
+          );
+        }}
+      >
+        <nav aria-label="Event pages">
+          <ul>
+            {hasNewer && (
+              <li>
+                <button type="button" data-rc-page="first">
+                  Newest
+                </button>
+              </li>
+            )}
+            {hasNewer && (
+              <li>
+                <button type="button" data-rc-page="previous">
+                  Newer
+                </button>
+              </li>
+            )}
+            {hasOlder && (
+              <li>
+                <button type="button" data-rc-page="next">
+                  Older
+                </button>
+              </li>
+            )}
+          </ul>
+        </nav>
+      </rc-pagination>
     </DemoFrame>
   );
 }

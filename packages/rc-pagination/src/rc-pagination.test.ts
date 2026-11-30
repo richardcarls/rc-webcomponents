@@ -170,7 +170,14 @@ test('uncontrolled: a click moves to the page and reports the change', async () 
 
   await vi.waitFor(() => expect(current($host)).toEqual(['2']));
   expect(onChange).toHaveBeenCalledOnce();
-  expect(onChange.mock.calls[0]?.[0].detail).toEqual({ page: 2, previousPage: 1 });
+
+  expect(onChange.mock.calls[0]?.[0].detail).toEqual({
+    mode: 'pages',
+    page: 2,
+    previousPage: 1,
+    step: 'next',
+  });
+
   expect($host.page).toBe(2);
 });
 
@@ -186,7 +193,7 @@ test('controlled: a click reports the request and the host decides', async () =>
   $host.querySelector<HTMLButtonElement>('[data-rc-page="3"]')!.click();
   await $host.updateComplete;
 
-  expect(onChange.mock.calls[0]?.[0].detail).toEqual({ page: 3, previousPage: 1 });
+  expect(onChange.mock.calls[0]?.[0].detail).toEqual({ mode: 'pages', page: 3, previousPage: 1 });
   expect(current($host)).toEqual(['1']);
 
   $host.page = 3;
@@ -252,7 +259,7 @@ test('clamps a stale numbered target before reporting and announcing it', async 
   $host.querySelector<HTMLButtonElement>('[data-rc-page="9"]')!.click();
 
   await vi.waitFor(() => expect($host.page).toBe(3));
-  expect(onChange.mock.calls[0]?.[0].detail).toEqual({ page: 3, previousPage: 1 });
+  expect(onChange.mock.calls[0]?.[0].detail).toEqual({ mode: 'pages', page: 3, previousPage: 1 });
   expect(current($host)).toEqual(['3']);
 
   await vi.waitFor(() =>
@@ -316,6 +323,119 @@ test('announces inside an open modal dialog, where the rest of the page is inert
   $dialog.close();
 });
 
+const cursorList = html`
+  <nav>
+    <ul>
+      <li><a href="?" data-rc-page="first">Newest</a></li>
+      <li><a href="?before=abc" data-rc-page="next">Older</a></li>
+    </ul>
+  </nav>
+`;
+
+test('cursor mode: reports the step and leaves the links enabled and uncurrent', async () => {
+  const onChange = vi.fn((event: Event) => event.preventDefault());
+  const screen = render(html`
+    <rc-pagination mode="cursor" @rc-pagination-change=${onChange}>${cursorList}</rc-pagination>
+  `);
+  const $host = await host(screen);
+  const $first = $host.querySelector<HTMLAnchorElement>('[data-rc-page="first"]')!;
+  const $next = $host.querySelector<HTMLAnchorElement>('[data-rc-page="next"]')!;
+  const clicks: boolean[] = [];
+
+  await vi.waitFor(() =>
+    expect($host.querySelector('nav')?.getAttribute('aria-label')).toBe('Pagination'),
+  );
+
+  // Page 1 of 1 would disable both steps in pages mode; cursor mode has no ends.
+  expect($first.hasAttribute('aria-disabled')).toBe(false);
+  expect($next.hasAttribute('aria-disabled')).toBe(false);
+  expect(current($host)).toEqual([]);
+
+  screen.container.addEventListener('click', (event) => clicks.push(event.defaultPrevented));
+  $next.click();
+  $first.click();
+
+  expect(onChange.mock.calls.map(([event]) => (event as CustomEvent).detail)).toEqual([
+    { mode: 'cursor', step: 'next' },
+    { mode: 'cursor', step: 'first' },
+  ]);
+
+  expect(clicks).toEqual([true, true]);
+});
+
+test('cursor mode: names icon-only steps and ignores numbered controls', async () => {
+  const onChange = vi.fn();
+  const screen = render(html`
+    <rc-pagination mode="cursor" @rc-pagination-change=${onChange}>${buttonList}</rc-pagination>
+  `);
+  const $host = await host(screen);
+
+  await vi.waitFor(() =>
+    expect($host.querySelector('[data-rc-page="next"]')?.getAttribute('aria-label')).toBe(
+      'Next page',
+    ),
+  );
+
+  expect($host.querySelector<HTMLButtonElement>('[data-rc-page="previous"]')!.disabled).toBe(false);
+
+  expect($host.querySelector('[data-rc-page="2"]')?.hasAttribute('aria-label')).toBe(false);
+  expect(current($host)).toEqual([]);
+
+  $host.querySelector<HTMLButtonElement>('[data-rc-page="2"]')!.click();
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+test('cursor mode: an aria-disabled link neither navigates nor reports', async () => {
+  const onChange = vi.fn();
+  const screen = render(html`
+    <rc-pagination mode="cursor" @rc-pagination-change=${onChange}>
+      <nav>
+        <ul>
+          <li><a href="?" data-rc-page="previous" aria-disabled="true">Newer</a></li>
+          <li><a href="?before=abc" data-rc-page="next">Older</a></li>
+        </ul>
+      </nav>
+    </rc-pagination>
+  `);
+  const $host = await host(screen);
+  const clicks: boolean[] = [];
+
+  screen.container.addEventListener('click', (event) => clicks.push(event.defaultPrevented));
+  $host.querySelector<HTMLAnchorElement>('[data-rc-page="previous"]')!.click();
+
+  expect(clicks).toEqual([true]);
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+test('switching to cursor mode releases the current page and edge states', async () => {
+  const screen = render(html`<rc-pagination total="3">${buttonList}</rc-pagination>`);
+  const $host = await host(screen);
+  const $previous = $host.querySelector<HTMLButtonElement>('[data-rc-page="previous"]')!;
+
+  await vi.waitFor(() => expect($previous.disabled).toBe(true));
+  expect(current($host)).toEqual(['1']);
+
+  $host.mode = 'cursor';
+
+  await vi.waitFor(() => expect($previous.disabled).toBe(false));
+  expect(current($host)).toEqual([]);
+});
+
+test('cursor mode: announces the step when announce is set', async () => {
+  const screen = render(html`
+    <rc-pagination mode="cursor" announce>${buttonList}</rc-pagination>
+  `);
+  const $host = await host(screen);
+
+  $host.querySelector<HTMLButtonElement>('[data-rc-page="next"]')!.click();
+
+  await vi.waitFor(() =>
+    expect(
+      [...document.querySelectorAll('[data-rc-live-announcer]')].map(($el) => $el.textContent),
+    ).toContain('Next page'),
+  );
+});
+
 test('follows its lang and formats page numbers for it', async () => {
   registerMessages('fr', {
     'rc-pagination': { label: 'Pagination des résultats', page: (page) => `Page ${page}` },
@@ -349,6 +469,14 @@ for (const flow of FLOW_FIXTURES) {
     expect(start($second!)).toBeGreaterThan(start($first!));
   });
 }
+
+test('has no accessibility violations in cursor mode', async () => {
+  const screen = render(html`<rc-pagination mode="cursor">${cursorList}</rc-pagination>`);
+
+  await host(screen);
+  await vi.waitFor(() => expect(screen.container.querySelector('nav[aria-label]')).not.toBeNull());
+  await expectNoA11yViolations(screen.container);
+});
 
 test('has no accessibility violations', async () => {
   const screen = render(html`<rc-pagination total="3" page="2">${buttonList}</rc-pagination>`);

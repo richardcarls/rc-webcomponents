@@ -34,6 +34,23 @@ import '@rcarls/rc-pagination/define';
 The element keeps `aria-current="page"` current, names the landmark and numbered controls,
 disables steps past either end, and fires a cancelable `rc-pagination-change` on activation.
 
+For cursor (keyset) paging with no page count, set `mode="cursor"` and render only steps,
+omitting or disabling one at an end:
+
+```html
+<rc-pagination mode="cursor">
+  <nav aria-label="Log pages">
+    <ul>
+      <li><a href="?" data-rc-page="first">Newest</a></li>
+      <li><a href="?before=evt_812" data-rc-page="next" rel="next">Older</a></li>
+    </ul>
+  </nav>
+</rc-pagination>
+```
+
+The change event's detail is `{ mode: 'pages', page, previousPage, step? }` or
+`{ mode: 'cursor', step }`.
+
 Build the list with `paginationRange()` from `@rcarls/rc-pagination/range`, which has no DOM
 dependency and runs on a server:
 

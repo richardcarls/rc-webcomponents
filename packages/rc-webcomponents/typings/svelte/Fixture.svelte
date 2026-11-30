@@ -30,4 +30,4 @@
 
 <rc-select value={['a', 'b']} options={[{ value: 'a', label: 'A' }]}></rc-select>
 
-<rc-pagination page={2} total={12} onrc-pagination-change={(event) => event.detail.page}></rc-pagination>
+<rc-pagination page={2} total={12} onrc-pagination-change={(event) => (event.detail.mode === 'pages' ? event.detail.page : event.detail.step)}></rc-pagination>
