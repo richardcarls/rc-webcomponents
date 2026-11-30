@@ -15,6 +15,7 @@ import type { RCDisclosure } from '@rcarls/rc-webcomponents/rc-disclosure';
 import type { RCField } from '@rcarls/rc-webcomponents/rc-field';
 import type { RCListbox } from '@rcarls/rc-webcomponents/rc-listbox';
 import type { RCMenu, RCMenuActivateEvent } from '@rcarls/rc-webcomponents/rc-menu';
+import { meterRegion } from '@rcarls/rc-webcomponents/rc-meter';
 import type {
   RCNavigationRail,
   RCNavigationRailToggleDetail,
@@ -2244,28 +2245,42 @@ export function SliderDemo() {
 export function MeterDemo() {
   const [requests, setRequests] = useState(1240);
   const cap = 2000;
-  const share = new Intl.NumberFormat('en', { style: 'percent' }).format(requests / cap);
+  const warning = 1000;
+  const critical = 1600;
+  const reading = `${requests.toLocaleString('en')} of ${cap.toLocaleString('en')}`;
+  const region = meterRegion({
+    value: requests,
+    max: cap,
+    low: warning,
+    high: critical,
+    optimum: 0,
+  });
+  const status = {
+    optimum: 'Within the normal range.',
+    suboptimal: 'Above the warning threshold.',
+    poor: 'Above the critical threshold.',
+  }[region];
 
   return (
     <DemoFrame>
       <label htmlFor="meter-demo-requests">Requests today</label>
-      <rc-meter
-        display="inline-end"
-        value-text={`${requests.toLocaleString('en')} of 2,000 (${share})`}
-      >
+      <rc-meter display="inline-end" value-text={reading}>
         <meter
           id="meter-demo-requests"
           value={requests}
           max={cap}
-          low={1000}
-          high={1600}
+          low={warning}
+          high={critical}
           optimum={0}
+          aria-valuetext={reading}
+          aria-describedby="meter-demo-requests-status"
         ></meter>
         <datalist>
-          <option value="1000" label="50%"></option>
-          <option value="1600" label="80%"></option>
+          <option value={warning} label="Warning"></option>
+          <option value={critical} label="Critical"></option>
         </datalist>
       </rc-meter>
+      <p id="meter-demo-requests-status">{status}</p>
       <p>
         <label>
           Simulate requests{' '}
@@ -2281,8 +2296,16 @@ export function MeterDemo() {
       </p>
       <label htmlFor="meter-demo-disk">Disk health</label>
       <rc-meter display="inline-end">
-        <meter id="meter-demo-disk" value="0.35" low="0.4" high="0.7" optimum="1"></meter>
+        <meter
+          id="meter-demo-disk"
+          value={0.35}
+          low={0.4}
+          high={0.7}
+          optimum={1}
+          aria-describedby="meter-demo-disk-status"
+        ></meter>
       </rc-meter>
+      <p id="meter-demo-disk-status">Below the healthy range.</p>
     </DemoFrame>
   );
 }
