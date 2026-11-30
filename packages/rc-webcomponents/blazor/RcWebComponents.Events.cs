@@ -265,8 +265,10 @@ public class RcPageTurnerChangeEventArgs : EventArgs
 
 public class RcPaginationChangeEventArgs : EventArgs
 {
-    public double Page { get; set; }
-    public double PreviousPage { get; set; }
+    public string Mode { get; set; } = "";
+    public double? Page { get; set; }
+    public double? PreviousPage { get; set; }
+    public string? Step { get; set; }
 }
 
 public class RcPopoverToggleEventArgs : EventArgs

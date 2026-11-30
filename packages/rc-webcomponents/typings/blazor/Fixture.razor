@@ -24,7 +24,7 @@
         _ = args.SelectedOptions[0].Label;
     }
 
-    private void OnPageChange(RcPaginationChangeEventArgs args) => _page = (int)args.Page;
+    private void OnPageChange(RcPaginationChangeEventArgs args) => _page = args.Page is double page ? (int)page : _page;
 
     private static void OnDialogOpen(EventArgs args) { }
 

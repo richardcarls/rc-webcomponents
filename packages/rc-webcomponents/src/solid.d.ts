@@ -661,11 +661,13 @@ declare module 'solid-js' {
         {
           announce?: RCAttribute<RCPagination['announce']>;
           'default-page'?: RCAttribute<RCPagination['defaultPage']>;
+          mode?: RCAttribute<RCPagination['mode']>;
           page?: RCAttribute<RCPagination['page']>;
           total?: RCAttribute<RCPagination['total']>;
           'prop:announce'?: RCPagination['announce'];
           'prop:defaultPage'?: RCPagination['defaultPage'];
           'prop:messages'?: RCPagination['messages'];
+          'prop:mode'?: RCPagination['mode'];
           'prop:page'?: RCPagination['page'];
           'prop:total'?: RCPagination['total'];
         },
