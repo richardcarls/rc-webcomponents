@@ -52,8 +52,8 @@ native children when their presentation belongs to a themed menu, toolbar, or
 other component context. Add `data-rc-native="off"` to an element to opt it and
 its descendants out of the native layer. The
 opt-in `css-components.css` recipes cover `.rc-button`, `.rc-chip`,
-`.rc-chip-group`, `.rc-select`, `.rc-textarea`, `.rc-card`, `.rc-list`, and
-`details.rc-disclosure`; each recipe is also available under
+`.rc-chip-group`, `.rc-select`, `.rc-textarea`, `.rc-card`, `.rc-list`,
+`.rc-description-list`, and `details.rc-disclosure`; each recipe is also available under
 `css-components/<name>.css`. These styles provide appearance and CSS-visible
 states only: they do not add behavior, events, popup replacement, or measured
 overflow.

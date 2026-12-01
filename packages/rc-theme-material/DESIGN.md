@@ -344,9 +344,9 @@ when their presentation belongs to a themed menu, toolbar, or other component
 context. Add `data-rc-native="off"` to opt an element and its descendants out of
 the native layer. `css-components.css` provides
 appearance and CSS-visible states for `.rc-button`, `.rc-chip`,
-`.rc-chip-group`, `.rc-select`, `.rc-textarea`, `.rc-card`, `.rc-list`, and
-`details.rc-disclosure`; each recipe is also exported selectively. These
-recipes do not add behavior, events, popup replacement, or measured overflow.
+`.rc-chip-group`, `.rc-select`, `.rc-textarea`, `.rc-card`, `.rc-list`,
+`.rc-description-list`, and `details.rc-disclosure`; each recipe is also
+exported selectively. These recipes do not add behavior, events, popup replacement, or measured overflow.
 
 To bring a brand scheme, generate one with Material Theme Builder and declare
 its `--md-sys-color-*` values on the theme scope, after the import. Keep the
@@ -1147,6 +1147,19 @@ items they act on one at a time. On compact windows, show fewer columns or
 switch to a list rather than scrolling a wide table sideways. Pair it with
 `rc-pagination` for long result sets, and say in the table's `<caption>` that
 the column header buttons sort it.
+
+### Description lists
+
+Show a record's facts, or a log entry's fields, as a native
+`<dl class="rc-description-list">` from `css-components.css`. Terms take Body
+Medium in `on-surface-variant` above their values, and items grouped in a
+`<div>` tile into columns at least 12rem wide; set
+`--rc-description-list-item-min-inline-size` to change that. Add
+`.rc-description-list--inline` for key and value pairs read on one line, such
+as structured log fields, and `.rc-description-list--dense` inside table cells
+and other tight spaces. Long values wrap instead of overflowing. Use a
+description list for a few facts about one thing, and a data table when people
+compare the same facts across many.
 
 ### Disclosures and accordions
 

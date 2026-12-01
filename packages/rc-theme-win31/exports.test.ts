@@ -54,6 +54,7 @@ const cssComponentEntries = [
   'card',
   'chip',
   'chip-group',
+  'description-list',
   'disclosure',
   'list',
   'select',
