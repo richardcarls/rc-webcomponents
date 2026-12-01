@@ -278,6 +278,48 @@ test('a modified click on a button still activates it', async () => {
   expect($host.page).toBe(2);
 });
 
+test.each(['pages', 'cursor'])('links retain their native destinations in %s mode', async (mode) => {
+  const onChange = vi.fn();
+  const screen = render(html`
+    <rc-pagination mode=${mode} total="3" @rc-pagination-change=${onChange}>${linkList}</rc-pagination>
+  `);
+  const $host = await host(screen);
+  const $next = $host.querySelector<HTMLAnchorElement>('[data-rc-page="next"]')!;
+  const prevented: boolean[] = [];
+  const $base = document.createElement('base');
+
+  $base.target = '_blank';
+  document.head.append($base);
+
+  screen.container.addEventListener('click', (event) => {
+    prevented.push(event.defaultPrevented);
+    event.preventDefault();
+  });
+
+  try {
+    $next.click();
+    $next.target = '_blank';
+    $next.click();
+    $next.target = 'results-frame';
+    $next.click();
+    $next.target = '_self';
+    $next.download = '';
+    $next.click();
+
+    expect(prevented).toEqual([false, false, false, false]);
+    expect(onChange).not.toHaveBeenCalled();
+    expect($host.page).toBe(1);
+
+    $next.removeAttribute('download');
+    $next.click();
+
+    expect(onChange).toHaveBeenCalledOnce();
+    expect($host.page).toBe(mode === 'pages' ? 2 : 1);
+  } finally {
+    $base.remove();
+  }
+});
+
 test('cursor mode: a middle or modified click on a link reports no step', async () => {
   const onChange = vi.fn();
   const screen = render(html`

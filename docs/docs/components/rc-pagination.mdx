@@ -121,9 +121,9 @@ element still names the landmark and icon-only steps, and `rc-pagination-change`
   decides by writing `page`. A numbered target beyond `total` requests the last page, and
   a stale link to that target does not navigate to its out-of-range URL, even from a middle
   or modified click.
-- A middle click on a link, or a click with Ctrl, Cmd, Shift, or Alt held, opens it in
-  another tab or window, or downloads it, so it fires no change and leaves the page as it
-  is. A modified click on a button still activates it.
+- Middle and modified clicks on links, downloads, and links targeting another browsing
+  context leave the current page in place and skip `rc-pagination-change`. A modified
+  click on a button still activates it.
 - `rc-pagination-change` is cancelable. Canceling it also cancels the click, so a link does
   not navigate: use this to hand the change to a client-side router.
 

@@ -33,6 +33,7 @@ import '@rcarls/rc-pagination/define';
 
 The element keeps `aria-current="page"` current, names the landmark and numbered controls,
 disables steps past either end, and fires a cancelable `rc-pagination-change` on activation.
+Links that request a download or open in another browsing context skip the change event.
 
 For cursor (keyset) paging with no page count, set `mode="cursor"` and render only steps,
 omitting or disabling one at an end:

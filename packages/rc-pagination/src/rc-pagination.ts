@@ -103,7 +103,8 @@ declare global {
  * either end, and reports each user request as `rc-pagination-change`.
  *
  * Links navigate as usual unless a listener cancels `rc-pagination-change`,
- * which also cancels the click, for client-side routing. Buttons only report.
+ * which also cancels the click, for client-side routing. Downloads and links
+ * opened in another browsing context skip that event. Buttons only report.
  * A numbered target above `total` reports the last page; its stale link does
  * not navigate to an out-of-range URL.
  * In uncontrolled use the element moves to the requested page itself; set
@@ -461,13 +462,10 @@ export class RCPagination extends ReactiveElement {
       return;
     }
 
-    // A middle click, or a modified click on a link, opens the link
-    // elsewhere (a new tab or window, or a download), so this page doesn't
-    // change. A modified click on a button still activates it.
     const opensElsewhere =
       event.type === 'auxclick' ||
       ($item instanceof HTMLAnchorElement &&
-        (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey));
+        (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || leavesPage($item)));
 
     if (this._cursor) {
       if (opensElsewhere || typeof target === 'number') {
@@ -543,6 +541,33 @@ export class RCPagination extends ReactiveElement {
     // open dialog around the host, else the current body.
     this._announcer ??= new LiveAnnouncer(this);
     this._announcer.announce(text);
+  }
+}
+
+/** Whether native link attributes request a download or navigation outside this page. */
+function leavesPage($link: HTMLAnchorElement): boolean {
+  if ($link.hasAttribute('download')) {
+    return true;
+  }
+
+  const owner = $link.ownerDocument;
+  const target =
+    $link.getAttribute('target') ?? owner.querySelector<HTMLBaseElement>('base[target]')?.target;
+  const view = owner.defaultView;
+
+  switch (target?.toLowerCase()) {
+    case undefined:
+    case '':
+    case '_self':
+      return false;
+    case '_parent':
+      return view?.parent !== view;
+    case '_top':
+      return view?.top !== view;
+    case '_blank':
+      return true;
+    default:
+      return target !== view?.name;
   }
 }
 
