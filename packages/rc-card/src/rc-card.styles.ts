@@ -19,8 +19,6 @@ export const cardStyles = css`
     --_rc-card-footer-grid-row: auto;
     --_rc-card-footer-grid-column: auto;
 
-    /* Keep internal z-index layers from stacking against the page. */
-    isolation: isolate;
     position: relative;
     display: grid;
     grid-template-rows: var(--rc-card-grid-template-rows, var(--_rc-card-grid-template-rows));
@@ -84,7 +82,6 @@ export const cardStyles = css`
 
   [part='container'] {
     background: var(--rc-card-container-bg, transparent);
-    z-index: 0;
   }
 
   [part='state-layer'] {
@@ -92,7 +89,6 @@ export const cardStyles = css`
     opacity: 0;
     transition: opacity var(--rc-card-state-layer-duration, 150ms)
       var(--rc-card-state-layer-easing, ease);
-    z-index: 1;
   }
 
   :host([interactive]:not([disabled]):hover) [part='state-layer'] {
@@ -109,9 +105,11 @@ export const cardStyles = css`
   [part='subtitle'],
   [part='body'],
   [part='actions'],
+  /* The overlays and the footer stack in tree order without a z-index: the
+   * container, then the state layer, then the footer above both, all over the
+   * in-flow content and never above a page layer. */
   [part='footer'] {
     position: relative;
-    z-index: 2;
     min-inline-size: 0;
     box-sizing: border-box;
   }

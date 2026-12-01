@@ -4,8 +4,6 @@ import { rcToken } from '@rcarls/rc-common';
 
 export const fieldStyles = css`
   :host {
-    /* Keep internal z-index layers from stacking against the page. */
-    isolation: isolate;
     display: inline-block;
     color-scheme: inherit;
   }

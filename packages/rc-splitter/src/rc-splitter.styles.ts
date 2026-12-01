@@ -10,8 +10,6 @@ export const splitterStyles = css`
   :host {
     --rc-splitter-separator-size: 6px;
 
-    /* Keep internal z-index layers from stacking against the page. */
-    isolation: isolate;
     position: relative;
     display: flex;
     flex-direction: row;
@@ -49,10 +47,10 @@ export const splitterStyles = css`
       --rc-splitter-separator-border-inline-end,
       var(--rc-splitter-keyline, 1px solid ButtonBorder)
     );
-    /* z-index: 1 as a flex item stacks separator above pane siblings so the
-       ::after touch-target circle (which extends past the strip) is hittable */
-    z-index: 1;
-    /* Required for collapse-button absolute positioning */
+    /* Positioned, the separator paints above the unpositioned panes, so the
+       ::after touch target that extends past the strip stays hittable, and
+       without a z-index it never paints above a page layer. It is also the
+       containing block for the collapse button. */
     position: relative;
 
     :host([orientation='vertical']) & {

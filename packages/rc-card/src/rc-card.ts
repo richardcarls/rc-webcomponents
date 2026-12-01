@@ -157,8 +157,8 @@ export class RCCard extends LitElement {
       <div part="subtitle"><slot name="subtitle" @slotchange=${this._handleSlotChange}></slot></div>
       <div part="body"><slot @slotchange=${this._handleSlotChange}></slot></div>
       <div part="actions"><slot name="actions" @slotchange=${this._handleSlotChange}></slot></div>
-      <div part="footer"><slot name="footer" @slotchange=${this._handleSlotChange}></slot></div>
       <div part="state-layer" aria-hidden="true"></div>
+      <div part="footer"><slot name="footer" @slotchange=${this._handleSlotChange}></slot></div>
     `;
   }
 

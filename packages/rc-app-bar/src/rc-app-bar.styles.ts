@@ -2,8 +2,6 @@ import { css } from 'lit';
 
 export const appBarStyles = css`
   :host {
-    /* Keep internal z-index layers from stacking against the page. */
-    isolation: isolate;
     display: block;
     container-type: inline-size;
     background: var(--rc-app-bar-bg, Canvas);
@@ -58,12 +56,19 @@ export const appBarStyles = css`
     display: flex;
     align-items: center;
     min-inline-size: 0;
-    /*
-     * The expanded title row comes later in the tree and slides up into the
-     * compact row while it collapses; it must pass under the actions, not
-     * paint over them and take their taps. Grid items stack with z-index
-     * without being positioned.
-     */
+  }
+
+  /*
+   * The expanded title row comes later in the tree and slides up into the
+   * compact row while it collapses; it must pass under the actions, not paint
+   * over them and take their taps. Grid items stack with z-index without being
+   * positioned, and the isolated root keeps that order inside the bar.
+   */
+  :host([variant='expanded']) [part='root'] {
+    isolation: isolate;
+  }
+
+  :host([variant='expanded']) :is([part='leading'], [part='center'], [part='trailing']) {
     z-index: 1;
   }
 
