@@ -8,6 +8,7 @@
 @import './css-components/textarea.css';
 @import './css-components/card.css';
 @import './css-components/list.css';
+@import './css-components/description-list.css';
 @import './css-components/disclosure.css';
 
 @layer rc-theme-tailwind.css-components {
@@ -23,6 +24,7 @@
         textarea.rc-textarea,
         .rc-card,
         .rc-list,
+        .rc-description-list,
         details.rc-disclosure
       ) {
       forced-color-adjust: auto;

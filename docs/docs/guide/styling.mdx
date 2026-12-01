@@ -260,7 +260,8 @@ recipes can style native children when their presentation belongs to a themed
 menu, toolbar, or other component context. `components` holds element-specific
 recipes, parts, contextual selectors, and visual variants for registered RC elements.
 The separate opt-in `css-components` layer styles native elements carrying documented
-classes such as `.rc-button`, `.rc-chip`, `.rc-select`, `.rc-card`, and `.rc-list`,
+classes such as `.rc-button`, `.rc-chip`, `.rc-select`, `.rc-card`, `.rc-list`, and
+`.rc-description-list`,
 plus `details.rc-disclosure`. These recipes provide appearance and CSS-visible states
 only; they do not add behavior, events, popup replacement, or measured overflow.
 Overrides hold the few contextual rules that must beat every component
@@ -332,6 +333,41 @@ class recipes use native elements directly:
 Use `a[href].rc-button` or `a[href].rc-chip` for links. A checkbox or radio
 inside `.rc-chip` remains in the document and is visually concealed only by
 the recipe, so its label, keyboard focus, and form behavior remain native.
+
+`.rc-description-list` lays out a native `<dl>` of terms and values, such as a
+record's details or a log entry's fields. Terms sit above their values by
+default. Wrap each term and its values in a `<div>`, which HTML allows inside
+`<dl>`, and the groups tile into columns. `.rc-description-list--inline` puts
+terms and values side by side in two aligned columns, and
+`.rc-description-list--dense` tightens the rows and type for table cells and
+other tight spaces. Long values wrap instead of overflowing.
+
+```html
+<dl class="rc-description-list">
+  <div>
+    <dt>Status</dt>
+    <dd>Open</dd>
+  </div>
+  <div>
+    <dt>App version</dt>
+    <dd>2.4.1</dd>
+  </div>
+</dl>
+
+<dl class="rc-description-list rc-description-list--inline rc-description-list--dense">
+  <dt>route</dt>
+  <dd>/reports</dd>
+  <dt>requestId</dt>
+  <dd>9f3c2a7e-41b8-4d0e-a1f2-6b5c8d9e0f12</dd>
+</dl>
+```
+
+| Token                                        | Default                    | Purpose                                                   |
+| -------------------------------------------- | -------------------------- | --------------------------------------------------------- |
+| `--rc-description-list-row-gap`              | Theme spacing, per variant | Space between items, or between rows in the inline layout |
+| `--rc-description-list-column-gap`           | Theme spacing, per variant | Space between tiled columns, or between term and value    |
+| `--rc-description-list-item-min-inline-size` | `12rem`                    | Narrowest column grouped items tile into                  |
+| `--rc-description-list-term-max-inline-size` | `50%`                      | Widest the term column grows in the inline layout         |
 
 ## Theme packages
 

@@ -1,0 +1,95 @@
+/* A native <dl>, optionally grouping each term and its values in a <div>.
+ * Stacked by default: each term sits above its values, and grouped items tile
+ * into columns at least --rc-description-list-item-min-inline-size wide.
+ * .rc-description-list--inline sets terms and values side by side in two
+ * aligned columns, and .rc-description-list--dense tightens the rows and type.
+ * Values wrap rather than overflow. */
+@layer rc-theme-win31.css-components {
+  :where(.rc-theme-win31, :host(.rc-theme-win31)) .rc-description-list {
+    --_rc-description-list-row-gap: var(--win31-gap-panel);
+    --_rc-description-list-column-gap: calc(var(--win31-gap-panel) * 2);
+
+    margin-block: 0;
+  }
+
+  :where(.rc-theme-win31, :host(.rc-theme-win31)) .rc-description-list.rc-description-list--inline {
+    --_rc-description-list-row-gap: var(--win31-gap-tight);
+    --_rc-description-list-column-gap: var(--win31-gap-panel);
+  }
+
+  :where(.rc-theme-win31, :host(.rc-theme-win31)) .rc-description-list.rc-description-list--dense {
+    --_rc-description-list-row-gap: var(--win31-gap);
+    --_rc-description-list-column-gap: var(--win31-gap-panel);
+  }
+
+  :where(.rc-theme-win31, :host(.rc-theme-win31))
+    .rc-description-list.rc-description-list--inline.rc-description-list--dense {
+    --_rc-description-list-row-gap: 0;
+    --_rc-description-list-column-gap: var(--win31-gap);
+  }
+
+  :where(.rc-theme-win31, :host(.rc-theme-win31))
+    :is(.rc-description-list > dt, .rc-description-list > div > dt) {
+    font-weight: bold;
+  }
+
+  :where(.rc-theme-win31, :host(.rc-theme-win31))
+    :is(.rc-description-list > dd, .rc-description-list > div > dd) {
+    min-inline-size: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Ungrouped pairs flow as blocks, with a row gap before each new term. */
+  :where(.rc-theme-win31, :host(.rc-theme-win31)) .rc-description-list > dd + dt {
+    margin-block-start: var(--rc-description-list-row-gap, var(--_rc-description-list-row-gap));
+  }
+
+  :where(.rc-theme-win31, :host(.rc-theme-win31)) .rc-description-list:has(> div) {
+    display: grid;
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, var(--rc-description-list-item-min-inline-size, 12rem)), 1fr)
+    );
+    gap: var(--rc-description-list-row-gap, var(--_rc-description-list-row-gap))
+      var(--rc-description-list-column-gap, var(--_rc-description-list-column-gap));
+  }
+
+  :where(.rc-theme-win31, :host(.rc-theme-win31)) .rc-description-list > div {
+    display: grid;
+    align-content: start;
+    min-inline-size: 0;
+  }
+
+  :where(.rc-theme-win31, :host(.rc-theme-win31)) .rc-description-list.rc-description-list--inline {
+    display: grid;
+    grid-template-columns:
+      fit-content(var(--rc-description-list-term-max-inline-size, 50%))
+      minmax(0, 1fr);
+    gap: var(--rc-description-list-row-gap, var(--_rc-description-list-row-gap))
+      var(--rc-description-list-column-gap, var(--_rc-description-list-column-gap));
+  }
+
+  :where(.rc-theme-win31, :host(.rc-theme-win31))
+    .rc-description-list.rc-description-list--inline
+    > div {
+    display: contents;
+  }
+
+  :where(.rc-theme-win31, :host(.rc-theme-win31))
+    .rc-description-list.rc-description-list--inline
+    > dd
+    + dt {
+    margin-block-start: 0;
+  }
+
+  :where(.rc-theme-win31, :host(.rc-theme-win31))
+    :is(.rc-description-list--inline > dt, .rc-description-list--inline > div > dt) {
+    grid-column: 1;
+  }
+
+  :where(.rc-theme-win31, :host(.rc-theme-win31))
+    :is(.rc-description-list--inline > dd, .rc-description-list--inline > div > dd) {
+    grid-column: 2;
+  }
+}

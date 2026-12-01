@@ -1,0 +1,104 @@
+/* A native <dl>, optionally grouping each term and its values in a <div>.
+ * Stacked by default: each term sits above its values, and grouped items tile
+ * into columns at least --rc-description-list-item-min-inline-size wide.
+ * .rc-description-list--inline sets terms and values side by side in two
+ * aligned columns, and .rc-description-list--dense tightens the rows and type.
+ * Values wrap rather than overflow. */
+@layer rc-theme-material.css-components {
+  :where(.rc-theme-material, :host(.rc-theme-material)) .rc-description-list {
+    --_rc-description-list-row-gap: 0.75rem;
+    --_rc-description-list-column-gap: 1.5rem;
+
+    margin-block: 0;
+  }
+
+  :where(.rc-theme-material, :host(.rc-theme-material))
+    .rc-description-list.rc-description-list--inline {
+    --_rc-description-list-row-gap: 0.25rem;
+    --_rc-description-list-column-gap: 1rem;
+  }
+
+  :where(.rc-theme-material, :host(.rc-theme-material))
+    .rc-description-list.rc-description-list--dense {
+    --_rc-description-list-row-gap: 0.5rem;
+    --_rc-description-list-column-gap: 1rem;
+    font: var(--md-sys-typescale-body-medium-weight) var(--md-sys-typescale-body-medium-size) /
+      var(--md-sys-typescale-body-medium-line-height) var(--md-sys-typescale-body-medium-font);
+    letter-spacing: var(--md-sys-typescale-body-medium-tracking);
+  }
+
+  :where(.rc-theme-material, :host(.rc-theme-material))
+    .rc-description-list.rc-description-list--inline.rc-description-list--dense {
+    --_rc-description-list-row-gap: 0.125rem;
+    --_rc-description-list-column-gap: 0.5rem;
+  }
+
+  :where(.rc-theme-material, :host(.rc-theme-material))
+    :is(.rc-description-list > dt, .rc-description-list > div > dt) {
+    color: var(--md-sys-color-on-surface-variant);
+    font: var(--md-sys-typescale-body-medium-weight) var(--md-sys-typescale-body-medium-size) /
+      var(--md-sys-typescale-body-medium-line-height) var(--md-sys-typescale-body-medium-font);
+    letter-spacing: var(--md-sys-typescale-body-medium-tracking);
+  }
+
+  :where(.rc-theme-material, :host(.rc-theme-material))
+    :is(.rc-description-list > dd, .rc-description-list > div > dd) {
+    min-inline-size: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Ungrouped pairs flow as blocks, with a row gap before each new term. */
+  :where(.rc-theme-material, :host(.rc-theme-material)) .rc-description-list > dd + dt {
+    margin-block-start: var(--rc-description-list-row-gap, var(--_rc-description-list-row-gap));
+  }
+
+  :where(.rc-theme-material, :host(.rc-theme-material)) .rc-description-list:has(> div) {
+    display: grid;
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, var(--rc-description-list-item-min-inline-size, 12rem)), 1fr)
+    );
+    gap: var(--rc-description-list-row-gap, var(--_rc-description-list-row-gap))
+      var(--rc-description-list-column-gap, var(--_rc-description-list-column-gap));
+  }
+
+  :where(.rc-theme-material, :host(.rc-theme-material)) .rc-description-list > div {
+    display: grid;
+    align-content: start;
+    min-inline-size: 0;
+  }
+
+  :where(.rc-theme-material, :host(.rc-theme-material))
+    .rc-description-list.rc-description-list--inline {
+    display: grid;
+    grid-template-columns:
+      fit-content(var(--rc-description-list-term-max-inline-size, 50%))
+      minmax(0, 1fr);
+    gap: var(--rc-description-list-row-gap, var(--_rc-description-list-row-gap))
+      var(--rc-description-list-column-gap, var(--_rc-description-list-column-gap));
+  }
+
+  :where(.rc-theme-material, :host(.rc-theme-material))
+    .rc-description-list.rc-description-list--inline
+    > div {
+    display: contents;
+  }
+
+  :where(.rc-theme-material, :host(.rc-theme-material))
+    .rc-description-list.rc-description-list--inline
+    > dd
+    + dt {
+    margin-block-start: 0;
+  }
+
+  :where(.rc-theme-material, :host(.rc-theme-material))
+    :is(.rc-description-list--inline > dt, .rc-description-list--inline > div > dt) {
+    grid-column: 1;
+  }
+
+  :where(.rc-theme-material, :host(.rc-theme-material))
+    :is(.rc-description-list--inline > dd, .rc-description-list--inline > div > dd) {
+    grid-column: 2;
+  }
+}

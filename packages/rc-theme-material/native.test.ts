@@ -60,6 +60,58 @@ test('opt-in native layer styles controls without taking over RC-owned children'
   expect(getComputedStyle(nestedOwnedButton).minBlockSize).toBe('40px');
 });
 
+test('the description list recipe stacks, tiles, and aligns terms with their values', () => {
+  const scope = document.createElement('div');
+
+  scope.className = 'rc-theme-material';
+  scope.style.inlineSize = '40rem';
+
+  scope.innerHTML = `
+    <dl class="rc-description-list" id="stacked">
+      <div><dt>Kind</dt><dd>Crash</dd></div>
+      <div><dt>Status</dt><dd>Open</dd></div>
+    </dl>
+    <dl class="rc-description-list" id="ungrouped">
+      <dt>One</dt><dd>1</dd>
+      <dt>Two</dt><dd>2</dd>
+    </dl>
+    <dl class="rc-description-list rc-description-list--inline" id="inline">
+      <dt>requestId</dt><dd>${'a'.repeat(400)}</dd>
+      <div><dt>route</dt><dd>/reports</dd><dd>/logs</dd></div>
+    </dl>
+  `;
+
+  document.body.append(scope);
+
+  const rect = (selector: string) => scope.querySelector(selector)!.getBoundingClientRect();
+  const $inline = scope.querySelector<HTMLElement>('#inline')!;
+
+  expect(getComputedStyle(scope.querySelector('#stacked dd')!).marginInlineStart).toBe('0px');
+
+  expect(rect('#stacked div:first-child dd').top).toBeGreaterThan(
+    rect('#stacked div:first-child dt').top,
+  );
+
+  expect(rect('#stacked div:last-child').top).toBe(rect('#stacked div:first-child').top);
+
+  expect(rect('#stacked div:last-child').left).toBeGreaterThan(
+    rect('#stacked div:first-child').right,
+  );
+
+  expect(rect('#ungrouped dt:nth-of-type(2)').top).toBeGreaterThan(
+    rect('#ungrouped dd:nth-of-type(1)').bottom,
+  );
+
+  expect(rect('#inline > dd').top).toBe(rect('#inline > dt').top);
+  expect(rect('#inline > dd').left).toBeGreaterThan(rect('#inline > dt').right);
+  expect(rect('#inline div dt').left).toBe(rect('#inline > dt').left);
+  expect(rect('#inline div dd:last-child').left).toBe(rect('#inline div dd').left);
+  expect(rect('#inline div dd:last-child').top).toBeGreaterThan(rect('#inline div dd').top);
+  expect($inline.scrollWidth).toBeLessThanOrEqual($inline.clientWidth);
+
+  scope.remove();
+});
+
 test('CSS component recipes use native states and logical layout', () => {
   const scope = document.createElement('div');
 
