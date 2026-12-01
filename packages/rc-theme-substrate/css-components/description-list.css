@@ -3,7 +3,7 @@
  * into columns at least --rc-description-list-item-min-inline-size wide.
  * .rc-description-list--inline sets terms and values side by side in two
  * aligned columns, and .rc-description-list--dense tightens the rows and type.
- * Values wrap rather than overflow. */
+ * Terms and values wrap rather than overflow. */
 @layer rc-theme-substrate.css-components {
   :where(.rc-theme-substrate, :host(.rc-theme-substrate)) .rc-description-list {
     --_rc-description-list-row-gap: 0.75rem;
@@ -33,6 +33,7 @@
 
   :where(.rc-theme-substrate, :host(.rc-theme-substrate))
     :is(.rc-description-list > dt, .rc-description-list > div > dt) {
+    overflow-wrap: anywhere;
     color: var(--substrate-on-surface-muted);
     font-size: 0.9em;
   }

@@ -75,8 +75,8 @@ test('the description list recipe stacks, tiles, and aligns terms with their val
       <dt>One</dt><dd>1</dd>
       <dt>Two</dt><dd>2</dd>
     </dl>
-    <dl class="rc-description-list rc-description-list--inline" id="inline">
-      <dt>requestId</dt><dd>${'a'.repeat(400)}</dd>
+    <dl class="rc-description-list rc-description-list--inline" id="inline" style="inline-size: 200px">
+      <dt>${'requestId'.repeat(30)}</dt><dd>${'a'.repeat(400)}</dd>
       <div><dt>route</dt><dd>/reports</dd><dd>/logs</dd></div>
     </dl>
   `;
@@ -103,6 +103,7 @@ test('the description list recipe stacks, tiles, and aligns terms with their val
   );
 
   expect(rect('#inline > dd').top).toBe(rect('#inline > dt').top);
+  expect(rect('#inline > dt').width).toBe($inline.clientWidth / 2);
   expect(rect('#inline > dd').left).toBeGreaterThan(rect('#inline > dt').right);
   expect(rect('#inline div dt').left).toBe(rect('#inline > dt').left);
   expect(rect('#inline div dd:last-child').left).toBe(rect('#inline div dd').left);

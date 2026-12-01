@@ -3,7 +3,7 @@
  * into columns at least --rc-description-list-item-min-inline-size wide.
  * .rc-description-list--inline sets terms and values side by side in two
  * aligned columns, and .rc-description-list--dense tightens the rows and type.
- * Values wrap rather than overflow. */
+ * Terms and values wrap rather than overflow. */
 @layer rc-theme-tailwind.css-components {
   :where(.rc-theme-tailwind, :host(.rc-theme-tailwind)) .rc-description-list {
     --_rc-description-list-row-gap: calc(var(--spacing, 0.25rem) * 3);
@@ -34,6 +34,7 @@
 
   :where(.rc-theme-tailwind, :host(.rc-theme-tailwind))
     :is(.rc-description-list > dt, .rc-description-list > div > dt) {
+    overflow-wrap: anywhere;
     color: var(--tailwind-on-surface-muted);
     font-size: var(--text-xs, 0.75rem);
     line-height: var(--text-xs--line-height, calc(1 / 0.75));

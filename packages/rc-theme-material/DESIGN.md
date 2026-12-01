@@ -1155,9 +1155,9 @@ Show a record's facts, or a log entry's fields, as a native
 Medium in `on-surface-variant` above their values, and items grouped in a
 `<div>` tile into columns at least 12rem wide; set
 `--rc-description-list-item-min-inline-size` to change that. Add
-`.rc-description-list--inline` for key and value pairs read on one line, such
+`.rc-description-list--inline` for key and value pairs read side by side, such
 as structured log fields, and `.rc-description-list--dense` inside table cells
-and other tight spaces. Long values wrap instead of overflowing. Use a
+and other tight spaces. Long terms and values wrap within their columns. Use a
 description list for a few facts about one thing, and a data table when people
 compare the same facts across many.
 
