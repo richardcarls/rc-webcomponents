@@ -79,8 +79,10 @@ paginationRange({ page: 6, total: 12, siblings: 2, boundaries: 2 });
 
 Cursor (keyset) paging has no page count: each response says only whether newer or older
 results exist. Set `mode="cursor"` and render only step controls. The element can't tell
-where the ends are, so omit a step at an end, or disable it: `disabled` on a button,
-`aria-disabled="true"` on a link, which the element then keeps from navigating.
+where the ends are, so omit a step at an end, or disable it with `disabled` on a button
+or `aria-disabled="true"` on a link. After upgrade, the element blocks keyboard and
+pointer clicks on disabled links, including middle clicks. Omit the step if the URL
+should also be unavailable from the browser's link menu.
 
 ```html
 <rc-pagination mode="cursor">
@@ -105,18 +107,23 @@ element still names the landmark and icon-only steps, and `rc-pagination-change`
 - The element keeps `aria-current="page"` on the control for the current page.
 - It names the `<nav>` "Pagination" when it has no name, and gives numbered controls the
   name "Page 3", which keeps the visible number in the name. Previous, next, first, and last
-  controls keep their visible text; icon-only ones are named "Previous page" and so on. An
-  authored `aria-label` always wins.
+  controls keep their visible text; icon-only ones are named "Previous page" and so on. Text
+  inside an `aria-hidden` element or a `[data-rc-icon]` ligature, such as `chevron_right`,
+  doesn't count as visible text. An authored `aria-label` always wins.
 - Steps past either end are disabled: buttons natively, links with `aria-disabled="true"`
-  and a guard that ignores their clicks. An authored disabled state remains when a control
-  leaves the edge, and a link with an authored `aria-disabled="true"` doesn't navigate or
-  report a change either.
+  and a guard that cancels their clicks. An authored disabled state remains when a control
+  leaves the edge, and the same click guard applies to links with an authored
+  `aria-disabled="true"`.
 - Activating a control fires `rc-pagination-change` with
   `{ mode: 'pages', page, previousPage }`, plus `step` when the control is `previous`,
   `next`, `first`, or `last`. In cursor mode the detail is `{ mode: 'cursor', step }`, so
   narrow on `mode` before reading `page`. In uncontrolled use the element moves to the requested page; with `page` set, the host
   decides by writing `page`. A numbered target beyond `total` requests the last page, and
-  a stale link to that target does not navigate to its out-of-range URL.
+  a stale link to that target does not navigate to its out-of-range URL, even from a middle
+  or modified click.
+- A middle click on a link, or a click with Ctrl, Cmd, Shift, or Alt held, opens it in
+  another tab or window, or downloads it, so it fires no change and leaves the page as it
+  is. A modified click on a button still activates it.
 - `rc-pagination-change` is cancelable. Canceling it also cancels the click, so a link does
   not navigate: use this to hand the change to a client-side router.
 

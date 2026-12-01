@@ -43,6 +43,12 @@ async function host(screen: ReturnType<typeof render>): Promise<RCPagination> {
 const current = ($host: Element) =>
   [...$host.querySelectorAll('[aria-current="page"]')].map(($el) => $el.textContent);
 
+const middleClick = () =>
+  new MouseEvent('auxclick', { button: 1, bubbles: true, cancelable: true });
+
+const modifiedClick = (init: MouseEventInit) =>
+  new MouseEvent('click', { bubbles: true, cancelable: true, ...init });
+
 test('keeps the authored nav and controls connected with their attributes', async () => {
   const screen = render(html`<rc-pagination total="3">${linkList}</rc-pagination>`);
   const $host = await host(screen);
@@ -99,6 +105,51 @@ test('names icon-only steps and keeps authored names', async () => {
   );
 
   expect($host.querySelector('nav')?.getAttribute('aria-label')).toBe('Results pages');
+});
+
+test('names steps whose only text is a hidden or ligature icon', async () => {
+  const screen = render(html`
+    <rc-pagination total="3" default-page="2">
+      <nav>
+        <ul>
+          <li>
+            <a href="?page=1" data-rc-page="previous">
+              <span aria-hidden="true">chevron_left</span>
+            </a>
+          </li>
+          <li>
+            <button type="button" data-rc-page="next">
+              <span data-rc-icon>chevron_right</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" data-rc-page="last">
+              <span data-rc-icon aria-hidden="true">last_page</span> Last
+            </button>
+          </li>
+        </ul>
+      </nav>
+    </rc-pagination>
+  `);
+  const $host = await host(screen);
+  const $previous = $host.querySelector('[data-rc-page="previous"]')!;
+  const $last = $host.querySelector('[data-rc-page="last"]')!;
+
+  expect($previous.getAttribute('aria-label')).toBe('Previous page');
+
+  expect($host.querySelector('[data-rc-page="next"]')?.getAttribute('aria-label')).toBe(
+    'Next page',
+  );
+
+  expect($last.hasAttribute('aria-label')).toBe(false);
+
+  $previous.querySelector('span')!.removeAttribute('aria-hidden');
+
+  await vi.waitFor(() => expect($previous.hasAttribute('aria-label')).toBe(false));
+
+  $last.lastChild!.textContent = '';
+
+  await vi.waitFor(() => expect($last.getAttribute('aria-label')).toBe('Last page'));
 });
 
 test('disables steps past either end', async () => {
@@ -179,6 +230,73 @@ test('uncontrolled: a click moves to the page and reports the change', async () 
   });
 
   expect($host.page).toBe(2);
+});
+
+test('a middle or modified click on a link opens it elsewhere without a change', async () => {
+  const onChange = vi.fn();
+  const screen = render(html`
+    <rc-pagination total="3" @rc-pagination-change=${onChange}>${linkList}</rc-pagination>
+  `);
+  const $host = await host(screen);
+  const $next = $host.querySelector<HTMLAnchorElement>('[data-rc-page="next"]')!;
+  const prevented: boolean[] = [];
+
+  const record = (event: Event) => {
+    prevented.push(event.defaultPrevented);
+    event.preventDefault();
+  };
+
+  screen.container.addEventListener('click', record);
+  screen.container.addEventListener('auxclick', record);
+
+  $next.dispatchEvent(middleClick());
+
+  for (const key of ['ctrlKey', 'metaKey', 'shiftKey', 'altKey']) {
+    $next.dispatchEvent(modifiedClick({ [key]: true }));
+  }
+
+  await $host.updateComplete;
+
+  expect(prevented).toEqual([false, false, false, false, false]);
+  expect(onChange).not.toHaveBeenCalled();
+  expect($host.page).toBe(1);
+  expect(current($host)).toEqual(['1']);
+});
+
+test('a modified click on a button still activates it', async () => {
+  const onChange = vi.fn();
+  const screen = render(html`
+    <rc-pagination total="3" @rc-pagination-change=${onChange}>${buttonList}</rc-pagination>
+  `);
+  const $host = await host(screen);
+
+  $host
+    .querySelector<HTMLButtonElement>('[data-rc-page="next"]')!
+    .dispatchEvent(modifiedClick({ ctrlKey: true }));
+
+  expect(onChange).toHaveBeenCalledOnce();
+  expect($host.page).toBe(2);
+});
+
+test('cursor mode: a middle or modified click on a link reports no step', async () => {
+  const onChange = vi.fn();
+  const screen = render(html`
+    <rc-pagination mode="cursor" @rc-pagination-change=${onChange}>
+      <nav>
+        <ul>
+          <li><a href="?before=abc" data-rc-page="next">Older</a></li>
+        </ul>
+      </nav>
+    </rc-pagination>
+  `);
+  const $host = await host(screen);
+  const $next = $host.querySelector('a')!;
+
+  screen.container.addEventListener('click', (event) => event.preventDefault());
+  $next.dispatchEvent(middleClick());
+  $next.dispatchEvent(modifiedClick({ metaKey: true }));
+
+  expect(onChange).not.toHaveBeenCalled();
 });
 
 test('controlled: a click reports the request and the host decides', async () => {
@@ -279,10 +397,29 @@ test('does not follow a stale numbered link beyond the total', async () => {
   const $host = await host(screen);
   const clicks: boolean[] = [];
 
-  screen.container.addEventListener('click', (event) => clicks.push(event.defaultPrevented));
-  $host.querySelector('a')!.click();
+  const middleClicks: boolean[] = [];
 
+  screen.container.addEventListener('click', (event) => {
+    clicks.push(event.defaultPrevented);
+    event.preventDefault();
+  });
+
+  screen.container.addEventListener('auxclick', (event) =>
+    middleClicks.push(event.defaultPrevented),
+  );
+
+  const $link = $host.querySelector('a')!;
+
+  $link.dispatchEvent(middleClick());
+  $link.dispatchEvent(modifiedClick({ ctrlKey: true }));
+
+  expect(middleClicks).toEqual([true]);
   expect(clicks).toEqual([true]);
+  expect(onChange).not.toHaveBeenCalled();
+
+  $link.click();
+
+  expect(clicks).toEqual([true, true]);
   expect(onChange.mock.calls[0]?.[0].detail.page).toBe(3);
 });
 
@@ -297,6 +434,19 @@ test('announces the new page when announce is set', async () => {
       [...document.querySelectorAll('[data-rc-live-announcer]')].map(($el) => $el.textContent),
     ).toContain('Page 2 of 3'),
   );
+});
+
+test('skips the status formatter when announce is off', async () => {
+  const status = vi.fn(() => 'Status');
+  const screen = render(html`
+    <rc-pagination total="3" .messages=${{ status }}>${buttonList}</rc-pagination>
+  `);
+  const $host = await host(screen);
+
+  $host.querySelector<HTMLButtonElement>('[data-rc-page="2"]')!.click();
+
+  expect($host.page).toBe(2);
+  expect(status).not.toHaveBeenCalled();
 });
 
 test('announces inside an open modal dialog, where the rest of the page is inert', async () => {
@@ -398,27 +548,56 @@ test('cursor mode: an aria-disabled link neither navigates nor reports', async (
     </rc-pagination>
   `);
   const $host = await host(screen);
+  const $previous = $host.querySelector<HTMLAnchorElement>('[data-rc-page="previous"]')!;
+  const $next = $host.querySelector<HTMLAnchorElement>('[data-rc-page="next"]')!;
   const clicks: boolean[] = [];
+  const middleClicks: boolean[] = [];
 
   screen.container.addEventListener('click', (event) => clicks.push(event.defaultPrevented));
-  $host.querySelector<HTMLAnchorElement>('[data-rc-page="previous"]')!.click();
 
-  expect(clicks).toEqual([true]);
+  screen.container.addEventListener('auxclick', (event) => {
+    middleClicks.push(event.defaultPrevented);
+    event.preventDefault();
+  });
+
+  $previous.click();
+  $previous.dispatchEvent(modifiedClick({ ctrlKey: true }));
+  $previous.dispatchEvent(middleClick());
+  $next.dispatchEvent(middleClick());
+
+  expect(clicks).toEqual([true, true]);
+  expect(middleClicks).toEqual([true, false]);
   expect(onChange).not.toHaveBeenCalled();
 });
 
-test('switching to cursor mode releases the current page and edge states', async () => {
+test('switching to cursor mode releases generated numbered labels and page states', async () => {
   const screen = render(html`<rc-pagination total="3">${buttonList}</rc-pagination>`);
   const $host = await host(screen);
   const $previous = $host.querySelector<HTMLButtonElement>('[data-rc-page="previous"]')!;
+  const $firstPage = $host.querySelector<HTMLButtonElement>('[data-rc-page="1"]')!;
+  const $secondPage = $host.querySelector<HTMLButtonElement>('[data-rc-page="2"]')!;
 
-  await vi.waitFor(() => expect($previous.disabled).toBe(true));
+  expect($previous.disabled).toBe(true);
+  expect($firstPage.getAttribute('aria-label')).toBe('Page 1');
   expect(current($host)).toEqual(['1']);
 
-  $host.mode = 'cursor';
+  $secondPage.setAttribute('aria-label', 'Results page 2');
+  $host.setAttribute('mode', 'cursor');
+  await $host.updateComplete;
 
-  await vi.waitFor(() => expect($previous.disabled).toBe(false));
+  expect($previous.disabled).toBe(false);
+  expect($firstPage.hasAttribute('aria-label')).toBe(false);
+  expect($secondPage.getAttribute('aria-label')).toBe('Results page 2');
   expect(current($host)).toEqual([]);
+
+  $host.removeAttribute('mode');
+  await $host.updateComplete;
+
+  expect($host.mode).toBe('pages');
+  expect($previous.disabled).toBe(true);
+  expect($firstPage.getAttribute('aria-label')).toBe('Page 1');
+  expect($secondPage.getAttribute('aria-label')).toBe('Results page 2');
+  expect(current($host)).toEqual(['1']);
 });
 
 test('cursor mode: announces the step when announce is set', async () => {

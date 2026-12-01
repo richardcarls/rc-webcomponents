@@ -139,7 +139,7 @@ declare global {
  */
 export class RCPagination extends ReactiveElement {
   /** `pages` for numbered paging, or `cursor` for step-only paging with no page count. */
-  @property()
+  @property({ useDefault: true })
   mode: RCPaginationMode = 'pages';
 
   /** Number of pages. */
@@ -225,17 +225,26 @@ export class RCPagination extends ReactiveElement {
     this._observer.observe(this, {
       childList: true,
       subtree: true,
+      characterData: true,
       attributes: true,
-      attributeFilter: ['data-rc-page', 'aria-label', 'aria-labelledby'],
+      attributeFilter: [
+        'data-rc-page',
+        'aria-label',
+        'aria-labelledby',
+        'aria-hidden',
+        'data-rc-icon',
+      ],
     });
 
-    this.addEventListener('click', this._onClick);
+    this.addEventListener('click', this._onActivation);
+    this.addEventListener('auxclick', this._onActivation);
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this._observer?.disconnect();
-    this.removeEventListener('click', this._onClick);
+    this.removeEventListener('click', this._onActivation);
+    this.removeEventListener('auxclick', this._onActivation);
     this._announcer?.dispose();
     this._announcer = undefined;
   }
@@ -327,6 +336,8 @@ export class RCPagination extends ReactiveElement {
 
       if (typeof target === 'number') {
         if (this._cursor) {
+          this._syncName($item, undefined);
+
           continue;
         }
 
@@ -334,7 +345,7 @@ export class RCPagination extends ReactiveElement {
           $current.add($item);
         }
 
-        this._syncName($item, messages.page(target, total, locale), true);
+        this._syncName($item, messages.page(target, total, locale));
       } else {
         const atEdge =
           !this._cursor &&
@@ -345,7 +356,7 @@ export class RCPagination extends ReactiveElement {
           $disabled.add($item);
         }
 
-        this._syncName($item, messages[target], false);
+        this._syncName($item, hasVisibleText($item) ? undefined : messages[target]);
       }
     }
 
@@ -406,27 +417,31 @@ export class RCPagination extends ReactiveElement {
     $disabled.forEach(($item) => this._$managedDisabled.add($item));
   }
 
-  /**
-   * Gives a control its default name unless the author named it. Numbered
-   * controls always get one ("Page 3" contains the visible "3"); steps only
-   * when they have no visible text, such as an icon-only button.
-   */
-  private _syncName($item: Element, name: string, numbered: boolean): void {
-    if (!numbered && $item.textContent?.trim()) {
+  /** Updates or releases the generated name while preserving authored names. */
+  private _syncName($item: Element, name: string | undefined): void {
+    const previous = this._writtenNames.get($item) ?? null;
+
+    if (name === undefined) {
+      if (previous !== null && $item.getAttribute('aria-label') === previous) {
+        $item.removeAttribute('aria-label');
+      }
+
+      this._writtenNames.delete($item);
+
       return;
     }
 
-    const written = syncDefaultAttribute(
-      $item,
-      'aria-label',
-      name,
-      this._writtenNames.get($item) ?? null,
-    );
+    const written = syncDefaultAttribute($item, 'aria-label', name, previous);
 
     this._writtenNames.set($item, written);
   }
 
-  private _onClick = (event: MouseEvent): void => {
+  private _onActivation = (event: MouseEvent): void => {
+    // Only the middle button's auxclick opens a link; ignore the others.
+    if (event.type === 'auxclick' && event.button !== 1) {
+      return;
+    }
+
     const $item = (event.target as Element | null)?.closest?.(ITEM_SELECTOR);
     const $nav = this.querySelector(NAV_SELECTOR);
 
@@ -446,8 +461,16 @@ export class RCPagination extends ReactiveElement {
       return;
     }
 
+    // A middle click, or a modified click on a link, opens the link
+    // elsewhere (a new tab or window, or a download), so this page doesn't
+    // change. A modified click on a button still activates it.
+    const opensElsewhere =
+      event.type === 'auxclick' ||
+      ($item instanceof HTMLAnchorElement &&
+        (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey));
+
     if (this._cursor) {
-      if (typeof target === 'number') {
+      if (opensElsewhere || typeof target === 'number') {
         return;
       }
 
@@ -457,7 +480,9 @@ export class RCPagination extends ReactiveElement {
         return;
       }
 
-      this._announce(this._messages.value[target]);
+      if (this.announce) {
+        this._announce(this._messages.value[target]);
+      }
 
       return;
     }
@@ -465,13 +490,14 @@ export class RCPagination extends ReactiveElement {
     const previousPage = this.page;
     const page = this._resolve(target);
 
-    // A stale numbered link may still point beyond `total`; report the
-    // clamped page without following that invalid URL.
+    // A stale numbered link may still point beyond `total`; never follow
+    // that invalid URL, here or elsewhere. A plain click reports the
+    // clamped page instead.
     if (typeof target === 'number' && target !== page) {
       event.preventDefault();
     }
 
-    if (page === previousPage) {
+    if (opensElsewhere || page === previousPage) {
       return;
     }
 
@@ -492,9 +518,11 @@ export class RCPagination extends ReactiveElement {
       this.requestUpdate('page', previousPage);
     }
 
-    this._announce(
-      this._messages.value.status(page, this._clamp(this.total), this._messages.locale),
-    );
+    if (this.announce) {
+      this._announce(
+        this._messages.value.status(page, this._clamp(this.total), this._messages.locale),
+      );
+    }
   };
 
   /** Dispatches `rc-pagination-change`; returns false when a listener canceled it. */
@@ -510,16 +538,35 @@ export class RCPagination extends ReactiveElement {
   }
 
   private _announce(text: string): void {
-    if (!this.announce) {
-      return;
-    }
-
     // The live region lives outside the host so it never joins the
     // consumer's list markup, which a framework may own. It mounts in the
     // open dialog around the host, else the current body.
     this._announcer ??= new LiveAnnouncer(this);
     this._announcer.announce(text);
   }
+}
+
+/**
+ * Whether a control has text a reader sees as its name. Text inside an
+ * `aria-hidden` element or a `[data-rc-icon]` ligature, such as
+ * "chevron_right", doesn't count, so an icon-only step still gets a name.
+ */
+function hasVisibleText($item: Element): boolean {
+  const walker = $item.ownerDocument.createTreeWalker($item, NodeFilter.SHOW_TEXT);
+
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.textContent?.trim()) {
+      continue;
+    }
+
+    const $hidden = node.parentElement?.closest('[aria-hidden="true"], [data-rc-icon]');
+
+    if (!$hidden || !$item.contains($hidden)) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /** The native or ARIA disabled attribute owned by a pagination control. */
