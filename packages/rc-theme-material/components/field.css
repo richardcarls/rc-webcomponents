@@ -58,7 +58,7 @@
     line-height: var(--md-sys-typescale-body-large-line-height, 1.5rem);
   }
 
-  :where(.rc-theme-material, :host(.rc-theme-material)) rc-field::part(field)::after {
+  :where(.rc-theme-material, :host(.rc-theme-material)) rc-field::part(field)::before {
     position: absolute;
     inset-inline: 0;
     inset-block-end: -1px;
@@ -74,9 +74,11 @@
     justify-content: center;
   }
 
+  /* The active indicator is the field's ::before, so the label and a group's
+   * legend paint over it in tree order without a z-index that would stack
+   * against the page. */
   :where(.rc-theme-material, :host(.rc-theme-material)) rc-field::part(label) {
     position: absolute;
-    z-index: 1;
     inset-inline-start: 0;
     inset-block-start: 50%;
     max-inline-size: 100%;
@@ -322,7 +324,7 @@
     );
   }
 
-  :where(.rc-theme-material, :host(.rc-theme-material)) rc-field:state(focused)::part(field)::after {
+  :where(.rc-theme-material, :host(.rc-theme-material)) rc-field:state(focused)::part(field)::before {
     transform: scaleX(1);
   }
 
@@ -334,7 +336,7 @@
     border-block-end-color: var(--md-sys-color-error, red);
   }
 
-  :where(.rc-theme-material, :host(.rc-theme-material)) rc-field:state(invalid)::part(field)::after {
+  :where(.rc-theme-material, :host(.rc-theme-material)) rc-field:state(invalid)::part(field)::before {
     background: var(--md-sys-color-error, red);
   }
 
@@ -375,7 +377,6 @@
 
   :where(.rc-theme-material, :host(.rc-theme-material)) rc-field:has(> fieldset) > fieldset > legend {
     position: absolute;
-    z-index: 1;
     inset-inline-start: 0;
     inset-block-start: 0;
     max-inline-size: 100%;
@@ -482,7 +483,7 @@
   }
 
   :where(.rc-theme-material, :host(.rc-theme-material))
-    rc-field.rc-field--outlined::part(field)::after {
+    rc-field.rc-field--outlined::part(field)::before {
     inset: -1px;
     block-size: auto;
     border: 2px solid var(--md-sys-color-primary, Highlight);
@@ -515,14 +516,14 @@
   }
 
   :where(.rc-theme-material, :host(.rc-theme-material))
-    rc-field.rc-field--outlined:state(focused)::part(field)::after {
+    rc-field.rc-field--outlined:state(focused)::part(field)::before {
     opacity: 1;
   }
 
   :where(.rc-theme-material, :host(.rc-theme-material))
     rc-field.rc-field--outlined:state(invalid)::part(field),
   :where(.rc-theme-material, :host(.rc-theme-material))
-    rc-field.rc-field--outlined:state(invalid)::part(field)::after {
+    rc-field.rc-field--outlined:state(invalid)::part(field)::before {
     border-color: var(--md-sys-color-error, red);
   }
 
@@ -530,7 +531,7 @@
     :where(.rc-theme-material, :host(.rc-theme-material)) rc-field::part(field),
     :where(.rc-theme-material, :host(.rc-theme-material)) rc-field::part(label),
     :where(.rc-theme-material, :host(.rc-theme-material)) rc-field:has(> fieldset) > fieldset > legend,
-    :where(.rc-theme-material, :host(.rc-theme-material)) rc-field::part(field)::after {
+    :where(.rc-theme-material, :host(.rc-theme-material)) rc-field::part(field)::before {
       /*
        * inset-block-start and font-size move the label's box (the floating
        * label crossing from placeholder position to the shrunk caption

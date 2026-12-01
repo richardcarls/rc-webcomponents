@@ -2,8 +2,6 @@ import { css } from 'lit';
 
 export const navigationBarStyles = css`
   :host {
-    /* Keep internal z-index layers from stacking against the page. */
-    isolation: isolate;
     display: block;
     color-scheme: inherit;
     color: var(--rc-navigation-bar-color, CanvasText);
@@ -33,9 +31,10 @@ export const navigationBarStyles = css`
     gap: var(--rc-navigation-bar-gap, 0);
   }
 
+  /* Positioned without a z-index, each link paints over the indicator before
+   * it in tree order and never above a page layer. */
   ::slotted(a) {
     position: relative;
-    z-index: 1;
     display: inline-flex;
     flex: 1 1 0;
     flex-direction: column;
@@ -67,7 +66,6 @@ export const navigationBarStyles = css`
     position: absolute;
     inset-block-start: 0;
     inset-inline-start: 0;
-    z-index: 0;
     box-sizing: border-box;
     border: var(--rc-navigation-bar-indicator-border, 1px solid Highlight);
     border-radius: var(--rc-navigation-bar-indicator-radius, 0);

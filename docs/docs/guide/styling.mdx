@@ -200,18 +200,29 @@ second behavioral source of truth.
 ## Stacking
 
 A shadow root doesn't create a stacking context, so a `z-index` inside a
-component would otherwise stack against the whole page. Components that layer
-their own parts, such as state layers, track fills, and navigation indicators,
-set `isolation: isolate` on the host. Their layers stay inside the element, and
-a sticky header or other page layer only needs a `z-index` above `0` to stay on
-top of them.
+component would stack against the whole page. Components keep their layers
+from doing that:
+
+- Single controls that layer their own parts, such as a button's state layer
+  or a slider's track and thumb, set `isolation: isolate` on the host. Their
+  content is the control's own label and icons.
+- Elements that hold author content, such as cards, fields, navigation, and
+  splitters, layer their parts in tree order without a `z-index` and start no
+  stacking context around that content.
+
+A sticky header or other page layer only needs a `z-index` above `0` to stay
+on top of either kind.
+
+Keeping author content out of a stacking context matters for popups. Popovers,
+tooltips, and menus open in the top layer where the browser supports it. In
+older browsers they fall back to a fixed surface with a `z-index` token, which
+an isolated ancestor would keep under later page content. A few elements still
+contain their content, and say so in their docs: `rc-page-turner` stacks its
+pages while one turns, `rc-list-item` lifts a dragged item over its neighbors,
+and the expanded `rc-app-bar` keeps its title under its actions.
 
 Page-level layers keep stacking against the page: `rc-fab`, `rc-fab-menu`, and
-`rc-snackbar` take their `--rc-*-z-index` tokens. Popups such as `rc-popover`,
-`rc-tooltip`, and menus open in the top layer where the browser supports it, so
-no `z-index` or ancestor stacking context affects them. Where the top layer
-isn't available, they fall back to a `z-index` token. That fallback popup can't
-escape an isolated ancestor, such as a card it sits in.
+`rc-snackbar` take their `--rc-*-z-index` tokens.
 
 ## Icons
 

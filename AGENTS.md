@@ -113,13 +113,17 @@ short and tell the tool to read `AGENTS.md` before project work.
   such as `rc-adaptive-menu` overflow rows.
   Remember that normal author rules outside a layer outrank layered rules, while
   `!important` reverses layer precedence.
-- A component that stacks its own shadow or light-DOM parts with `z-index`
-  sets `isolation: isolate` on its host, since a shadow root makes no stacking
-  context and the layers would otherwise stack against the page. Only
-  page-level layers and popups that must escape their host stay unisolated;
-  `packages/rc-webcomponents/src/host-stacking.test.ts` lists them with the
-  reason and fails for any other element whose shadow styles set `z-index`
-  without isolating its host.
+- A shadow root makes no stacking context, so a component's or theme's
+  nonzero `z-index` on the component's own nodes stacks against the page.
+  Contain it without trapping author content: an element that holds author
+  content layers its parts in tree order instead of with `z-index`, because
+  any stacking context around a slot keeps a fallback popup in that content
+  under later page content. Only a single control whose slots hold its own
+  label and icons isolates its host. Page-level layers and popups stack
+  against the page on purpose. `packages/rc-webcomponents/src/host-stacking.test.ts`
+  renders every element unthemed and in each theme, fails on an uncontained
+  layer or a slot inside a stacking context, and lists the exceptions with
+  their reasons.
 - Runtime measurement may write inline geometry styles, such as splitter sizes.
   Decorative styles belong in static CSS, CSS custom properties, or CSS parts.
 - Expose CSS custom properties for responsive changes that only alter geometry,
