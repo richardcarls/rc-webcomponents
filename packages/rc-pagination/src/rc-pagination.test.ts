@@ -292,7 +292,10 @@ test('cursor mode: a middle or modified click on a link reports no step', async 
   const $host = await host(screen);
   const $next = $host.querySelector('a')!;
 
+  // Some engines follow a link on a synthetic middle click, which would
+  // reload the test frame.
   screen.container.addEventListener('click', (event) => event.preventDefault());
+  screen.container.addEventListener('auxclick', (event) => event.preventDefault());
   $next.dispatchEvent(middleClick());
   $next.dispatchEvent(modifiedClick({ metaKey: true }));
 
