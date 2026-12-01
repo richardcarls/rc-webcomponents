@@ -10,6 +10,8 @@ export const splitterStyles = css`
   :host {
     --rc-splitter-separator-size: 6px;
 
+    /* Keep internal z-index layers from stacking against the page. */
+    isolation: isolate;
     position: relative;
     display: flex;
     flex-direction: row;

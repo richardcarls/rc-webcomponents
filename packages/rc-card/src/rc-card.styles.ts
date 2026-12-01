@@ -19,6 +19,8 @@ export const cardStyles = css`
     --_rc-card-footer-grid-row: auto;
     --_rc-card-footer-grid-column: auto;
 
+    /* Keep internal z-index layers from stacking against the page. */
+    isolation: isolate;
     position: relative;
     display: grid;
     grid-template-rows: var(--rc-card-grid-template-rows, var(--_rc-card-grid-template-rows));

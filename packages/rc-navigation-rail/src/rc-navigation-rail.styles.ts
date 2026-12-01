@@ -2,6 +2,8 @@ import { css } from 'lit';
 
 export const navigationRailStyles = css`
   :host {
+    /* Keep internal z-index layers from stacking against the page. */
+    isolation: isolate;
     display: inline-flex;
     color-scheme: inherit;
     color: var(--rc-navigation-rail-color, CanvasText);

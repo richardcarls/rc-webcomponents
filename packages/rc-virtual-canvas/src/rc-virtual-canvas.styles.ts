@@ -8,6 +8,8 @@ export const virtualCanvasStyles = css`
   }
 
   :host {
+    /* Keep internal z-index layers from stacking against the page. */
+    isolation: isolate;
     position: relative;
     display: block;
     width: max-content;

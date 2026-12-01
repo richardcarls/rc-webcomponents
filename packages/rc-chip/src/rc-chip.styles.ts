@@ -4,6 +4,8 @@ import { iconBoxStyles, rcToken } from '@rcarls/rc-common';
 
 const chipStylesBase = css`
   :host {
+    /* Keep internal z-index layers from stacking against the page. */
+    isolation: isolate;
     display: inline-grid;
     position: relative;
     place-items: center;

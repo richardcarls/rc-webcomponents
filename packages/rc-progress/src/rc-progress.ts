@@ -113,6 +113,8 @@ const displayConverter: ComplexAttributeConverter<DisplayValue> = {
 export class RCProgress extends LitElement {
   static override styles = css`
     :host {
+      /* Keep internal z-index layers from stacking against the page. */
+      isolation: isolate;
       display: block;
       /*
        * translate() percentages resolve against the element's own box, not
