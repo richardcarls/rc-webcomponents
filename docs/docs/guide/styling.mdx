@@ -197,6 +197,22 @@ Prefer native or ARIA state selectors such as `[open]`, `:checked`,
 theme. Theme CSS may style that state, but it must not use CSS to create a
 second behavioral source of truth.
 
+## Stacking
+
+A shadow root doesn't create a stacking context, so a `z-index` inside a
+component would otherwise stack against the whole page. Components that layer
+their own parts, such as state layers, track fills, and navigation indicators,
+set `isolation: isolate` on the host. Their layers stay inside the element, and
+a sticky header or other page layer only needs a `z-index` above `0` to stay on
+top of them.
+
+Page-level layers keep stacking against the page: `rc-fab`, `rc-fab-menu`, and
+`rc-snackbar` take their `--rc-*-z-index` tokens. Popups such as `rc-popover`,
+`rc-tooltip`, and menus open in the top layer where the browser supports it, so
+no `z-index` or ancestor stacking context affects them. Where the top layer
+isn't available, they fall back to a `z-index` token. That fallback popup can't
+escape an isolated ancestor, such as a card it sits in.
+
 ## Icons
 
 Every component-owned icon area, such as the select and combobox toggles, the

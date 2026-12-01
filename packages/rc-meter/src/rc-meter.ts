@@ -146,6 +146,8 @@ const displayConverter: ComplexAttributeConverter<RCMeterDisplay> = {
 export class RCMeter extends LitElement {
   static override styles = css`
     :host {
+      /* Keep internal z-index layers from stacking against the page. */
+      isolation: isolate;
       display: block;
     }
 

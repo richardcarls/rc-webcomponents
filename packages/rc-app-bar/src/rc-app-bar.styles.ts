@@ -2,6 +2,8 @@ import { css } from 'lit';
 
 export const appBarStyles = css`
   :host {
+    /* Keep internal z-index layers from stacking against the page. */
+    isolation: isolate;
     display: block;
     container-type: inline-size;
     background: var(--rc-app-bar-bg, Canvas);

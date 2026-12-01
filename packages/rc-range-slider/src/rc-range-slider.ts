@@ -208,6 +208,9 @@ export class RCRangeSlider extends LitElement {
       --rc-range-slider-thumb-active-background: var(--rc-range-slider-accent);
       --rc-range-slider-thumb-active-border: var(--rc-range-slider-accent);
       --rc-range-slider-focus-outline: var(--rc-range-slider-accent);
+
+      /* Keep internal z-index layers from stacking against the page. */
+      isolation: isolate;
       display: block;
       font-family: ${rcToken('--rc-font-family', 'inherit')};
       font-size: ${rcToken('--rc-font-size', 'inherit')};

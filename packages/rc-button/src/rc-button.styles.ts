@@ -4,6 +4,8 @@ import { rcToken } from '@rcarls/rc-common';
 
 export const buttonStyles = css`
   :host {
+    /* Keep internal z-index layers from stacking against the page. */
+    isolation: isolate;
     position: relative;
     display: inline-grid;
     place-items: center;
