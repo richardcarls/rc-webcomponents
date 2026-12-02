@@ -197,8 +197,9 @@ export const cardStyles = css`
   }
 
   /* The gap spaces body children, so their UA block margins (a paragraph's 1em) don't add
-   * to it. Author margins still apply. */
-  ::slotted(:not([slot])) {
+   * to it. Author margins still apply. Selected through the default slot, which also takes
+   * children with an explicit empty slot attribute. */
+  slot:not([name])::slotted(*) {
     margin-block: 0;
   }
 

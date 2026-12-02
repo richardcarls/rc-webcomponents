@@ -126,6 +126,30 @@ test('the body gap and padding follow their tokens, and author margins add to th
   expect($second.getBoundingClientRect().top - first.bottom).toBe(14);
 });
 
+test('a child with an explicit empty slot attribute gets the same spacing as a plain child', async () => {
+  const screen = render(html`
+    <rc-card data-testid="host" style="font-size: 16px">
+      <p data-testid="first">First</p>
+      <p data-testid="second" slot="">Second</p>
+      <p data-testid="third">Third</p>
+    </rc-card>
+  `);
+  const host = (await screen.getByTestId('host').element()) as RCCard;
+  const $first = await screen.getByTestId('first').element();
+  const $second = await screen.getByTestId('second').element();
+  const $third = await screen.getByTestId('third').element();
+
+  await flushCard(host);
+
+  const [first, second, third] = [$first, $second, $third].map(($el) =>
+    $el.getBoundingClientRect(),
+  ) as [DOMRect, DOMRect, DOMRect];
+
+  expect(getComputedStyle($second).marginBlockStart).toBe('0px');
+  expect(second.top - first.bottom).toBe(16);
+  expect(third.top - second.bottom).toBe(16);
+});
+
 test('pads loose body text', async () => {
   const screen = render(html`<rc-card data-testid="host">Loose text</rc-card>`);
   const host = (await screen.getByTestId('host').element()) as RCCard;
@@ -178,6 +202,29 @@ test('an empty body takes no space and matches :state(empty-body)', async () => 
   await flushCard(host);
 
   expect(getComputedStyle($body).display).toBe('none');
+});
+
+test('editing loose body text in place updates the empty body', async () => {
+  const screen = render(html`<rc-card data-testid="host"><h2 slot="title">Title</h2> </rc-card>`);
+  const host = (await screen.getByTestId('host').element()) as RCCard;
+
+  await flushCard(host);
+
+  const $body = getPart(host, 'body');
+  const $text = [...host.childNodes].find(($node) => $node.nodeType === Node.TEXT_NODE) as Text;
+
+  expect(getComputedStyle($body).display).toBe('none');
+
+  // A framework updating interpolated text changes the node's data, not the slot assignment.
+  $text.data = 'Loaded summary';
+  await vi.waitFor(() => expect(getComputedStyle($body).display).toBe('grid'));
+
+  if (CSS.supports('selector(:state(x))')) {
+    expect(host.matches(':state(empty-body)')).toBe(false);
+  }
+
+  $text.data = ' ';
+  await vi.waitFor(() => expect(getComputedStyle($body).display).toBe('none'));
 });
 
 test('lays out every structural region in horizontal orientation', async () => {

@@ -165,6 +165,29 @@ export class RCCard extends LitElement {
 
   private _slotMicrotaskQueued = false;
 
+  /**
+   * Re-checks the body when its loose text is edited in place, which changes no slot
+   * assignment and so fires no `slotchange`.
+   */
+  private _textObserver: MutationObserver | undefined;
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+
+    this._textObserver ??= new MutationObserver((records) => {
+      if (records.some((record) => record.target.parentNode === this)) {
+        this._handleSlotChange();
+      }
+    });
+
+    this._textObserver.observe(this, { characterData: true, subtree: true });
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._textObserver?.disconnect();
+  }
+
   protected override firstUpdated(): void {
     this._syncSlotPresence();
   }
