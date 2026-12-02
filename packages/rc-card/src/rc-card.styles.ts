@@ -144,10 +144,24 @@ export const cardStyles = css`
     font: var(--rc-card-subtitle-font, inherit);
   }
 
+  /* The body pads its content once and spaces its children with a gap. The default slot
+   * is display: contents, so each child is a grid item that keeps its own box, and text
+   * nodes are padded too. */
   [part='body'] {
     grid-row: var(--rc-card-body-grid-row, var(--_rc-card-body-grid-row));
     grid-column: var(--rc-card-body-grid-column, var(--_rc-card-body-grid-column));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--rc-card-body-gap, 1em);
     min-block-size: 0;
+    padding-block: var(--rc-card-body-padding-block, var(--rc-card-padding-block, 1rem));
+    padding-inline: var(--rc-card-body-padding-inline, var(--rc-card-padding-inline, 1rem));
+  }
+
+  /* Set by the element while the default slot holds no elements or text. */
+  [part='body'][empty] {
+    display: none;
   }
 
   [part='actions'] {
@@ -182,9 +196,10 @@ export const cardStyles = css`
     inline-size: 100%;
   }
 
+  /* The gap spaces body children, so their UA block margins (a paragraph's 1em) don't add
+   * to it. Author margins still apply. */
   ::slotted(:not([slot])) {
-    padding-block: var(--rc-card-body-padding-block, var(--rc-card-padding-block, 1rem));
-    padding-inline: var(--rc-card-body-padding-inline, var(--rc-card-padding-inline, 1rem));
+    margin-block: 0;
   }
 
   @media (forced-colors: active) {

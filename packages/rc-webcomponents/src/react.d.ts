@@ -1007,6 +1007,7 @@ declare module 'react' {
     '--rc-card-actions-padding-block'?: string | number;
     '--rc-card-actions-padding-inline'?: string | number;
     '--rc-card-bg'?: string | number;
+    '--rc-card-body-gap'?: string | number;
     '--rc-card-body-grid-column'?: string | number;
     '--rc-card-body-grid-row'?: string | number;
     '--rc-card-body-padding-block'?: string | number;

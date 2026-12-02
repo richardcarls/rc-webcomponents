@@ -71,19 +71,113 @@ test('renders neutral structural parts', async () => {
   }
 });
 
-test('applies default padding to direct body content', async () => {
+test('pads the body once and spaces its children with the gap', async () => {
   const screen = render(html`
-    <rc-card data-testid="host">
-      <p data-testid="body">Body</p>
+    <rc-card data-testid="host" style="inline-size: 20rem; font-size: 16px">
+      <p data-testid="first" style="background: Highlight">First</p>
+      <p data-testid="second">Second</p>
     </rc-card>
   `);
   const host = (await screen.getByTestId('host').element()) as RCCard;
-  const body = await screen.getByTestId('body').element();
+  const $first = await screen.getByTestId('first').element();
+  const $second = await screen.getByTestId('second').element();
 
   await flushCard(host);
 
-  expect(getComputedStyle(body).paddingBlockStart).toBe('16px');
-  expect(getComputedStyle(body).paddingInlineStart).toBe('16px');
+  const $body = getPart(host, 'body');
+  const card = host.getBoundingClientRect();
+  const first = $first.getBoundingClientRect();
+  const second = $second.getBoundingClientRect();
+
+  expect(getComputedStyle($body).paddingBlockStart).toBe('16px');
+  expect(getComputedStyle($body).paddingInlineStart).toBe('16px');
+
+  // The child's own box, background included, sits inside the body padding.
+  expect(getComputedStyle($first).paddingBlockStart).toBe('0px');
+  expect(first.left - card.left).toBe(16);
+  expect(first.top - card.top).toBe(16);
+
+  // One gap between children: their UA margins don't add to it.
+  expect(second.top - first.bottom).toBe(16);
+  expect(card.bottom - second.bottom).toBe(16);
+});
+
+test('the body gap and padding follow their tokens, and author margins add to the gap', async () => {
+  const screen = render(html`
+    <rc-card
+      data-testid="host"
+      style="--rc-card-body-gap: 4px; --rc-card-body-padding-block: 2px; --rc-card-body-padding-inline: 6px"
+    >
+      <p data-testid="first">First</p>
+      <p data-testid="second" style="margin-block-start: 10px">Second</p>
+    </rc-card>
+  `);
+  const host = (await screen.getByTestId('host').element()) as RCCard;
+  const $first = await screen.getByTestId('first').element();
+  const $second = await screen.getByTestId('second').element();
+
+  await flushCard(host);
+
+  const card = host.getBoundingClientRect();
+  const first = $first.getBoundingClientRect();
+
+  expect(first.top - card.top).toBe(2);
+  expect(first.left - card.left).toBe(6);
+  expect($second.getBoundingClientRect().top - first.bottom).toBe(14);
+});
+
+test('pads loose body text', async () => {
+  const screen = render(html`<rc-card data-testid="host">Loose text</rc-card>`);
+  const host = (await screen.getByTestId('host').element()) as RCCard;
+
+  await flushCard(host);
+
+  const range = document.createRange();
+
+  range.selectNodeContents(host);
+
+  const text = range.getBoundingClientRect();
+  const card = host.getBoundingClientRect();
+
+  expect(text.left - card.left).toBe(16);
+  expect(text.top - card.top).toBeGreaterThanOrEqual(16);
+});
+
+test('an empty body takes no space and matches :state(empty-body)', async () => {
+  const screen = render(html`
+    <rc-card data-testid="host">
+      <h2 slot="title">Title only</h2>
+    </rc-card>
+  `);
+  const host = (await screen.getByTestId('host').element()) as RCCard;
+
+  await flushCard(host);
+
+  const $body = getPart(host, 'body');
+
+  expect(getComputedStyle($body).display).toBe('none');
+
+  if (CSS.supports('selector(:state(x))')) {
+    expect(host.matches(':state(empty-body)')).toBe(true);
+  }
+
+  const $text = document.createElement('p');
+
+  $text.textContent = 'Now with a body';
+  host.append($text);
+  await flushCard(host);
+
+  expect(getComputedStyle($body).display).toBe('grid');
+
+  if (CSS.supports('selector(:state(x))')) {
+    expect(host.matches(':state(empty-body)')).toBe(false);
+  }
+
+  $text.remove();
+  host.append(document.createTextNode('   '));
+  await flushCard(host);
+
+  expect(getComputedStyle($body).display).toBe('none');
 });
 
 test('lays out every structural region in horizontal orientation', async () => {
