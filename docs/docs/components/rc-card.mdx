@@ -43,7 +43,12 @@ variants through tokens and selectors rather than a `variant` attribute.
 ```
 
 The theme-free card provides one `rem` of body padding and otherwise remains an
-undecorated content container. Apply a packaged theme or card tokens when the
+undecorated content container. The padding wraps all body content once, text
+included, and `--rc-card-body-gap` (default `1em`) spaces the body's children.
+Children keep their own boxes, so a child's background or border sits inside the
+padding. The gap replaces their UA block margins, and author margins add to it.
+While the default slot is empty, the body takes no space and the card matches
+`:state(empty-body)`. Apply a packaged theme or card tokens when the
 composition needs a different spacing scale, shape, elevation, or state layers.
 
 Set `orientation="horizontal"` to place media in a two-fifths leading column
