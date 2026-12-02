@@ -238,6 +238,36 @@ test('a lifted row paints above a later row it overlaps', async () => {
   expect(document.elementFromPoint(point.x, point.y)).toBe($alphaHandle);
 });
 
+test('a lifted row stays underneath an overlapping page header', async () => {
+  const list = await setup(html`
+    <header data-page-header hidden style="position: fixed; z-index: 1; background: Canvas">
+      Page header
+    </header>
+    <rc-list data-testid="list" reorderable style="inline-size: 16rem">
+      ${NAMES.map(itemTemplate)}
+    </rc-list>
+  `);
+  const $header = list.parentElement!.querySelector<HTMLElement>('[data-page-header]')!;
+  const { $handle, drop } = await drag(list, 'Alpha', 'Beta');
+
+  await nextFrame();
+
+  const { x, y } = center($handle);
+
+  expect(list.matches(':state(reordering)')).toBe(true);
+  expect(document.elementFromPoint(x, y)).toBe($handle);
+
+  $header.style.inset = `${y - 8}px auto auto ${x - 8}px`;
+  $header.hidden = false;
+
+  expect(document.elementFromPoint(x, y)).toBe($header);
+
+  drop();
+  await settle(list);
+
+  expect(getComputedStyle(list).isolation).toBe('auto');
+});
+
 test('restores authored inline translations after a drag', async () => {
   const list = await setup();
   const $alpha = item(list, 'Alpha');

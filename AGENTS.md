@@ -119,7 +119,9 @@ short and tell the tool to read `AGENTS.md` before project work.
   content layers its parts in tree order instead of with `z-index`, because
   any stacking context around a slot keeps a fallback popup in that content
   under later page content. Only a single control whose slots hold its own
-  label and icons isolates its host. Page-level layers and popups stack
+  label and icons isolates its host. An element may isolate only while a
+  transient state needs it, as `rc-list` does while a row is lifted for
+  reordering. Page-level layers and popups stack
   against the page on purpose. `packages/rc-webcomponents/src/host-stacking.test.ts`
   renders every element unthemed and in each theme, fails on an uncontained
   layer or a slot inside a stacking context, and lists the exceptions with

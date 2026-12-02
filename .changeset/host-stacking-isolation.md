@@ -3,6 +3,7 @@
 '@rcarls/rc-button': patch
 '@rcarls/rc-card': patch
 '@rcarls/rc-chip': patch
+'@rcarls/rc-list': patch
 '@rcarls/rc-meter': patch
 '@rcarls/rc-navigation-bar': patch
 '@rcarls/rc-navigation-rail': patch
@@ -26,3 +27,5 @@ without the top layer, still opens over later page content. `rc-card` renders it
 before the footer. The expanded `rc-app-bar` keeps its title under its actions inside the bar.
 The Material field draws its active indicator as `::part(field)::before`, so the label and
 group legend no longer need a `z-index`.
+`rc-list` contains the lifted row's layer only during reordering, so fallback popups
+can open over neighboring rows at rest.

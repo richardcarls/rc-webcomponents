@@ -43,6 +43,26 @@ const cases = {
       <textarea id="second" rows="6"></textarea>
     </rc-field>
   `,
+  'a list item trailing slot': `
+    <rc-list aria-label="Items" style="inline-size: 24rem">
+      <rc-list-item>
+        First
+        ${popover('list-tip').replace('%SLOT%', 'trailing')}
+      </rc-list-item>
+      <rc-list-item style="--rc-list-item-min-block-size: 6rem; --rc-list-item-background: Canvas">
+        Second
+      </rc-list-item>
+    </rc-list>
+  `,
+  'a splitter secondary pane': `
+    <rc-splitter style="inline-size: 24rem; block-size: 3rem">
+      <div>Primary</div>
+      <div slot="secondary">
+        ${popover('splitter-tip').replace(' slot="%SLOT%"', '')}
+      </div>
+    </rc-splitter>
+    <div style="inline-size: 24rem; block-size: 6rem; background: Canvas">Next</div>
+  `,
 };
 
 const showPopover = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'showPopover');
@@ -50,7 +70,7 @@ let $container: HTMLElement | undefined;
 let $theme: HTMLStyleElement | undefined;
 
 beforeEach(async () => {
-  await Promise.all(['rc-popover', 'rc-card', 'rc-field'].map(define));
+  await Promise.all(['rc-popover', 'rc-card', 'rc-field', 'rc-list', 'rc-splitter'].map(define));
 
   $theme = document.createElement('style');
   $theme.textContent = materialTheme;
@@ -93,7 +113,8 @@ for (const [where, markup] of Object.entries(cases)) {
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
     const $content = $popover.querySelector<HTMLElement>('[slot="content"]')!;
-    const $next = $container.lastElementChild!;
+    const $next =
+      $popover.closest('rc-card, rc-field, rc-list-item, rc-splitter')!.nextElementSibling!;
     const content = $content.getBoundingClientRect();
     const next = $next.getBoundingClientRect();
 

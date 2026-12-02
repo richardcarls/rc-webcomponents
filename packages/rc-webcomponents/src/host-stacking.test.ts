@@ -41,9 +41,6 @@ const CONTAINED_SLOTS: Record<string, string> = {
   'rc-carousel slot[name=previous-icon]': 'it holds the icon of a navigation button',
   'rc-chip': 'its slots hold the label and icons of one control',
   'rc-field slot[name=label]': 'it holds the floating label text, not controls',
-  'rc-list-item':
-    'known gap: the item isolates so a lifted item paints over its neighbors, which also ' +
-    'keeps a fallback popup in a row under later rows',
   'rc-menu-button slot': 'its items sit in its own popup surface',
   'rc-menu-button slot[name=indicator]': 'it holds the open indicator icon',
   'rc-meter': 'its slots hold the label and reading of one control',

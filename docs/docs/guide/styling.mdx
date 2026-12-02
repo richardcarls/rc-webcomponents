@@ -217,9 +217,10 @@ Keeping author content out of a stacking context matters for popups. Popovers,
 tooltips, and menus open in the top layer where the browser supports it. In
 older browsers they fall back to a fixed surface with a `z-index` token, which
 an isolated ancestor would keep under later page content. A few elements still
-contain their content, and say so in their docs: `rc-page-turner` stacks its
-pages while one turns, `rc-list-item` lifts a dragged item over its neighbors,
-and the expanded `rc-app-bar` keeps its title under its actions.
+contain their content: `rc-page-turner` stacks its pages while one turns, and
+the expanded `rc-app-bar` keeps its title under its actions. While a reorder is
+active, `rc-list` contains the lifted row's layer so it can pass above its
+neighbors and below page overlays.
 
 Page-level layers keep stacking against the page: `rc-fab`, `rc-fab-menu`, and
 `rc-snackbar` take their `--rc-*-z-index` tokens.

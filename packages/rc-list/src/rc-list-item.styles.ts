@@ -6,8 +6,6 @@ export const listItemStyles = css`
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
     min-inline-size: 0;
-    /* Keep internal z-index layers below a different item when it is lifted. */
-    isolation: isolate;
     color: var(--rc-list-item-color, CanvasText);
     color-scheme: inherit;
   }
@@ -42,7 +40,6 @@ export const listItemStyles = css`
 
   [part='state-layer'] {
     position: absolute;
-    z-index: 0;
     inset: 0;
     pointer-events: none;
     background: var(--rc-list-item-state-layer-color, currentColor);
@@ -54,8 +51,8 @@ export const listItemStyles = css`
   [part='leading'],
   [part='content'],
   [part='trailing'] {
+    /* The state layer precedes the positioned content, so it paints underneath it. */
     position: relative;
-    z-index: 1;
     min-inline-size: 0;
   }
 
@@ -88,7 +85,6 @@ export const listItemStyles = css`
      outside the content cell's single-line clipping. */
   [part='details'] {
     position: relative;
-    z-index: 1;
     grid-column: var(--rc-list-item-details-grid-column, content-start / trailing-end);
     min-inline-size: 0;
     padding-block-end: var(--rc-list-item-details-padding-block-end, 0);
@@ -118,7 +114,6 @@ export const listItemStyles = css`
 
   [part='divider'] {
     position: absolute;
-    z-index: 1;
     inset-block-end: 0;
     inset-inline: var(--rc-list-item-divider-inset-inline, 0);
     border-block-end: var(--rc-list-item-divider, 0);

@@ -16,6 +16,11 @@ export const listStyles = css`
     display: none;
   }
 
+  /* Lift the dragged row above its neighbors without stacking it against the page. */
+  :host(:state(reordering)) {
+    isolation: isolate;
+  }
+
   :host([has-leading]) {
     --_rc-list-leading-gap: var(--rc-list-leading-gap, 1rem);
     --_rc-list-leading-size: var(--rc-list-leading-size, minmax(0, max-content));
