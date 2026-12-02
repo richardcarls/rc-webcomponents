@@ -2310,6 +2310,93 @@ export function MeterDemo() {
   );
 }
 
+const BAR_CHART_DAYS = [
+  ['Nov 19', 1290, 'Normal'],
+  ['Nov 20', 1120, 'Normal'],
+  ['Nov 21', 980, 'Normal'],
+  ['Nov 22', 1410, 'Normal'],
+  ['Nov 23', null, ''],
+  ['Nov 24', 1735, 'Busy'],
+  ['Nov 25', 365, 'Normal'],
+  ['Nov 26', 436, 'Normal'],
+  ['Nov 27', 1952, 'Busy'],
+  ['Nov 28', 992, 'Normal'],
+  ['Nov 29', 844, 'Normal'],
+  ['Nov 30', 1669, 'Busy'],
+  ['Dec 1', 2165, 'Over limit'],
+] as const;
+
+export function BarChartDemo() {
+  const [today, setToday] = useState(869);
+  const [fixed, setFixed] = useState(false);
+  const status = (value: number) =>
+    value > 2000 ? 'Over limit' : value > 1500 ? 'Busy' : 'Normal';
+
+  return (
+    <DemoFrame>
+      <rc-bar-chart max={fixed ? 5000 : undefined}>
+        <table>
+          <caption>Daily requests, last two weeks</caption>
+          <thead>
+            <tr>
+              <th>Day</th>
+              <th>Requests</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {BAR_CHART_DAYS.map(([day, requests, label]) => (
+              <tr key={day}>
+                <th scope="row">{day}</th>
+                <td>
+                  {requests === null ? null : (
+                    <data value={requests}>{requests.toLocaleString('en')}</data>
+                  )}
+                </td>
+                <td>{label}</td>
+              </tr>
+            ))}
+            <tr data-rc-partial="">
+              <th scope="row">Dec 2</th>
+              <td>
+                <data value={today}>{today.toLocaleString('en')}</data>
+              </td>
+              <td>{status(today)}</td>
+            </tr>
+          </tbody>
+        </table>
+        <datalist>
+          <option value="1500" label="Busy"></option>
+          <option value="2000" label="Limit"></option>
+        </datalist>
+      </rc-bar-chart>
+      <p>
+        <label>
+          Today so far{' '}
+          <input
+            type="range"
+            min="0"
+            max="3000"
+            step="25"
+            value={today}
+            onChange={(event) => setToday(Number(event.currentTarget.value))}
+          />
+        </label>
+      </p>
+      <p>
+        <label>
+          <input
+            type="checkbox"
+            checked={fixed}
+            onChange={(event) => setFixed(event.currentTarget.checked)}
+          />{' '}
+          Fix the axis at 5,000 with <code>max</code>
+        </label>
+      </p>
+    </DemoFrame>
+  );
+}
+
 export function ProgressDemo() {
   const [progressEl, setProgressEl] = useState<RCProgress | null>(null);
   const log = useEventLog<Record<string, never>>(
