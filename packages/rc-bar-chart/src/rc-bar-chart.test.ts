@@ -357,6 +357,136 @@ describe('layout follows the flow', () => {
   });
 });
 
+test('shows the table while focus is inside it, such as on a link in a detail cell', async () => {
+  const host = await setup(`
+    <rc-bar-chart>
+      <table>
+        <caption>Requests</caption>
+        <tbody>
+          <tr><th scope="row">Mon</th><td>5</td><td><a href="#mon">Details</a></td></tr>
+        </tbody>
+      </table>
+    </rc-bar-chart>
+  `);
+  const $link = host.querySelector('a')!;
+
+  $link.focus();
+  await host.updateComplete;
+
+  const rect = $link.getBoundingClientRect();
+
+  expect(rect.width).toBeGreaterThan(10);
+  expect(document.elementFromPoint(rect.left + 2, rect.top + 2)).toBe($link);
+
+  $link.blur();
+  await host.updateComplete;
+
+  const hidden = $link.getBoundingClientRect();
+
+  expect(document.elementFromPoint(hidden.left + 1, hidden.top + 1)).not.toBe($link);
+});
+
+test('a long tooltip wraps and stays inside a narrow chart', async () => {
+  const long = 'A detail line long enough to run well past the edge of a narrow chart';
+  const host = await setup(
+    `<rc-bar-chart>
+      <table><tbody>
+        <tr><th scope="row">Mon</th><td>5</td><td>${long}</td></tr>
+        <tr><th scope="row">Tue</th><td>8</td><td>${long}</td></tr>
+      </tbody></table>
+    </rc-bar-chart>`,
+    300,
+  );
+  const chart = chartPart(host).getBoundingClientRect();
+
+  for (const $hit of hits(host)) {
+    $hit.dispatchEvent(new PointerEvent('pointerenter'));
+    await host.updateComplete;
+
+    const tip = tooltip(host)!.getBoundingClientRect();
+
+    expect(tip.left).toBeGreaterThanOrEqual(chart.left - 0.5);
+    expect(tip.right).toBeLessThanOrEqual(chart.right + 0.5);
+  }
+});
+
+test('small fractional axes keep adjacent tick labels distinct', async () => {
+  const host = await setup(`
+    <rc-bar-chart max="0.0001">
+      <table><tbody><tr><th scope="row">A</th><td>0.00005</td></tr></tbody></table>
+    </rc-bar-chart>
+  `);
+  const labels = [...host.shadowRoot!.querySelectorAll('.tick')]
+    .slice(0, 6)
+    .map(($tick) => $tick.textContent);
+
+  expect(new Set(labels).size).toBe(labels.length);
+  expect(labels.at(-1)).toBe('0.0001');
+});
+
+test('in RTL, value and reference labels stay outside the plot', async () => {
+  const host = await setup(`
+    <div dir="rtl">
+      <rc-bar-chart>${TABLE}
+        <datalist><option value="1000" label="Limit"></option></datalist>
+      </rc-bar-chart>
+    </div>
+  `);
+  const $grid = host.shadowRoot!.querySelector<SVGLineElement>('.grid')!;
+  const plot = $grid.getBoundingClientRect();
+
+  for (const $tick of host.shadowRoot!.querySelectorAll<SVGTextElement>('.tick')) {
+    if ($tick.getAttribute('text-anchor') === 'end') {
+      expect($tick.getBoundingClientRect().left).toBeGreaterThanOrEqual(plot.right);
+    }
+  }
+
+  const $limit = host.shadowRoot!.querySelector<SVGTextElement>('.reference-label')!;
+
+  expect($limit.getBoundingClientRect().right).toBeLessThanOrEqual(plot.left);
+});
+
+test('without ResizeObserver, the chart measures once and keeps the table until it draws', async () => {
+  const original = window.ResizeObserver;
+
+  // @ts-expect-error -- simulates an engine without ResizeObserver.
+  delete window.ResizeObserver;
+
+  try {
+    const host = await setup(`<rc-bar-chart>${TABLE}</rc-bar-chart>`);
+
+    expect(bars(host)).toHaveLength(3);
+    expect(host.shadowRoot!.querySelector('.fallback')).not.toBeNull();
+  } finally {
+    window.ResizeObserver = original;
+  }
+});
+
+test('keeps the table visible when the chart has no size to draw in', async () => {
+  const original = window.ResizeObserver;
+
+  // @ts-expect-error -- simulates an engine without ResizeObserver.
+  delete window.ResizeObserver;
+
+  try {
+    const screen = render(html`<div data-testid="wrap" style="display: none"></div>`);
+    const $wrap = screen.getByTestId('wrap').element() as HTMLElement;
+
+    $wrap.innerHTML = `<rc-bar-chart>${TABLE}</rc-bar-chart>`;
+
+    const host = $wrap.querySelector('rc-bar-chart') as RCBarChart;
+
+    await host.updateComplete;
+    await host.updateComplete;
+
+    expect(host.shadowRoot!.querySelector('svg')).toBeNull();
+    expect(host.shadowRoot!.querySelector('.fallback')).toBeNull();
+    expect(chartPart(host).hasAttribute('tabindex')).toBe(false);
+  } finally {
+    window.ResizeObserver = original;
+  }
+});
+
 test('the drawing follows the measured size without setting it', async () => {
   const host = await setup(`<rc-bar-chart>${TABLE}</rc-bar-chart>`, 480);
   const $svg = host.shadowRoot!.querySelector('svg')!;

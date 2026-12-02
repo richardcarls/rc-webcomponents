@@ -22,18 +22,19 @@ export const barChartStyles = css`
     position: relative;
     display: grid;
     min-inline-size: 0;
-    font-family: ${rcToken('--rc-font-family', 'inherit')};
-    font-size: var(--rc-bar-chart-font-size, 0.75em);
-    font-variant-numeric: tabular-nums;
   }
 
   /*
    * The SVG fills a box sized by CSS, and its viewBox follows the measured size,
-   * so the drawing never sets the container's width.
+   * so the drawing never sets the container's width. Label sizes live here, not on
+   * the root, so the slotted table keeps the host's font.
    */
   .chart {
     position: relative;
     min-inline-size: 0;
+    font-family: ${rcToken('--rc-font-family', 'inherit')};
+    font-size: var(--rc-bar-chart-font-size, 0.75em);
+    font-variant-numeric: tabular-nums;
     block-size: var(--rc-bar-chart-block-size, 15rem);
     border-radius: ${rcToken('--rc-radius-sm')};
   }
@@ -117,12 +118,17 @@ export const barChartStyles = css`
     pointer-events: none;
   }
 
+  /* Wraps at its cap, which never exceeds the chart; the element shifts it inside. */
   .tooltip {
     display: grid;
     flex: none;
     gap: 0.125em;
-    min-inline-size: max-content;
-    max-inline-size: 16em;
+    inline-size: max-content;
+    max-inline-size: min(
+      var(--rc-bar-chart-tooltip-max-inline-size, 16em),
+      var(--_rc-bar-chart-width, 100vw)
+    );
+    box-sizing: border-box;
     padding-block: var(--rc-bar-chart-tooltip-padding-block, 0.5em);
     padding-inline: var(--rc-bar-chart-tooltip-padding-inline, 0.75em);
     border: var(--rc-bar-chart-tooltip-border, ${rcToken('--rc-popup-border')});
@@ -131,7 +137,7 @@ export const barChartStyles = css`
     color: var(--rc-bar-chart-tooltip-color, ${rcToken('--rc-popup-color')});
     box-shadow: var(--rc-bar-chart-tooltip-shadow, ${rcToken('--rc-popup-shadow')});
     font-size: var(--rc-bar-chart-tooltip-font-size, 1.125em);
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   .tooltip-value {
@@ -142,7 +148,14 @@ export const barChartStyles = css`
     color: var(--rc-bar-chart-tooltip-detail-color, inherit);
   }
 
-  /* The table stays in the accessibility tree as the chart's data, out of sight. */
+  /*
+   * The table stays in the accessibility tree as the chart's data, out of sight. It
+   * shows below the chart while focus is inside it, such as on a link in a cell.
+   */
+  .table {
+    margin-block-start: 0.5em;
+  }
+
   .fallback {
     position: absolute;
     inline-size: 1px;
