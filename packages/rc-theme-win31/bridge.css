@@ -244,6 +244,23 @@
     --rc-progress-value-color: var(--win31-color-frame);
   }
 
+  .rc-theme-win31 rc-bar-chart,
+  :host(.rc-theme-win31) rc-bar-chart {
+    --rc-bar-chart-bar-color: var(--win31-color-selection);
+    --rc-bar-chart-active-bar-color: var(--win31-color-title-active);
+    --rc-bar-chart-grid-color: var(--win31-color-shadow);
+    --rc-bar-chart-baseline-color: var(--win31-color-frame);
+    --rc-bar-chart-label-color: var(--win31-color-frame);
+    --rc-bar-chart-reference-color: var(--win31-color-frame);
+    --rc-bar-chart-reference-dasharray: 2 2;
+    --rc-bar-chart-reference-label-color: var(--win31-color-frame);
+    --rc-bar-chart-crosshair-color: var(--win31-color-frame);
+    --rc-bar-chart-tooltip-detail-color: var(--win31-color-frame);
+    --rc-bar-chart-tooltip-radius: var(--win31-radius);
+    --rc-bar-chart-tooltip-shadow: none;
+    --rc-bar-chart-partial-opacity: 0.4;
+  }
+
   .rc-theme-win31 rc-meter,
   :host(.rc-theme-win31) rc-meter {
     --rc-meter-track-background: var(--win31-color-field);

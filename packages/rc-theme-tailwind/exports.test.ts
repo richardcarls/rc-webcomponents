@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 const componentEntries = [
   'accordion',
   'app-bar',
+  'bar-chart',
   'bottom-sheet',
   'breadcrumbs',
   'button',

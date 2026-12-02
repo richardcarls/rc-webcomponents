@@ -102,6 +102,7 @@ const sidebars: SidebarsConfig = {
         'components/rc-slider',
         'components/rc-progress',
         'components/rc-meter',
+        'components/rc-bar-chart',
         'components/rc-range-slider',
         {
           type: 'category',

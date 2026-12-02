@@ -57,23 +57,23 @@
       "lazyChunks": 0
     },
     "aggregateClasses": {
-      "initialRaw": 976583,
-      "initialGzip": 228005,
-      "initialBrotli": 175154,
-      "totalRaw": 977206,
-      "totalGzip": 228379,
-      "totalBrotli": 175449,
+      "initialRaw": 1017201,
+      "initialGzip": 239439,
+      "initialBrotli": 182971,
+      "totalRaw": 1017824,
+      "totalGzip": 239813,
+      "totalBrotli": 183266,
       "largestLazyGzip": 193,
       "initialChunks": 1,
       "lazyChunks": 2
     },
     "aggregateDefine": {
-      "initialRaw": 980675,
-      "initialGzip": 228066,
-      "initialBrotli": 175461,
-      "totalRaw": 980675,
-      "totalGzip": 228066,
-      "totalBrotli": 175461,
+      "initialRaw": 1021457,
+      "initialGzip": 239578,
+      "initialBrotli": 183331,
+      "totalRaw": 1021457,
+      "totalGzip": 239578,
+      "totalBrotli": 183331,
       "largestLazyGzip": 0,
       "initialChunks": 1,
       "lazyChunks": 0
@@ -247,19 +247,19 @@
       "lazyChunks": 0
     },
     "aggregateClasses": {
-      "initialGzip": 239406,
-      "initialBrotli": 183912,
-      "totalGzip": 239798,
-      "totalBrotli": 184222,
+      "initialGzip": 251411,
+      "initialBrotli": 192120,
+      "totalGzip": 251804,
+      "totalBrotli": 192430,
       "largestLazyGzip": 1217,
       "initialChunks": 1,
       "lazyChunks": 2
     },
     "aggregateDefine": {
-      "initialGzip": 239470,
-      "initialBrotli": 184235,
-      "totalGzip": 239470,
-      "totalBrotli": 184235,
+      "initialGzip": 251557,
+      "initialBrotli": 192498,
+      "totalGzip": 251557,
+      "totalBrotli": 192498,
       "largestLazyGzip": 1024,
       "initialChunks": 1,
       "lazyChunks": 0

@@ -103,6 +103,18 @@
         "default": "./dist/rc-app-bar/define.js"
       }
     },
+    "./rc-bar-chart": {
+      "import": {
+        "types": "./dist/types/rc-bar-chart/index.d.ts",
+        "default": "./dist/rc-bar-chart/index.js"
+      }
+    },
+    "./rc-bar-chart/define": {
+      "import": {
+        "types": "./dist/types/rc-bar-chart/define.d.ts",
+        "default": "./dist/rc-bar-chart/define.js"
+      }
+    },
     "./rc-bottom-sheet": {
       "import": {
         "types": "./dist/types/rc-bottom-sheet/index.d.ts",
@@ -625,6 +637,7 @@
     "@rcarls/rc-accordion": "workspace:*",
     "@rcarls/rc-adaptive-menu": "workspace:*",
     "@rcarls/rc-app-bar": "workspace:*",
+    "@rcarls/rc-bar-chart": "workspace:*",
     "@rcarls/rc-bottom-sheet": "workspace:*",
     "@rcarls/rc-breadcrumbs": "workspace:*",
     "@rcarls/rc-button": "workspace:*",
