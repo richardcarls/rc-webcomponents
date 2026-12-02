@@ -1,0 +1,65 @@
+{
+  "name": "@rcarls/rc-bar-chart",
+  "publishConfig": {
+    "access": "public"
+  },
+  "version": "0.7.0",
+  "description": "Native <table> enhancer that draws one series as a column chart with value ticks, labeled reference lines, partial values, and a keyboard-readable tooltip.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/richardcarls/rc-webcomponents.git",
+    "directory": "packages/rc-bar-chart"
+  },
+  "homepage": "https://richardcarls.github.io/rc-webcomponents/components/rc-bar-chart",
+  "license": "MIT",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "module": "./dist/rc-bar-chart.js",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/types/packages/rc-bar-chart/src/index.d.ts",
+        "default": "./dist/rc-bar-chart.js"
+      }
+    },
+    "./define": {
+      "import": {
+        "types": "./dist/types/packages/rc-bar-chart/src/define.d.ts",
+        "default": "./dist/rc-bar-chart-define.js"
+      }
+    }
+  },
+  "types": "./dist/types/packages/rc-bar-chart/src/index.d.ts",
+  "sideEffects": [
+    "./dist/rc-bar-chart-define.js"
+  ],
+  "customElements": "dist/custom-elements.json",
+  "scripts": {
+    "build": "tsc && vite build && cem analyze",
+    "cem:analyze": "cem analyze",
+    "preview": "vite preview",
+    "test:browser": "vitest --run",
+    "test:browser:chrome": "vitest --run --project=chromium",
+    "test:browser:firefox": "vitest --run --project=firefox"
+  },
+  "devDependencies": {
+    "@custom-elements-manifest/analyzer": "0.11.0",
+    "@vitest/browser-playwright": "4.1.5",
+    "lit": "^3.0.0",
+    "playwright": "^1.56.0",
+    "rollup": "^4.60.2",
+    "typescript": "~5.9.3",
+    "vite": "^7.1.7",
+    "vite-plugin-dts": "^4.5.4",
+    "vitest": "^4.0.6",
+    "vitest-browser-lit": "^1.0.1"
+  },
+  "dependencies": {
+    "@rcarls/rc-common": "workspace:*"
+  },
+  "peerDependencies": {
+    "lit": "^3.0.0"
+  }
+}

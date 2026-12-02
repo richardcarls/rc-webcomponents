@@ -5,6 +5,7 @@ export const elementLoaders = {
   'rc-accordion': () => import('@rcarls/rc-webcomponents/rc-accordion/define'),
   'rc-adaptive-menu': () => import('@rcarls/rc-webcomponents/rc-adaptive-menu/define'),
   'rc-app-bar': () => import('@rcarls/rc-webcomponents/rc-app-bar/define'),
+  'rc-bar-chart': () => import('@rcarls/rc-webcomponents/rc-bar-chart/define'),
   'rc-bottom-sheet': () => import('@rcarls/rc-webcomponents/rc-bottom-sheet/define'),
   'rc-breadcrumbs': () => import('@rcarls/rc-webcomponents/rc-breadcrumbs/define'),
   'rc-button': () => import('@rcarls/rc-webcomponents/rc-button/define'),

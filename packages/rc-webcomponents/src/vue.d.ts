@@ -17,6 +17,7 @@ import type { EmitFn, HTMLAttributes } from 'vue';
 import type { RCAccordion } from '@rcarls/rc-accordion';
 import type { RCAdaptiveMenu } from '@rcarls/rc-adaptive-menu';
 import type { RCAppBar } from '@rcarls/rc-app-bar';
+import type { RCBarChart } from '@rcarls/rc-bar-chart';
 import type { RCBottomSheet } from '@rcarls/rc-bottom-sheet';
 import type { RCBreadcrumbs } from '@rcarls/rc-breadcrumbs';
 import type { RCButton } from '@rcarls/rc-button';
@@ -112,6 +113,15 @@ declare module 'vue' {
         variant?: RCAppBar['variant'];
       },
       'rc-app-bar-scroll'
+    >;
+
+    'rc-bar-chart': RCVueElement<
+      RCBarChart,
+      {
+        max?: RCBarChart['max'];
+        messages?: RCBarChart['messages'];
+      },
+      never
     >;
 
     'rc-bottom-sheet': RCVueElement<

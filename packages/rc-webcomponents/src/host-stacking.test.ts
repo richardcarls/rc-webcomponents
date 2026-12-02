@@ -36,6 +36,7 @@ const PAGE_LEVEL: Record<string, string> = {
 const CONTAINED_SLOTS: Record<string, string> = {
   'rc-adaptive-menu slot[name=overflow]': 'its overflow items sit in its own popup surface',
   'rc-app-bar': 'the expanded variant stacks its title under the actions inside the bar',
+  'rc-bar-chart': 'its slot holds the data table, kept out of sight as the accessible chart',
   'rc-button': 'its slots hold the label and icons of one control',
   'rc-carousel slot[name=next-icon]': 'it holds the icon of a navigation button',
   'rc-carousel slot[name=previous-icon]': 'it holds the icon of a navigation button',

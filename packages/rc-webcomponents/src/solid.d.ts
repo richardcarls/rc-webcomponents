@@ -17,6 +17,7 @@ import type { JSX } from 'solid-js';
 import type { RCAccordion } from '@rcarls/rc-accordion';
 import type { RCAdaptiveMenu } from '@rcarls/rc-adaptive-menu';
 import type { RCAppBar } from '@rcarls/rc-app-bar';
+import type { RCBarChart } from '@rcarls/rc-bar-chart';
 import type { RCBottomSheet } from '@rcarls/rc-bottom-sheet';
 import type { RCBreadcrumbs } from '@rcarls/rc-breadcrumbs';
 import type { RCButton } from '@rcarls/rc-button';
@@ -129,6 +130,16 @@ declare module 'solid-js' {
           'prop:variant'?: RCAppBar['variant'];
         },
         'rc-app-bar-scroll'
+      >;
+
+      'rc-bar-chart': RCElementProps<
+        RCBarChart,
+        {
+          max?: RCAttribute<RCBarChart['max']>;
+          'prop:max'?: RCBarChart['max'];
+          'prop:messages'?: RCBarChart['messages'];
+        },
+        never
       >;
 
       'rc-bottom-sheet': RCElementProps<
@@ -1086,6 +1097,27 @@ declare module 'solid-js' {
       '--rc-app-bar-title-start-padding'?: string | number;
       '--rc-app-bar-transition-duration'?: string | number;
       '--rc-app-bar-visible-block-size'?: string | number;
+      '--rc-bar-chart-active-bar-color'?: string | number;
+      '--rc-bar-chart-bar-color'?: string | number;
+      '--rc-bar-chart-baseline-color'?: string | number;
+      '--rc-bar-chart-block-size'?: string | number;
+      '--rc-bar-chart-crosshair-color'?: string | number;
+      '--rc-bar-chart-font-size'?: string | number;
+      '--rc-bar-chart-grid-color'?: string | number;
+      '--rc-bar-chart-label-color'?: string | number;
+      '--rc-bar-chart-partial-opacity'?: string | number;
+      '--rc-bar-chart-reference-color'?: string | number;
+      '--rc-bar-chart-reference-dasharray'?: string | number;
+      '--rc-bar-chart-reference-label-color'?: string | number;
+      '--rc-bar-chart-tooltip-background'?: string | number;
+      '--rc-bar-chart-tooltip-border'?: string | number;
+      '--rc-bar-chart-tooltip-color'?: string | number;
+      '--rc-bar-chart-tooltip-detail-color'?: string | number;
+      '--rc-bar-chart-tooltip-font-size'?: string | number;
+      '--rc-bar-chart-tooltip-padding-block'?: string | number;
+      '--rc-bar-chart-tooltip-padding-inline'?: string | number;
+      '--rc-bar-chart-tooltip-radius'?: string | number;
+      '--rc-bar-chart-tooltip-shadow'?: string | number;
       '--rc-bottom-sheet-bg'?: string | number;
       '--rc-bottom-sheet-color'?: string | number;
       '--rc-bottom-sheet-handle-block-size'?: string | number;
