@@ -112,7 +112,8 @@ it an inline size, since it shrinks to its content there.
 ## Accessibility
 
 The table stays in the accessibility tree after upgrade, visually hidden, so assistive technology
-reads the same rows, headers, and caption the chart draws. Give it a `<caption>`; the chart
+reads the same rows, headers, and caption the chart draws. Links or other controls in the table stay
+reachable with Tab, and the table shows below the chart while one of them has focus. Give it a `<caption>`; the chart
 region uses it in its name. The drawing itself is `aria-hidden`.
 
 The chart region is a focusable group with the role description "bar chart". Keyboard users read

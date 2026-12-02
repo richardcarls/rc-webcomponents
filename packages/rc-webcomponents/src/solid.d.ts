@@ -1114,6 +1114,7 @@ declare module 'solid-js' {
       '--rc-bar-chart-tooltip-color'?: string | number;
       '--rc-bar-chart-tooltip-detail-color'?: string | number;
       '--rc-bar-chart-tooltip-font-size'?: string | number;
+      '--rc-bar-chart-tooltip-max-inline-size'?: string | number;
       '--rc-bar-chart-tooltip-padding-block'?: string | number;
       '--rc-bar-chart-tooltip-padding-inline'?: string | number;
       '--rc-bar-chart-tooltip-radius'?: string | number;

@@ -81,6 +81,19 @@ interface Column {
   path: string | null;
 }
 
+/** Fraction digits that show `interval` exactly, so adjacent ticks read differently. */
+function fractionDigits(interval: number): number {
+  for (let digits = 0; digits < 20; digits++) {
+    const scaled = interval * 10 ** digits;
+
+    if (Math.abs(scaled - Math.round(scaled)) < 1e-6 * Math.max(1, scaled)) {
+      return digits;
+    }
+  }
+
+  return 20;
+}
+
 /** Path for a bar with rounded ends at the data end and square corners at the baseline. */
 function barPath(x: number, top: number, width: number, base: number, corner: number): string {
   const radius = Math.max(0, Math.min(corner, width / 2, base - top));
@@ -160,6 +173,8 @@ function barPath(x: number, top: number, width: number, base: number, corner: nu
  *   Tooltip corner radius.
  * @cssprop {*} [--rc-bar-chart-tooltip-shadow=var(--rc-popup-shadow)] -
  *   Tooltip shadow.
+ * @cssprop {<length-percentage>} [--rc-bar-chart-tooltip-max-inline-size=16em] - Widest
+ *   the tooltip grows before it wraps; it never exceeds the chart.
  * @cssprop {<length-percentage>} [--rc-bar-chart-tooltip-padding-block=0.5em] - Tooltip
  *   block padding.
  * @cssprop {<length-percentage>} [--rc-bar-chart-tooltip-padding-inline=0.75em] - Tooltip
@@ -235,6 +250,10 @@ export class RCBarChart extends LitElement {
   @state()
   private _active: number | null = null;
 
+  /** Focus is inside the table, such as on a link in a detail cell, so it shows. */
+  @state()
+  private _tableFocused = false;
+
   protected readonly _nativeTable = new NativeChildController<HTMLTableElement>(this, {
     selector: ':scope > table',
     observe: true,
@@ -255,6 +274,9 @@ export class RCBarChart extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
 
+    this.addEventListener('focusin', this._onFocusIn);
+    this.addEventListener('focusout', this._onFocusOut);
+
     // Redraw when the table's rows, cells, or text change, or the reference lines do.
     this._observer ??= new MutationObserver(() => this.requestUpdate());
 
@@ -268,6 +290,8 @@ export class RCBarChart extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.removeEventListener('focusin', this._onFocusIn);
+    this.removeEventListener('focusout', this._onFocusOut);
     this._observer?.disconnect();
     this._resizeObserver?.disconnect();
     this._announcer?.dispose();
@@ -281,26 +305,63 @@ export class RCBarChart extends LitElement {
 
     const $chart = this.renderRoot.querySelector<HTMLElement>('.chart');
 
-    if ($chart && typeof ResizeObserver === 'function') {
-      this._resizeObserver ??= new ResizeObserver(([entry]) => {
-        if (!entry) {
-          return;
-        }
+    if ($chart) {
+      if (typeof ResizeObserver === 'function') {
+        this._resizeObserver ??= new ResizeObserver(([entry]) => {
+          if (entry) {
+            this._measure(entry.target as HTMLElement);
+          }
+        });
 
-        const { width, height } = entry.contentRect;
-        const font = parseFloat(getComputedStyle(entry.target).fontSize) || 12;
-        const next = { width: Math.round(width), height: Math.round(height), font };
+        this._resizeObserver.observe($chart);
+      } else {
+        // Without ResizeObserver the chart draws at its size now and doesn't follow resizes.
+        this._measure($chart);
+      }
+    }
 
-        if (
-          next.width !== this._geometry.width ||
-          next.height !== this._geometry.height ||
-          next.font !== this._geometry.font
-        ) {
-          this._geometry = next;
-        }
-      });
+    this._fitTooltip();
+  }
 
-      this._resizeObserver.observe($chart);
+  private _measure($chart: HTMLElement): void {
+    const font = parseFloat(getComputedStyle($chart).fontSize) || 12;
+    const next = {
+      width: Math.round($chart.clientWidth),
+      height: Math.round($chart.clientHeight),
+      font,
+    };
+
+    if (
+      next.width !== this._geometry.width ||
+      next.height !== this._geometry.height ||
+      next.font !== this._geometry.font
+    ) {
+      this._geometry = next;
+    }
+  }
+
+  /** Shifts the tooltip back inside the chart when its rendered box crosses an edge. */
+  private _fitTooltip(): void {
+    const $tooltip = this.renderRoot.querySelector<HTMLElement>('.tooltip');
+    const $chart = this.renderRoot.querySelector<HTMLElement>('.chart');
+
+    if (!$tooltip || !$chart) {
+      return;
+    }
+
+    $tooltip.style.translate = '';
+
+    const tip = $tooltip.getBoundingClientRect();
+    const chart = $chart.getBoundingClientRect();
+    const shift =
+      tip.left < chart.left
+        ? chart.left - tip.left
+        : tip.right > chart.right
+          ? chart.right - tip.right
+          : 0;
+
+    if (shift) {
+      $tooltip.style.translate = `${shift}px 0`;
     }
   }
 
@@ -312,16 +373,21 @@ export class RCBarChart extends LitElement {
     const data = this.data;
     const messages = this._messages.value;
     const name = [data.caption, messages.instructions].filter(Boolean).join('. ');
+    const { width, height } = this._geometry;
+    const plotted = width > 0 && height > 0;
+    // The table stays visible where nothing measures the chart, and while focus is in it.
+    const hideTable = (plotted || typeof ResizeObserver === 'function') && !this._tableFocused;
 
     return html`
       <div part="root" class="root">
         <div
           part="chart"
           class="chart"
-          tabindex="0"
-          role="group"
-          aria-roledescription=${messages.roleDescription}
-          aria-label=${name}
+          style="--_rc-bar-chart-width: ${width}px"
+          tabindex=${plotted ? '0' : nothing}
+          role=${plotted ? 'group' : nothing}
+          aria-roledescription=${plotted ? messages.roleDescription : nothing}
+          aria-label=${plotted ? name : nothing}
           @focus=${this._onFocus}
           @blur=${this._onBlur}
           @keydown=${this._onKeydown}
@@ -329,13 +395,21 @@ export class RCBarChart extends LitElement {
         >
           ${this._renderPlot(data)}
         </div>
-        <div class="fallback"><slot></slot></div>
+        <div class=${hideTable ? 'fallback' : 'table'}><slot></slot></div>
       </div>
     `;
   }
 
-  private _formatter(axisMax: number): Intl.NumberFormat {
-    return numberFormat(this._locale.locale, axisMax >= 10_000 ? { notation: 'compact' } : {});
+  /**
+   * One number style for the axis: compact (20K) once it reaches 10,000, else
+   * enough fraction digits that ticks one interval apart never read the same.
+   */
+  private _formatter(axisMax: number, interval: number): Intl.NumberFormat {
+    if (axisMax >= 10_000) {
+      return numberFormat(this._locale.locale, { notation: 'compact' });
+    }
+
+    return numberFormat(this._locale.locale, { maximumFractionDigits: fractionDigits(interval) });
   }
 
   private _axisMax(bars: RCBarChartBar[]): number {
@@ -355,8 +429,9 @@ export class RCBarChart extends LitElement {
 
     const rtl = this._flow.flow.rtl;
     const axisMax = this._axisMax(data.bars);
-    const format = this._formatter(axisMax);
-    const ticks = axisTicks(axisMax).map((value) => ({ value, label: format.format(value) }));
+    const tickValues = axisTicks(axisMax);
+    const format = this._formatter(axisMax, tickValues[1] ?? axisMax);
+    const ticks = tickValues.map((value) => ({ value, label: format.format(value) }));
     const references = this.references.filter((line) => line.value >= 0 && line.value <= axisMax);
 
     const tickRoom =
@@ -411,7 +486,7 @@ export class RCBarChart extends LitElement {
           (tick) => svg`
             <line class="grid" x1=${plotStart} x2=${plotEnd} y1=${y(tick.value)} y2=${y(tick.value)}></line>
             <text class="tick" x=${tickX} y=${y(tick.value)} dy="0.32em"
-              text-anchor=${rtl ? 'start' : 'end'}>${tick.label}</text>
+              text-anchor="end">${tick.label}</text>
           `,
         )}
         ${references.map(
@@ -420,7 +495,7 @@ export class RCBarChart extends LitElement {
             ${
               line.label
                 ? svg`<text class="reference-label" x=${referenceX} y=${y(line.value)} dy="0.32em"
-                    text-anchor=${rtl ? 'end' : 'start'}>${line.label}</text>`
+                    text-anchor="start">${line.label}</text>`
                 : nothing
             }
           `,
@@ -454,17 +529,14 @@ export class RCBarChart extends LitElement {
             `,
           )}
       </svg>
-      ${active ? this._renderTooltip(active, center(active), width, font, rtl) : nothing}
+      ${active ? this._renderTooltip(active, center(active), width, rtl) : nothing}
     `;
   }
 
-  private _renderTooltip(column: Column, x: number, width: number, font: number, rtl: boolean) {
+  private _renderTooltip(column: Column, x: number, width: number, rtl: boolean) {
     const { bar } = column;
     const messages = this._messages.value;
-    // Keep the tooltip near the bar but inside the chart's edges.
-    const edge = font * 6;
-    const clamped = Math.min(Math.max(x, edge), Math.max(edge, width - edge));
-    const inlineStart = rtl ? width - clamped : clamped;
+    const inlineStart = rtl ? width - x : x;
 
     return html`
       <div class="tooltip-anchor" style="inset-inline-start: ${inlineStart}px">
@@ -512,6 +584,16 @@ export class RCBarChart extends LitElement {
       }
     }
   }
+
+  private readonly _onFocusIn = (event: FocusEvent): void => {
+    this._tableFocused = !!this._$table?.contains(event.target as Node);
+  };
+
+  private readonly _onFocusOut = (event: FocusEvent): void => {
+    if (!this._$table?.contains(event.relatedTarget as Node | null)) {
+      this._tableFocused = false;
+    }
+  };
 
   private readonly _onFocus = (): void => {
     const count = this.data.bars.length;
