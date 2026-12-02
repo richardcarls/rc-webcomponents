@@ -232,6 +232,14 @@
     --rc-progress-value-color: var(--color-slate-600, GrayText);
   }
 
+  .rc-theme-tailwind rc-bar-chart,
+  :host(.rc-theme-tailwind) rc-bar-chart {
+    --rc-bar-chart-grid-color: var(--tailwind-border-color, GrayText);
+    --rc-bar-chart-label-color: var(--tailwind-on-surface-muted, CanvasText);
+    --rc-bar-chart-reference-color: var(--tailwind-on-surface-muted, CanvasText);
+    --rc-bar-chart-tooltip-detail-color: var(--tailwind-on-surface-muted, CanvasText);
+  }
+
   .rc-theme-tailwind rc-meter,
   :host(.rc-theme-tailwind) rc-meter {
     --rc-meter-suboptimal-fill-background: var(

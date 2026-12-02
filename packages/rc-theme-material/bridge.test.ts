@@ -233,6 +233,7 @@ test('maps the supported core component set', () => {
     ['rc-slider', '--rc-slider-progress-background'],
     ['rc-progress', '--rc-progress-fill-background'],
     ['rc-meter', '--rc-meter-fill-background'],
+    ['rc-bar-chart', '--rc-bar-chart-bar-color'],
     ['rc-range-slider', '--rc-range-slider-accent'],
     ['rc-search-bar', '--rc-search-bar-bg'],
     ['rc-bottom-sheet', '--rc-bottom-sheet-bg'],

@@ -4,6 +4,7 @@ const componentEntries = [
   'accordion',
   'adaptive-menu',
   'app-bar',
+  'bar-chart',
   'bottom-sheet',
   'breadcrumbs',
   'button',

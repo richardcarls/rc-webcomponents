@@ -308,6 +308,26 @@
     --rc-progress-value-color: var(--md-sys-color-on-surface-variant, GrayText);
   }
 
+  .rc-theme-material rc-bar-chart,
+  :host(.rc-theme-material) rc-bar-chart {
+    /* Primary 40 in light and primary 60 in dark, where primary 80 is too light for a mark. */
+    --rc-bar-chart-bar-color: light-dark(
+      var(--md-ref-palette-primary40, Highlight),
+      var(--md-ref-palette-primary60, Highlight)
+    );
+    --rc-bar-chart-grid-color: var(--md-sys-color-outline-variant, GrayText);
+    --rc-bar-chart-baseline-color: var(--md-sys-color-outline, CanvasText);
+    --rc-bar-chart-label-color: var(--md-sys-color-on-surface-variant, CanvasText);
+    --rc-bar-chart-reference-color: var(--md-sys-color-on-surface-variant, CanvasText);
+    --rc-bar-chart-reference-label-color: var(--md-sys-color-on-surface, CanvasText);
+    --rc-bar-chart-crosshair-color: var(--md-sys-color-on-surface-variant, CanvasText);
+    --rc-bar-chart-tooltip-background: var(--md-sys-color-surface-container-highest, Canvas);
+    --rc-bar-chart-tooltip-color: var(--md-sys-color-on-surface, CanvasText);
+    --rc-bar-chart-tooltip-detail-color: var(--md-sys-color-on-surface-variant, CanvasText);
+    --rc-bar-chart-tooltip-border: 0;
+    --rc-bar-chart-tooltip-radius: var(--md-sys-shape-corner-small, 0.5rem);
+  }
+
   .rc-theme-material rc-meter,
   :host(.rc-theme-material) rc-meter {
     --rc-meter-fill-background: var(--md-sys-color-primary, Highlight);

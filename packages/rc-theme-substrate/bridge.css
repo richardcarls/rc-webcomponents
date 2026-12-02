@@ -192,6 +192,14 @@
     --rc-progress-value-color: var(--substrate-on-surface-muted, GrayText);
   }
 
+  .rc-theme-substrate rc-bar-chart,
+  :host(.rc-theme-substrate) rc-bar-chart {
+    --rc-bar-chart-grid-color: var(--substrate-border-color, GrayText);
+    --rc-bar-chart-label-color: var(--substrate-on-surface-muted, CanvasText);
+    --rc-bar-chart-reference-color: var(--substrate-on-surface-muted, CanvasText);
+    --rc-bar-chart-tooltip-detail-color: var(--substrate-on-surface-muted, CanvasText);
+  }
+
   .rc-theme-substrate rc-meter,
   :host(.rc-theme-substrate) rc-meter {
     --rc-meter-suboptimal-fill-background: light-dark(oklch(55% 0.13 65), oklch(80% 0.13 75));

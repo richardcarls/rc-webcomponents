@@ -1323,6 +1323,12 @@ rc-card.card-outlined {
   thresholds with a `<datalist>` and pair region color with visible status text.
   Associate that text using `aria-describedby`, or include the meaning in the
   meter's accessible value text.
+- **Bar chart.** `rc-bar-chart` draws a `<table>` with one row per bar, so
+  write the data as a table with a `<caption>`, row headers, and values in
+  `<data>` elements. Bars take primary 40 in light and primary 60 in dark, a
+  mark that holds contrast on both surfaces. Mark a running total with
+  `data-rc-partial` on its row, and draw limits as `<datalist>` reference
+  lines labeled with their meaning.
 - **Live regions.** Announce outcomes, such as Saved or 3 items imported, not
   every tick of progress.
 - **Empty states** use body text and one action, not an illustration alone.
