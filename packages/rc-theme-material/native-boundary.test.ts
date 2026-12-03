@@ -3,6 +3,7 @@ import { afterEach, expect, test } from 'vitest';
 import '@rcarls/rc-button/define';
 import '@rcarls/rc-card/define';
 import '@rcarls/rc-chip/define';
+import '@rcarls/rc-data-table/define';
 import '@rcarls/rc-adaptive-menu/define';
 import '@rcarls/rc-dialog/define';
 import '@rcarls/rc-fab/define';
@@ -50,6 +51,7 @@ const OWNED = `
   <rc-toolbar aria-label="Format"><button type="button">Toolbar button</button></rc-toolbar>
   <rc-chip variant="filter"><label><input type="checkbox">Chip</label></rc-chip>
   <rc-menu><div><button role="menuitem" type="button">Nested menu item</button></div></rc-menu>
+  <rc-data-table><table><thead><tr><th scope="col" data-rc-sort-key="name"><button type="button">Sort header</button></th></tr></thead></table></rc-data-table>
 `;
 
 let nativeSheet: HTMLStyleElement | undefined;
