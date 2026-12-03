@@ -4,6 +4,7 @@ import '@rcarls/rc-adaptive-menu/define';
 import '@rcarls/rc-button/define';
 import '@rcarls/rc-card/define';
 import '@rcarls/rc-chip/define';
+import '@rcarls/rc-data-table/define';
 import '@rcarls/rc-dialog/define';
 import '@rcarls/rc-fab-menu/define';
 import '@rcarls/rc-field/define';
@@ -41,6 +42,7 @@ const OWNED = `
   <rc-chip variant="filter"><label><input id="chip-input" type="checkbox">Chip</label></rc-chip>
   <rc-menu><button id="menu-row" role="menuitem" type="button">Menu row</button></rc-menu>
   <rc-navigation-rail><button id="rail-toggle" slot="toggle" type="button">Toggle</button></rc-navigation-rail>
+  <rc-data-table><table><thead><tr><th scope="col" data-rc-sort-key="name"><button type="button">Sort header</button></th></tr></thead></table></rc-data-table>
 `;
 
 let nativeSheet: HTMLStyleElement | undefined;
