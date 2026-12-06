@@ -1220,8 +1220,16 @@ export class RCSelect extends LitElement {
       }
     }
 
+    this._labelObserver?.disconnect();
+
+    // The select's own observer resyncs when its aria-label changes. Skip `labels`
+    // while it names the select: each read registers a live list that slows
+    // every later attribute write in the document until garbage collection.
+    if ($sel.getAttribute('aria-label')?.trim()) {
+      return;
+    }
+
     this._labelObserver ??= new MutationObserver(() => this._syncAccessibleName($sel));
-    this._labelObserver.disconnect();
 
     for (const $label of $sel.labels ?? []) {
       this._labelObserver.observe($label, {

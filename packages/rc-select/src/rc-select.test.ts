@@ -1688,6 +1688,30 @@ test('trigger copies external labels, follows replacement selects, and preserves
   expect(getTrigger(host).getAttribute('aria-label')).toBe('Meal');
 });
 
+test('trigger follows labels once the select loses its aria-label', async () => {
+  const screen = render(html`
+    <label id="label" for="drink">Drink</label>
+    <rc-select>
+      <select id="drink" aria-label="Beverage">
+        <option value="tea">Tea</option>
+      </select>
+    </rc-select>
+  `);
+  const host = await getHost(screen);
+  const $select = screen.container.querySelector('select')!;
+  const $label = screen.container.querySelector<HTMLLabelElement>('#label')!;
+
+  expect(getTrigger(host).getAttribute('aria-label')).toBe('Beverage');
+
+  $select.removeAttribute('aria-label');
+
+  await vi.waitFor(() => expect(getTrigger(host).getAttribute('aria-label')).toBe('Drink'));
+
+  $label.textContent = 'Juice';
+
+  await vi.waitFor(() => expect(getTrigger(host).getAttribute('aria-label')).toBe('Juice'));
+});
+
 test.each([
   ['ltr', 'horizontal-tb', 'ArrowLeft'],
   ['rtl', 'horizontal-tb', 'ArrowRight'],
