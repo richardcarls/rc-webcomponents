@@ -55,13 +55,7 @@ const displayConverter: ComplexAttributeConverter<DisplayValue> = {
 };
 
 /**
- * Enhances a native `<progress>` with a custom track/fill and an optional
- * formatted value display, following the same progressive-enhancement shape
- * as `rc-slider`.
- *
- * Deliberately does one job: it does not render a dialog, own any phase
- * state, or assume anything about where it's placed. Compose it with
- * `rc-dialog`, a card, or an inline status row as needed.
+ * Native `<progress>` enhancer with a formatted value display, a styleable track and fill, and an indeterminate state.
  *
  * Label association:
  * - Explicit `for`/`id`: `<label for="sync">Sync</label><rc-progress><progress id="sync" …></rc-progress>`

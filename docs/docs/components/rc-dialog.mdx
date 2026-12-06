@@ -105,9 +105,51 @@ size, background, start-corner radius, and shadow through `--rc-dialog-side-inli
 
 See the [WAI-ARIA Dialog (Modal) pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/).
 
+## Guard unsaved changes
+
+Listen for `rc-dialog-request-close` to intercept Escape or a call to `requestClose()`.
+Cancel the event if the form has unsaved changes, then show a message. Call `close()`
+after saving or explicitly discarding changes to bypass the guard.
+
+```html
+<rc-dialog id="edit-note">
+  <dialog aria-labelledby="edit-note-title">
+    <h2 id="edit-note-title">Edit note</h2>
+    <label for="note">Note</label>
+    <textarea id="note"></textarea>
+    <p id="note-warning" role="alert" hidden>Save or discard your changes before closing.</p>
+    <button id="cancel-note" type="button">Cancel</button>
+    <button id="discard-note" type="button">Discard</button>
+  </dialog>
+</rc-dialog>
+<button id="open-note" type="button">Edit note</button>
+
+<script type="module">
+  const $dialog = document.querySelector('#edit-note');
+  const $note = document.querySelector('#note');
+  const $warning = document.querySelector('#note-warning');
+
+  document.querySelector('#open-note').onclick = () => $dialog.showModal();
+  document.querySelector('#cancel-note').onclick = () => $dialog.requestClose('cancel');
+  document.querySelector('#discard-note').onclick = () => {
+    $note.value = $note.defaultValue;
+    $dialog.close('discard');
+  };
+  $dialog.addEventListener('rc-dialog-request-close', (event) => {
+    if ($note.value !== $note.defaultValue) {
+      event.preventDefault();
+      $warning.hidden = false;
+    }
+  });
+  $dialog.addEventListener('rc-dialog-close', () => {
+    $warning.hidden = true;
+  });
+</script>
+```
+
 ## Theming
 
-The default demo mode shows the component without a package theme. Use the shared preview controls on this page to compare inherited, light, and dark color schemes or to apply the optional Material theme only inside the demo frames.
+Apply a theme to the surrounding scope so native controls in the dialog inherit it.
 
 Set `--rc-dialog-min-inline-size`, `--rc-dialog-max-inline-size`, and
 `--rc-dialog-max-block-size` on `<rc-dialog>` or a theme scope to bound the

@@ -30,27 +30,19 @@ the previous plugin and calls its `destroy()` hook.
 ### Quick start
 
 ```ts
-import type { RCTextareaPlugin, RCTextareaPluginAPI } from '@rcarls/rc-textarea';
+import type { RCTextarea } from '@rcarls/rc-textarea';
 
-const editor = document.querySelector('rc-textarea');
+const $editor = document.querySelector<RCTextarea>('rc-textarea');
 
-let api: RCTextareaPluginAPI | undefined;
+$editor?.usePlugin({
+  update(value, api) {
+    const from = value.indexOf('TODO');
 
-const plugin: RCTextareaPlugin = {
-  mount(pluginApi) {
-    api = pluginApi;
+    api.setDecorations(
+      from < 0 ? [] : [{ type: 'mark', from, to: from + 4, className: 'keyword', bold: true }],
+    );
   },
-
-  update(value, pluginApi) {
-    pluginApi.setDecorations(parseDiagnostics(value));
-  },
-
-  destroy() {
-    api = undefined;
-  },
-};
-
-editor.usePlugin(plugin);
+});
 ```
 
 Use `mount()` to capture the live API object, `update()` or `highlight()` to provide

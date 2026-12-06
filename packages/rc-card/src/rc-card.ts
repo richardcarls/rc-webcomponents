@@ -33,6 +33,8 @@ type SlotName = (typeof SLOT_NAMES)[number];
  * slot holds no elements or text, the body takes no space and the card
  * matches `:state(empty-body)`.
  *
+ * @see {@link https://richardcarls.github.io/rc-webcomponents/components/rc-card rc-card docs}
+ *
  * @slot media - Media region, typically an image or figure.
  * @slot header - Header content above title/body.
  * @slot title - Primary card title.

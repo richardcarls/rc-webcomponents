@@ -271,8 +271,8 @@ function parseDecorationsFromHtml(html: string): Omit<MarkDecoration, 'id'>[] {
 /**
  * Textarea wrapper with line decorations, gutter rendering, folding actions, and plugin hooks.
  *
- * Provide a native `<textarea>` as the direct child when the component is
- * editable. Read-only displays may be driven from `value` or `defaultValue`.
+ * Place a native `<textarea>` directly inside the wrapper. Set `readonly` on
+ * the native control to display text without allowing edits.
  *
  * @see {@link https://richardcarls.github.io/rc-webcomponents/components/rc-textarea rc-textarea docs}
  *
@@ -338,7 +338,7 @@ function parseDecorationsFromHtml(html: string): Omit<MarkDecoration, 'id'>[] {
  * @cssprop [--rc-textarea-gutter-min-inline-size=24px] - Minimum width of the gutter, including its padding
  * @cssprop [--rc-textarea-trailing-size=2.5em] - Reserved inline space and minimum block size for trailing controls
  * @cssprop [--rc-textarea-focus-outline=2px solid Highlight] - Focus ring outline
- * @cssprop [--rc-textarea-caret-color=FieldText] - Caret color
+ * @cssprop {<color> | auto} [--rc-textarea-caret-color=var(--rc-textarea-color, FieldText)] - Caret color
  * @cssprop [--rc-textarea-active-line-bg=transparent] - Active line highlight color, including editor and gutter padding
  * @cssprop [--rc-textarea-gutter-bg=Canvas] - Gutter background color
  * @cssprop [--rc-textarea-gutter-color=GrayText] - Gutter text color

@@ -58,7 +58,7 @@ export interface RCListboxSelectChangeEvent {
   /** The option that was activated. */
   option: ListboxSelectableOption;
 
-  /** Selected values array (length=1 for single-selection mode). */
+  /** Selected values. In single-select mode, the array has zero or one item. */
   selectedValues: string[];
 
   /** Selected options. */
@@ -83,7 +83,7 @@ export interface RCListboxActionChangeEvent<Action extends string = string> {
   /** The activated action command. */
   action: Action;
 
-  /** Selected values array (length=1 for single-selection mode). */
+  /** Selected values. In single-select mode, the array has zero or one item. */
   selectedValues: string[];
 
   /** Selected options. */
@@ -207,7 +207,8 @@ declare module '@rcarls/rc-common' {
  *
  * @slot — Accepts pre-rendered `<ul>` with `<li>` children for progressive enhancement.
  *
- * @fires rc-listbox-change - Fired when an option is activated (clicked or Enter/Space)
+ * @fires rc-listbox-change - Reports selection changes and action-row activation. Single-select
+ *   navigation can change selection as focus moves.
  *
  * @csspart option - Individual `<li role="option">` elements
  * @csspart option-checkmark - The checkmark `<span>` inside each option (when `checkmark` is true)

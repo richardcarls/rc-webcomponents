@@ -45,6 +45,8 @@ declare global {
  * The author owns the accessible name and landmark semantics when the region
  * needs them. The component does not add `role` or `tabindex` automatically.
  *
+ * @see {@link https://richardcarls.github.io/rc-webcomponents/components/rc-scroller rc-scroller docs}
+ *
  * @slot - Scrollable content.
  *
  * @csspart content - Wrapper for the default slot and optional layout grid.
@@ -88,19 +90,19 @@ export class RCScroller extends LitElement {
   @property({ reflect: true, useDefault: true })
   layout: RCScrollerLayout = 'none';
 
-  /** Reflected, computed. See the class doc comment. */
+  /** Whether the region is at the block-start edge or cannot scroll on that axis. */
   @property({ type: Boolean, reflect: true, attribute: 'at-block-start' })
   atBlockStart = true;
 
-  /** Reflected, computed. See the class doc comment. */
+  /** Whether the region is at the block-end edge or cannot scroll on that axis. */
   @property({ type: Boolean, reflect: true, attribute: 'at-block-end' })
   atBlockEnd = true;
 
-  /** Reflected, computed. See the class doc comment. */
+  /** Whether the region is at the inline-start edge or cannot scroll on that axis. */
   @property({ type: Boolean, reflect: true, attribute: 'at-inline-start' })
   atInlineStart = true;
 
-  /** Reflected, computed. See the class doc comment. */
+  /** Whether the region is at the inline-end edge or cannot scroll on that axis. */
   @property({ type: Boolean, reflect: true, attribute: 'at-inline-end' })
   atInlineEnd = true;
 

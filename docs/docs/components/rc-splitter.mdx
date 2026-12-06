@@ -48,20 +48,21 @@ whose name comes from `label`. It reports its position with `aria-valuenow`, `ar
 `aria-valuemax`, and a localized `aria-valuetext`, and `aria-controls` the primary pane. With
 `collapsible`, a native collapse button also controls the pane and reports `aria-expanded`.
 
-| Key                     | Action                                                 |
-| ----------------------- | ------------------------------------------------------ |
-| Right Arrow, Down Arrow | Grows the primary pane by `step`.                      |
-| Left Arrow, Up Arrow    | Shrinks the primary pane by `step`.                    |
-| Shift+Arrow             | Moves ten times as far.                                |
-| Home, End               | Moves to the smallest or largest primary pane size.    |
-| Enter                   | Collapses the primary pane, or restores its last size. |
+| Key                          | Action                                                 |
+| ---------------------------- | ------------------------------------------------------ |
+| Arrow toward pane-axis end   | Grows the primary pane by `step`.                      |
+| Arrow toward pane-axis start | Shrinks the primary pane by `step`.                    |
+| Shift+Arrow                  | Moves ten times as far.                                |
+| Home, End                    | Moves to the smallest or largest primary pane size.    |
+| Enter                        | Collapses the primary pane, or restores its last size. |
 
-Left and Right swap in right-to-left text. See the
+In horizontal left-to-right text, a horizontal layout uses Left and Right. A vertical
+layout uses Up and Down. The keys follow the pane axis as writing mode or direction
+changes. Arrows perpendicular to the pane axis pass through. The separator reports the
+orientation of the bar itself. See the
 [WAI-ARIA Window Splitter pattern](https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/).
 
-## Theming
-
-The default demo mode shows the component without a package theme. Use the shared preview controls on this page to compare inherited, light, and dark color schemes or to apply the optional Material theme only inside the demo frames.
+## Pane sizing and interaction
 
 ### Fixed pane mode
 
@@ -109,9 +110,12 @@ Set the `collapsible` attribute to render a toggle button on the separator that 
 </rc-splitter>
 ```
 
-The button is also keyboard-accessible: while the separator handle has focus, **Ctrl+Arrow** (left/right for horizontal, up/down for vertical) toggles collapse. The **Enter** key on the handle itself also toggles collapse independently of the `collapsible` attribute.
+Press **Ctrl+Arrow** or **Meta+Arrow** along the pane axis while the separator handle has focus
+to toggle collapse with `collapsible`. **Enter** on the handle toggles collapse in either mode.
 
 Style the button via `::part(collapse-button)`. Its position and size are configurable through `--rc-splitter-collapse-button-size` (default `20px`), `--rc-splitter-collapse-button-offset`, and the button color/background tokens.
+
+## Theming
 
 ### Touch targets
 

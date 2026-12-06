@@ -2,7 +2,7 @@
 
 Textarea wrapper with line decorations, gutter rendering, folding actions, and plugin hooks.
 
-Docs: [https://richardcarls.github.io/rc-webcomponents/components/rc-textarea](https://richardcarls.github.io/rc-webcomponents/components/rc-textarea).
+Docs: [rc-textarea documentation][readme-reference-1].
 
 Made with [Lit](https://lit.dev) and [Parchment](https://github.com/quilljs/parchment).
 
@@ -46,8 +46,9 @@ import type { RCTextarea, RCTextareaPlugin } from '@rcarls/rc-textarea';
 
 ## Basic Usage
 
-Slot a native `<textarea>` as the direct child. It is hidden from view and used
-only for form wiring.
+Place a native `<textarea>` directly inside the wrapper. After upgrade, it
+retains form submission and supplies the content language and direction. Set
+`readonly` on the native control to display text without allowing edits.
 
 ```html
 <label for="message">Message</label>
@@ -243,7 +244,8 @@ For Lezer, Unified, and Shiki integrations, see `@rcarls/rc-textarea-adapters`.
 
 ## Theming
 
-`rc-textarea` is design-system neutral and uses CSS system colors by default. Theme it with broad tokens
+`rc-textarea` is design-system neutral and uses CSS system colors by default. Theme it with
+broad tokens
 for the field, then add component tokens for editor-specific surfaces.
 
 ### Broad Theme Tokens
@@ -345,3 +347,4 @@ for setup and lifecycle details.
 [MIT](../../LICENSE)
 
 [plugins-guide]: https://richardcarls.github.io/rc-webcomponents/components/rc-textarea/plugins
+[readme-reference-1]: https://richardcarls.github.io/rc-webcomponents/components/rc-textarea

@@ -4,7 +4,7 @@
 
 Scrollable virtual canvas for rendering large coordinate-space content.
 
-Docs: [https://richardcarls.github.io/rc-webcomponents/components/rc-virtual-canvas](https://richardcarls.github.io/rc-webcomponents/components/rc-virtual-canvas).
+Docs: [rc-virtual-canvas documentation][readme-reference-1].
 
 Overlays a transparent scrollable div on top of a slotted `<canvas>` element, dispatching
 `rc-virtual-canvas-render` events with the current viewport and content rectangles.
@@ -21,7 +21,7 @@ npm install @rcarls/rc-virtual-canvas
 ## Import
 
 ```js
-import '@rcarls/rc-virtual-canvas'; // side-effect: registers <rc-virtual-canvas>
+import '@rcarls/rc-virtual-canvas/define'; // side-effect: registers <rc-virtual-canvas>
 import { RCVirtualCanvas } from '@rcarls/rc-virtual-canvas'; // named class export
 ```
 
@@ -130,9 +130,11 @@ type ViewRect = {
 };
 ```
 
-`viewRect` is the visible window into the virtual content. `contentRect` is the full content bounds (`x: 0, y: 0, width: contentWidth, height: contentHeight`).
+`viewRect` is the visible window into the virtual content. `contentRect` is the full content
+bounds (`x: 0, y: 0, width: contentWidth, height: contentHeight`).
 
-`viewRect` and `contentRect` are frozen snapshots for the dispatched frame. Keep the object if you need it later; it will not be mutated by future scroll or resize work.
+`viewRect` and `contentRect` are frozen snapshots for the dispatched frame. Keep the object if
+you need it later; it will not be mutated by future scroll or resize work.
 
 **Render modes:**
 
@@ -156,7 +158,8 @@ The component maps scroll position directly to content coordinates:
 canvas backing-store resolution does not change pointer coordinates. Use
 `canvasScaleX` and `canvasScaleY` only when scaling the drawing context.
 
-When drawing, offset your scene by `viewRect.x` and `viewRect.y` to align the visible portion with the canvas origin:
+When drawing, offset your scene by `viewRect.x` and `viewRect.y` to align the visible portion
+with the canvas origin:
 
 ```js
 ctx.setTransform(vc.canvasScaleX, 0, 0, vc.canvasScaleY, 0, 0);
@@ -179,11 +182,15 @@ vc.addEventListener('pointerdown', (event) => {
 
 ## Accessibility
 
-`rc-virtual-canvas` is a rendering surface. A `<canvas>` element has no inherent semantics; it is a bitmap, not a document. If your canvas renders interactive or informational content, you are responsible for providing supplemental accessibility:
+`rc-virtual-canvas` is a rendering surface. A `<canvas>` element has no inherent semantics; it
+is a bitmap, not a document. If your canvas renders interactive or informational content, you
+are responsible for providing supplemental accessibility:
 
-- Add an accessible `<div>` or `<table>` alternative outside the canvas with the same information (hidden visually with `clip-path` or similar, not `display: none`).
+- Add an accessible `<div>` or `<table>` alternative outside the canvas with the same
+  information (hidden visually with `clip-path` or similar, not `display: none`).
 - Use `aria-label` or `aria-labelledby` on the `<canvas>` to describe what it shows.
-- For interactive canvas content (hit-testing, drag-and-drop), implement keyboard equivalents on a separate focusable element.
+- For interactive canvas content (hit-testing, drag-and-drop), implement keyboard equivalents
+  on a separate focusable element.
 
 ---
 
@@ -193,3 +200,5 @@ vc.addEventListener('pointerdown', (event) => {
 | ---------------------------- | -------------------------------------------------------------------------------------------------- |
 | Core                         | See the [compatibility guide](https://richardcarls.github.io/rc-webcomponents/guide/compatibility) |
 | Device-pixel-accurate sizing | Chrome 84+, Firefox 93+, Safari 15.4+ (ResizeObserver `devicePixelContentBoxSize`)                 |
+
+[readme-reference-1]: https://richardcarls.github.io/rc-webcomponents/components/rc-virtual-canvas

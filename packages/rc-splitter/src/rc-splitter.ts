@@ -153,10 +153,10 @@ declare module '@rcarls/rc-common' {
  * @cssprop [--rc-splitter-collapse-button-hover-bg=ButtonFace] - Collapse button background color on hover
  * @cssprop [--rc-splitter-collapse-button-border=ButtonBorder] - Collapse button border color
  * @cssprop [--rc-splitter-collapse-button-color=ButtonText] - Collapse button icon color
- * @cssprop [--rc-splitter-separator-border-inline-start=1px solid ButtonBorder] - Inline-start border
- * @cssprop [--rc-splitter-separator-border-inline-end=1px solid ButtonBorder] - Inline-end border
- * @cssprop [--rc-splitter-separator-border-block-start=1px solid ButtonBorder] - Block-start border (vertical orientation)
- * @cssprop [--rc-splitter-separator-border-block-end=1px solid ButtonBorder] - Block-end border (vertical orientation)
+ * @cssprop {*} [--rc-splitter-separator-border-inline-start=var(--rc-splitter-keyline, 1px solid ButtonBorder)] - Inline-start border
+ * @cssprop {*} [--rc-splitter-separator-border-inline-end=var(--rc-splitter-keyline, 1px solid ButtonBorder)] - Inline-end border
+ * @cssprop {*} [--rc-splitter-separator-border-block-start=var(--rc-splitter-keyline, 1px solid ButtonBorder)] - Block-start border (vertical orientation)
+ * @cssprop {*} [--rc-splitter-separator-border-block-end=var(--rc-splitter-keyline, 1px solid ButtonBorder)] - Block-end border (vertical orientation)
  * @csspart primary - Primary pane container
  * @csspart secondary - Secondary pane container
  * @csspart separator - The separator bar

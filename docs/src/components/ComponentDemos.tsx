@@ -1009,11 +1009,7 @@ export function NavigationBarDemo() {
                 setActive(href);
               }}
             >
-              <span
-                data-rc-icon
-                className="material-symbols-outlined"
-                aria-hidden="true"
-              >
+              <span data-rc-icon className="material-symbols-outlined" aria-hidden="true">
                 {icon}
               </span>
               <span>{label}</span>
@@ -1058,11 +1054,7 @@ export function NavigationRailDemo() {
         <rc-navigation-rail ref={setRailEl} expanded={expanded} style={{ minBlockSize: '22rem' }}>
           <rc-button slot="toggle" icon-only>
             <button type="button" aria-label="Toggle navigation">
-              <span
-                data-rc-icon
-                className="material-symbols-outlined"
-                aria-hidden="true"
-              >
+              <span data-rc-icon className="material-symbols-outlined" aria-hidden="true">
                 menu
               </span>
               <span
@@ -1085,11 +1077,7 @@ export function NavigationRailDemo() {
               }}
             >
               <span data-rc-navigation-indicator>
-                <span
-                  data-rc-icon
-                  className="material-symbols-outlined"
-                  aria-hidden="true"
-                >
+                <span data-rc-icon className="material-symbols-outlined" aria-hidden="true">
                   {icon}
                 </span>
                 <span>{label}</span>
@@ -1176,11 +1164,7 @@ export function AdaptiveNavigationDemo() {
                 style={{ '--rc-fab-position': 'static' } as CSSProperties}
               >
                 <button type="button" aria-label="New note">
-                  <span
-                    data-rc-icon
-                    className="material-symbols-outlined"
-                    aria-hidden="true"
-                  >
+                  <span data-rc-icon className="material-symbols-outlined" aria-hidden="true">
                     add
                   </span>
                 </button>
@@ -2225,19 +2209,49 @@ export function FieldDemo() {
 }
 
 export function SliderDemo() {
-  const [sliderEl, setSliderEl] = useState<RCSlider | null>(null);
-  const log = useEventLog<{ value: number }>(
-    sliderEl,
-    'rc-slider-change',
-    ({ value }) => `rc-slider-change -> ${value}`,
+  const sliderRef = useRef<RCSlider>(null);
+  const [output, setOutput] = useState(
+    'Submit or reset to compare the slider value with form data.',
   );
+
+  const report = ($form: HTMLFormElement) => {
+    const data = new FormData($form);
+
+    setOutput(
+      `Slider value: ${sliderRef.current?.value}\nFormData: ${JSON.stringify(Array.from(data.entries()))}`,
+    );
+  };
 
   return (
     <DemoFrame>
-      <rc-slider ref={setSliderEl} display="inline-end">
-        <input type="range" min="0" max="100" defaultValue="64" aria-label="Priority" />
-      </rc-slider>
-      <EventLog entries={log} />
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          report(event.currentTarget);
+        }}
+        onReset={(event) => {
+          const $form = event.currentTarget;
+
+          setTimeout(() => report($form), 0);
+        }}
+      >
+        <label htmlFor="slider-demo-priority">Priority</label>
+        <rc-slider ref={sliderRef} display="inline-end">
+          <input
+            id="slider-demo-priority"
+            type="range"
+            name="priority"
+            min="0"
+            max="100"
+            defaultValue="64"
+          />
+        </rc-slider>
+        <button type="submit">Show form data</button>
+        <button type="reset">Reset</button>
+      </form>
+      <pre className="demo-form-output" role="status">
+        {output}
+      </pre>
     </DemoFrame>
   );
 }

@@ -76,6 +76,8 @@ declare module '@rcarls/rc-common' {
  * `<html lang>`: per element through `messages`, or for every instance
  * through `registerMessages()` from `@rcarls/rc-common` under `rc-chip-group`.
  *
+ * @see {@link https://richardcarls.github.io/rc-webcomponents/components/rc-chip-group rc-chip-group docs}
+ *
  * @slot - Direct chip or arbitrary-element children.
  *
  * @fires rc-chip-group-toggle - Fired after the user activates Show all or Show less.

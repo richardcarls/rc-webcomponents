@@ -1,6 +1,6 @@
 ---
 title: rc-progress
-description: 'Native <progress> enhancer with a formatted value display, restyleable track/fill, and a built-in fix for the indeterminate/undefined-binding footgun.'
+description: 'Native <progress> enhancer with a formatted value display, a styleable track and fill, and an indeterminate state.'
 ---
 
 import { ApiTable } from '@site/src/components/ApiTable';
@@ -10,8 +10,8 @@ import { Install } from '@site/src/components/Install';
 
 # rc-progress
 
-Native `<progress>` enhancer with a formatted value display, a restylable track/fill, and a
-built-in fix for the indeterminate/undefined-binding footgun.
+Native `<progress>` enhancer with a formatted value display, a styleable track and fill, and
+an indeterminate state.
 
 <AtAGlance
   packageName="@rcarls/rc-progress"
@@ -52,23 +52,14 @@ same progress before and after upgrade. The component forwards `value-text` to `
 and `orientation="vertical"` to `aria-orientation`. Its track, fill, and formatted value display
 are decorative. The bar takes no focus and has no keyboard interaction.
 
-## Determinate vs. indeterminate
+## Indeterminate progress
 
-Binding `undefined` to a live `<progress>.value` throws. Toggle the `indeterminate`
-attribute instead: the component removes and restores the native element's `value`
-attribute for you, so you never have to reach for that binding yourself.
-
-## Doing one job
-
-`rc-progress` does not render a dialog, own any phase state, or assume anything about
-where it's placed. It composes cleanly with `rc-dialog`, a card, or an inline status
-row: bring your own chrome, and let `rc-progress` handle the bar.
+Set `indeterminate` to remove the native element's `value` attribute. Removing
+`indeterminate` restores the determinate value.
 
 ## Theming
 
-The default demo mode shows the component without a package theme. Use the shared
-preview controls on this page to compare inherited, light, and dark color schemes or
-to apply the optional Material theme only inside the demo frames.
+Style the filled portion with `::part(fill)`.
 
 ## API
 

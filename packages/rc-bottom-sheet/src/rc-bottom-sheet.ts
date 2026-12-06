@@ -679,6 +679,10 @@ export class RCBottomSheet extends RCDialog {
     this._snapToIndex(Math.trunc(index), behavior, 'api');
   }
 
+  /**
+   * Requests a cancelable close. A persistent sheet with snap points collapses
+   * to its lowest point instead of closing.
+   */
   override requestClose(returnValue?: string): void {
     if (!this._collapses()) {
       super.requestClose(returnValue);

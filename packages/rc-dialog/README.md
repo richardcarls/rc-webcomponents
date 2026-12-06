@@ -1,8 +1,9 @@
 # `@rcarls/rc-dialog`
 
-Draggable, resizable wrapper for a native `<dialog>`, following the [WAI-ARIA Dialog Modal pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/).
+Draggable, resizable wrapper for a native `<dialog>`, following the
+[WAI-ARIA Dialog Modal pattern][readme-reference-1].
 
-Docs: [https://richardcarls.github.io/rc-webcomponents/components/rc-dialog](https://richardcarls.github.io/rc-webcomponents/components/rc-dialog).
+Docs: [rc-dialog documentation][readme-reference-2].
 
 ---
 
@@ -15,7 +16,7 @@ npm install @rcarls/rc-dialog
 ## Import
 
 ```js
-import '@rcarls/rc-dialog'; // side-effect: registers <rc-dialog>
+import '@rcarls/rc-dialog/define'; // side-effect: registers <rc-dialog>
 import { RCDialog } from '@rcarls/rc-dialog'; // named class export
 ```
 
@@ -41,57 +42,8 @@ Place a `<dialog>` element directly inside `<rc-dialog>`. The inner `<dialog>` m
 
 ---
 
-## API
-
-### Properties / attributes
-
-| Property          | Attribute          | Type                                                                                                           | Default      | Description                                                                                                                                                                                                                                                           |
-| ----------------- | ------------------ | -------------------------------------------------------------------------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `open`            | `open`             | `boolean`                                                                                                      | None         | Controlled open state. Setting to `true`/`false` opens/closes the dialog silently (no `rc-dialog-toggle` event). Reads the inner `<dialog>.open` value.                                                                                                               |
-| `defaultOpen`     | `default-open`     | `boolean`                                                                                                      | `false`      | Uncontrolled initial open state. The component takes ownership after initialization.                                                                                                                                                                                  |
-| `variant`         | `variant`          | `'standard' \| 'fullscreen' \| 'side'`                                                                         | `'standard'` | Surface presentation. Fullscreen fits the direct child dialog to the current visual viewport; side docks it to the inline end at full height. Both disable move/resize controllers.                                                                                   |
-| `modal`           | None               | `boolean`                                                                                                      | `true`       | Whether controlled `open` / `defaultOpen` opens as modal (`showModal`) or non-modal (`show`). No effect on direct `showModal()` / `show()` calls. JS property only; no attribute.                                                                                     |
-| `movable`         | `movable`          | `boolean`                                                                                                      | `false`      | Enable drag-to-move. Named `movable` (not `draggable`) to avoid colliding with the HTML `draggable` attribute. Reactive: changing any `move-*` option after setup rebuilds the move behavior.                                                                         |
-| `moveHandle`      | `move-handle`      | `string`                                                                                                       | `''`         | CSS selector for the drag handle within the inner `<dialog>` (for example, `'.titlebar'`). Defaults to the whole dialog.                                                                                                                                              |
-| `moveBounds`      | `move-bounds`      | `'viewport' \| 'parent'`                                                                                       | `'viewport'` | Keeps moving and resizing inside the viewport, or `parent`: the element that contains `<rc-dialog>`.                                                                                                                                                                  |
-| `moveStep`        | `move-step`        | `number`                                                                                                       | `4`          | Keyboard arrow-key step in px when moving. Shift multiplies by 10×.                                                                                                                                                                                                   |
-| `resize`          | `resize`           | `'none' \| 'both' \| 'horizontal' \| 'vertical'`                                                               | `'none'`     | Enables edge/corner resizing, mirroring CSS `resize` semantics. Reactive: changing any `resize-*` option after setup rebuilds the resize behavior.                                                                                                                    |
-| `resizeOrigin`    | `resize-origin`    | `'' \| 'top' \| 'right' \| 'bottom' \| 'left' \| 'top-left' \| 'top-right' \| 'bottom-left' \| 'bottom-right'` | `''`         | Constrains fallback edge detection or supplies the default origin for explicit handles. Empty keeps free edge detection.                                                                                                                                              |
-| `resizeHandle`    | `resize-handle`    | `string`                                                                                                       | `''`         | CSS selector for explicit resize handles within the inner `<dialog>`. Matching handles receive pointer and keyboard resize behavior.                                                                                                                                  |
-| `resizeThreshold` | `resize-threshold` | `number`                                                                                                       | `8`          | Edge hit-test band in px (straddles the border, half inside and half outside).                                                                                                                                                                                        |
-| `resizeStep`      | `resize-step`      | `number`                                                                                                       | `4`          | Keyboard arrow-key step in px when resizing. Shift multiplies by 10×.                                                                                                                                                                                                 |
-| `closedBy`        | `closed-by`        | `'any' \| 'closerequest' \| 'none' \| ''`                                                                      | `''`         | Proxied to the inner `<dialog closedby="...">` attribute (Chrome 134+, Safari 18.4+, Firefox 139+). `'any'` = Escape or backdrop click, with a backdrop-click fallback where `closedby` is unsupported; `'closerequest'` = Escape only; `'none'` = programmatic only. |
-
-### Methods
-
-```ts
-showModal(): void          // Opens as modal (traps focus, shows backdrop).
-show(): void               // Opens as non-modal.
-close(returnValue?): void  // Closes immediately; sets returnValue.
-requestClose(returnValue?): void
-  // Requests close: fires rc-dialog-request-close first. If not prevented,
-  // proceeds to close. Falls back to a synthesized cancel event on older
-  // browsers that lack native HTMLDialogElement.requestClose().
-```
-
-### Read-only getters
-
-```ts
-open: boolean; // Whether the inner <dialog> is currently open.
-returnValue: string; // The return value set when the dialog last closed.
-```
-
-### Events
-
-| Event                     | Cancelable | Detail                                   | Description                                                                                                      |
-| ------------------------- | ---------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `rc-dialog-open`          | No         | None                                     | Fired when the dialog opens via `showModal()` or `show()`.                                                       |
-| `rc-dialog-toggle`        | No         | `{ open: boolean, returnValue: string }` | Fired when user or native interaction changes the open state. Not fired on silent host writes (`open` property). |
-| `rc-dialog-request-close` | **Yes**    | `{ returnValue: string }`                | Fired before close (Escape, backdrop click, or `requestClose()`). Call `preventDefault()` to block.              |
-| `rc-dialog-cancel`        | No         | None                                     | Fired after `rc-dialog-request-close` when the close was not prevented. Backward-compatible alias.               |
-| `rc-dialog-close`         | No         | `{ returnValue: string }`                | Fired after the dialog has closed.                                                                               |
-
----
+See the [generated API reference][api] for attributes, methods, events, and styling hooks.
+Use the [close-guard example][close-guard] to keep the dialog open while it has unsaved changes.
 
 ### Theming
 
@@ -265,35 +217,6 @@ technology treats this with higher urgency.
 </rc-dialog>
 ```
 
-### Cancelable close guard (unsaved changes)
-
-```html
-<rc-dialog id="dlg" movable move-handle=".titlebar">
-  <dialog aria-labelledby="dlg-title">
-    <div class="titlebar">
-      <span id="dlg-title">Edit note</span>
-      <!-- requestClose() fires rc-dialog-request-close; close() bypasses it -->
-      <button onclick="document.querySelector('#dlg').requestClose('cancel')">✕</button>
-    </div>
-    <textarea id="note" rows="5"></textarea>
-    <p id="warning" hidden role="alert">Unsaved changes; save or discard first.</p>
-    <div class="footer">
-      <button onclick="note.value=''; dlg.close('discard')">Discard</button>
-      <button onclick="dlg.close('save')">Save</button>
-    </div>
-  </dialog>
-</rc-dialog>
-
-<script>
-  document.querySelector('#dlg').addEventListener('rc-dialog-request-close', (e) => {
-    if (document.querySelector('#note').value.trim()) {
-      e.preventDefault();
-      document.querySelector('#warning').hidden = false;
-    }
-  });
-</script>
-```
-
 ### Light dismiss (click backdrop to close)
 
 ```html
@@ -363,7 +286,7 @@ dialog[open] {
 
 ## Browser support
 
-Core behavior follows the [compatibility guide](https://richardcarls.github.io/rc-webcomponents/guide/compatibility).
+Core behavior follows the [compatibility guide][readme-reference-3].
 The table below identifies native APIs with component fallbacks.
 
 | Feature                              | Requirement                                                                 |
@@ -373,3 +296,9 @@ The table below identifies native APIs with component fallbacks.
 | `closed-by` attribute proxy          | Chrome 134+, Safari 18.4+, Firefox 139+                                     |
 | `requestClose()` native method       | Chrome 134+, Safari 18.4+, Firefox 139+ (fallback active on older browsers) |
 | `closed-by="any"` backdrop fallback  | All browsers                                                                |
+
+[api]: https://richardcarls.github.io/rc-webcomponents/components/rc-dialog#api
+[close-guard]: https://richardcarls.github.io/rc-webcomponents/components/rc-dialog#guard-unsaved-changes
+[readme-reference-1]: https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/
+[readme-reference-2]: https://richardcarls.github.io/rc-webcomponents/components/rc-dialog
+[readme-reference-3]: https://richardcarls.github.io/rc-webcomponents/guide/compatibility

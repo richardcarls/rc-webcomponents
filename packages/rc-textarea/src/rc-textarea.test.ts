@@ -1976,3 +1976,18 @@ test('leaves editor typography to the theme when it sets the font family', async
 
   expect(host.shadowRoot!.querySelector<HTMLElement>('#editor')!.style.fontFamily).toBe('');
 });
+
+test('the caret follows the editor color token when no caret override is set', async () => {
+  const screen = render(html`
+    <rc-textarea style="--rc-textarea-color: rgb(20, 30, 40)">
+      <textarea aria-label="Notes">A note</textarea>
+    </rc-textarea>
+  `);
+  const $textarea = screen.container.querySelector('rc-textarea')!;
+
+  await $textarea.updateComplete;
+
+  const $editor = $textarea.shadowRoot?.querySelector('#editor');
+
+  expect($editor && getComputedStyle($editor).caretColor).toBe('rgb(20, 30, 40)');
+});

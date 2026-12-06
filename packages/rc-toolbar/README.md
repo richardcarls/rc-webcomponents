@@ -4,7 +4,7 @@ Toolbar that groups consumer-supplied controls into one tab stop with arrow-key
 navigation, following the
 [WAI-ARIA Toolbar pattern](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/).
 
-Docs: [https://richardcarls.github.io/rc-webcomponents/components/rc-toolbar](https://richardcarls.github.io/rc-webcomponents/components/rc-toolbar).
+Docs: [rc-toolbar documentation][readme-reference-1].
 
 ---
 
@@ -17,7 +17,7 @@ npm install @rcarls/rc-toolbar
 ## Import
 
 ```js
-import '@rcarls/rc-toolbar'; // side-effect: registers <rc-toolbar>
+import '@rcarls/rc-toolbar/define'; // side-effect: registers <rc-toolbar>
 import { RCToolbar } from '@rcarls/rc-toolbar'; // named class export
 ```
 
@@ -153,4 +153,7 @@ The toolbar is a single tab stop. Arrow keys navigate within it.
 
 ## Browser support
 
-Core browser support follows the [compatibility guide](https://richardcarls.github.io/rc-webcomponents/guide/compatibility).
+Core browser support follows the [compatibility guide][readme-reference-2].
+
+[readme-reference-1]: https://richardcarls.github.io/rc-webcomponents/components/rc-toolbar
+[readme-reference-2]: https://richardcarls.github.io/rc-webcomponents/guide/compatibility

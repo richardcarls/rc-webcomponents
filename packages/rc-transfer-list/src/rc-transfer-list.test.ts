@@ -559,3 +559,22 @@ test('renders action and list text in its own locale; authored labels win', asyn
   expect(add.querySelector('.arrow')?.getAttribute('aria-hidden')).toBe('true');
   expect(getComputedStyle(add.querySelector('.arrow')!).transform).not.toBe('none');
 });
+
+test('panel and toolbar gaps fall back to the same shared token', async () => {
+  const screen = render(html`
+    <rc-transfer-list style="--rc-control-gap: 12px">
+      <select multiple aria-label="Transfer choices">
+        <option>One</option>
+      </select>
+    </rc-transfer-list>
+  `);
+  const $host = screen.container.querySelector('rc-transfer-list')!;
+
+  await $host.updateComplete;
+
+  const $root = $host.shadowRoot!.querySelector('#root')!;
+  const $panel = $host.shadowRoot!.querySelector('.rc-transfer-list-panel')!;
+
+  expect(getComputedStyle($root).gap).toBe('12px');
+  expect(getComputedStyle($panel).gap).toBe('12px');
+});

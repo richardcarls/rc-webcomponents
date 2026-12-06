@@ -110,7 +110,7 @@ const packages = [
   ],
   [
     'rc-progress',
-    'Native <progress> enhancement with formatted and indeterminate states',
+    'Native <progress> enhancer with a formatted value display, a styleable track and fill, and an indeterminate state',
     '/components/rc-progress',
   ],
   [

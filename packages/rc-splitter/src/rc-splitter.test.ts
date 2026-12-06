@@ -513,7 +513,6 @@ describe('RCSplitter', () => {
     });
   });
 
-
   describe('pointer drag resizing - horizontal', () => {
     test('pointer drag changes value', async () => {
       const screen = render(html`
@@ -1585,4 +1584,23 @@ test('turns the collapse chevron when the direction changes at runtime', async (
 
   await vi.waitFor(() => expect(chevronSide(host)).toBe('right'));
   expect(primarySide(host)).toBe('right');
+});
+
+test('separator borders follow the shared keyline unless a side overrides it', async () => {
+  const screen = render(html`
+    <rc-splitter
+      style="--rc-splitter-keyline: 3px solid rgb(20, 30, 40); --rc-splitter-separator-border-inline-end: 1px solid"
+    >
+      <div>Primary</div>
+      <div slot="secondary">Secondary</div>
+    </rc-splitter>
+  `);
+  const $splitter = screen.container.querySelector('rc-splitter')!;
+
+  await $splitter.updateComplete;
+
+  const $separator = $splitter.shadowRoot!.querySelector('[part="separator"]')!;
+
+  expect(getComputedStyle($separator).borderInlineStartWidth).toBe('3px');
+  expect(getComputedStyle($separator).borderInlineEndWidth).toBe('1px');
 });

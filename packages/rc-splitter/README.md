@@ -3,7 +3,7 @@
 Resizable pane splitter with pointer, keyboard, and collapse/restore controls that follows the
 [WAI-ARIA Window Splitter pattern](https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/).
 
-Docs: [https://richardcarls.github.io/rc-webcomponents/components/rc-splitter](https://richardcarls.github.io/rc-webcomponents/components/rc-splitter).
+Docs: [rc-splitter documentation][readme-reference-1].
 
 ---
 
@@ -16,7 +16,7 @@ npm install @rcarls/rc-splitter
 ## Import
 
 ```js
-import '@rcarls/rc-splitter'; // side-effect: registers <rc-splitter>
+import '@rcarls/rc-splitter/define'; // side-effect: registers <rc-splitter>
 import { RCSplitter } from '@rcarls/rc-splitter'; // named class export
 ```
 
@@ -52,7 +52,7 @@ Vertical orientation:
 | Property        | Attribute        | Type                               | Default         | Description                                                                                                                                                                                       |
 | --------------- | ---------------- | ---------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `label`         | `label`          | `string \| undefined`              | `label` message | Accessible label applied to the primary pane and used by the separator handle via `aria-labelledby`.                                                                                              |
-| `orientation`   | `orientation`    | `'horizontal' \| 'vertical'`       | `'horizontal'`  | Layout direction. `horizontal` = left/right panes; `vertical` = top/bottom panes. Reflects to attribute.                                                                                          |
+| `orientation`   | `orientation`    | `'horizontal' \| 'vertical'`       | `'horizontal'`  | Pane layout. `horizontal` uses the inline axis. `vertical` uses the block axis.                                                                                                                   |
 | `mode`          | `mode`           | `'length' \| 'percent' \| 'fixed'` | `'length'`      | Unit and sizing behavior for `value`. `length` = pixels of the primary pane; `percent` = percentage of total container size; `fixed` = clampable px primary pane while the secondary pane flexes. |
 | `step`          | `step`           | `number`                           | `1`             | Keyboard step size in the current unit (px or %). Shift multiplies by 10×.                                                                                                                        |
 | `min`           | `min`            | `number`                           | `0`             | Minimum primary pane size in the current mode's units.                                                                                                                                            |
@@ -69,7 +69,9 @@ Vertical orientation:
 Built-in text follows the element's own `lang`, else `<html lang>`, and never an
 ancestor's `lang`, which usually marks content. Override it per element with the
 `messages` property, or for every instance with `registerMessages()` from
-`@rcarls/rc-common` under `rc-splitter`. Keys: `label`, `expand`, `collapse`. The separator's `aria-valuetext` is formatted with `Intl.NumberFormat` for the same locale; `valueText` stays a CSS length. See the
+`@rcarls/rc-common` under `rc-splitter`. Keys: `label`, `expand`, `collapse`. The
+separator's `aria-valuetext` is formatted with `Intl.NumberFormat` for the same locale;
+`valueText` stays a CSS length. See the
 [rc-common Localization section](https://github.com/richardcarls/rc-webcomponents/tree/develop/packages/rc-common#localization).
 
 ### Anchored settling
@@ -152,16 +154,21 @@ valueText: string; // Human-readable value string, for example "240px" or "40%"
 
 ## Keyboard behavior
 
-Focus the separator handle (click or Tab), then:
+Focus the separator handle with Tab or a click. In horizontal left-to-right text,
+a horizontal layout uses Left and Right, and a vertical layout uses Up and Down.
+The arrow pair follows the pane axis in other writing modes and directions.
 
-| Key                        | Action                                                                 |
-| -------------------------- | ---------------------------------------------------------------------- |
-| `ArrowRight` / `ArrowDown` | Increase primary pane by `step` (horizontal: right; vertical: down)    |
-| `ArrowLeft` / `ArrowUp`    | Decrease primary pane by `step`                                        |
-| `Shift` + Arrow            | Multiply step by 10×                                                   |
-| `Home`                     | Jump to the effective minimum (`min`, default `0`)                     |
-| `End`                      | Jump to the effective maximum (`max`, default the full container size) |
-| `Enter`                    | Toggle between the effective minimum and the last non-collapsed size   |
+| Key                          | Action                                      |
+| ---------------------------- | ------------------------------------------- |
+| Arrow toward pane-axis end   | Increase the primary pane by `step`.        |
+| Arrow toward pane-axis start | Decrease the primary pane by `step`.        |
+| Shift + resize arrow         | Move ten times as far.                      |
+| Home                         | Move to the effective minimum.              |
+| End                          | Move to the effective maximum.              |
+| Enter                        | Collapse the pane or restore its last size. |
+| Ctrl or Meta + resize arrow  | Toggle collapse when `collapsible` is set.  |
+
+The separator's `aria-orientation` describes the physical orientation of the bar.
 
 ---
 
@@ -184,7 +191,7 @@ The separator handle implements the WAI-ARIA slider role pattern:
 
 ---
 
-## Example: percentage mode with a styled separator
+## Style a separator in percentage mode
 
 ```html
 <rc-splitter
@@ -207,4 +214,7 @@ The separator handle implements the WAI-ARIA slider role pattern:
 
 ## Browser support
 
-Core browser support follows the [compatibility guide](https://richardcarls.github.io/rc-webcomponents/guide/compatibility).
+Core browser support follows the [compatibility guide][readme-reference-2].
+
+[readme-reference-1]: https://richardcarls.github.io/rc-webcomponents/components/rc-splitter
+[readme-reference-2]: https://richardcarls.github.io/rc-webcomponents/guide/compatibility

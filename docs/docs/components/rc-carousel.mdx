@@ -56,12 +56,13 @@ line height, too short for them not to overhang.
 
 ## Active slide
 
-`active-index`/`default-active-index` follow this monorepo's controlled/
-uncontrolled property convention. Host writes and calls to `next()`,
-`previous()`, and `goToIndex(index, instant?)` are silent in controlled
-usage. Settling reports the new index back through `rc-carousel-change`
-(`detail: { index, trigger }`, `trigger` one of `'api' | 'button' |
-'keyboard' | 'swipe'`) and the consumer feeds it back in.
+Set `default-active-index` to choose the starting slide and let the carousel manage
+the active index. Assigning `activeIndex` is silent. A navigation command that requests
+a different slide emits `rc-carousel-change` with `{ index, trigger }`. In controlled
+mode, assign the reported index to accept the request. A command at a boundary with
+looping disabled leaves the index unchanged and emits no event.
+
+The trigger is `'api'`, `'button'`, `'keyboard'`, or `'swipe'`.
 
 ```html
 <rc-carousel id="photos" active-index="0">
@@ -86,8 +87,7 @@ its own active slide from there.
 `navigation` renders previous/next buttons; `pagination` renders an APG
 "grouped" slide-picker (a `role="group"` of plain buttons with
 `aria-current`, not `role="tablist"`; see [Accessibility](#accessibility)).
-Both step through `next()`/`previous()`/`goToIndex()` under the hood and
-report `trigger: 'button'`.
+Both report `trigger: 'button'`.
 Pagination dots wrap onto centered rows when space is limited. Each dot has a
 24px hit area by default, adjustable with `--rc-carousel-pagination-target-size`.
 
@@ -97,10 +97,7 @@ the first/last, reporting `trigger: 'keyboard'`.
 
 ## Loop
 
-`loop` wraps past the first/last slide back to the other end, seamlessly; it is
-not a discontinuous index jump. It clones the lead and trail slides
-(Shoelace's proven technique) and instantly re-anchors to the real slide
-once a clone settles into view, so the wrap is invisible. Without `loop`,
+`loop` lets people move directly from the last slide to the first and back. Without `loop`,
 navigation buttons show `aria-disabled="true"` at the boundary instead of
 being removed from the tab sequence; see [Accessibility](#accessibility).
 
@@ -221,4 +218,4 @@ Built-in text follows the element's own `lang`, else `<html lang>`. Override it 
 ## API
 
 <ApiTable tag="rc-carousel" />
-<ApiTable tag="rc-carousel-item" />
+<ApiTable tag="rc-carousel-item" companion />

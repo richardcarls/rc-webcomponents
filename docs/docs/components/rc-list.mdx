@@ -18,7 +18,7 @@ leading and trailing content, and native-backed selection.
   tag="rc-list, rc-list-item"
   native="Author-owned radio or checkbox controls in selecting lists"
   state="Native checked/disabled state mirrored to list items"
-  events={[]}
+  events={['rc-list-reorder']}
   related={[
     { label: 'rc-listbox', href: '/components/rc-listbox' },
     { label: 'rc-scroller', href: '/components/rc-scroller' },
@@ -155,7 +155,8 @@ replace along with every announcement.
   drops it. Each step is announced through a polite live region in the nearest open dialog or
   popover, else the document body.
 
-Each committed move fires a cancelable `rc-list-reorder` event with `{ item, from, to }`. Left
+Each committed move fires a cancelable `rc-list-reorder` event with `{ item, from, to }`.
+The positions `from` and `to` are zero-based among visible items. Left
 alone, the list moves the item's node itself, so plain HTML needs no script. A framework that
 renders the items cancels the event and reorders its own data; focus returns to the moved
 item's handle even when the framework replaces the item's nodes. A pointer drag fires once on
@@ -287,4 +288,4 @@ Override them with `reorderMessages`, or register them for every list under `reo
 
 <ApiTable tag="rc-list" />
 
-<ApiTable tag="rc-list-item" />
+<ApiTable tag="rc-list-item" companion />
