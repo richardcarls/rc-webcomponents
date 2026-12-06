@@ -2,6 +2,8 @@ import { LitElement, html } from 'lit';
 import type { PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 
+import { FormResetController } from '@rcarls/rc-common';
+
 import switchStyles from './rc-switch.styles.js';
 
 declare global {
@@ -85,10 +87,14 @@ export class RCSwitch extends LitElement {
   private _checkedInitialized = false;
   private _$input: HTMLInputElement | null = null;
   private _inputObserver: MutationObserver | null = null;
-  private _$form: HTMLFormElement | null = null;
   private _roleOwned = false;
   private _disabledOwned = false;
   private _slotMicrotaskQueued = false;
+
+  private readonly _formReset = new FormResetController(this, {
+    control: () => this._$input,
+    onReset: () => this._syncFromNative(),
+  });
 
   /** Current checked state. Host writes are silent. */
   @property({ type: Boolean, reflect: true })
@@ -136,10 +142,19 @@ export class RCSwitch extends LitElement {
   @property({ type: Boolean, attribute: 'show-only-selected-icon', reflect: true })
   showOnlySelectedIcon = false;
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+
+    if (this.hasUpdated) {
+      this._syncNativeInput();
+    }
+  }
+
   override disconnectedCallback(): void {
+    this._$input?.removeEventListener('change', this._handleNativeChange);
     this._inputObserver?.disconnect();
     this._inputObserver = null;
-    this._setForm(null);
+    this._formReset.setForm(null);
     super.disconnectedCallback();
   }
 
@@ -189,37 +204,33 @@ export class RCSwitch extends LitElement {
       );
     }
 
-    if ($nextInput === this._$input) {
-      this._applyNativeSemantics();
-      this._applyChecked(false);
-      this._applyDisabled();
+    if ($nextInput !== this._$input) {
+      this._$input?.removeEventListener('change', this._handleNativeChange);
+      this._inputObserver?.disconnect();
+      this._inputObserver = null;
+      this._$input = $nextInput;
+      this._roleOwned = false;
+      this._disabledOwned = false;
 
-      return;
-    }
-
-    this._$input?.removeEventListener('change', this._handleNativeChange);
-    this._inputObserver?.disconnect();
-    this._inputObserver = null;
-    this._$input = $nextInput;
-    this._roleOwned = false;
-    this._disabledOwned = false;
-    this._setForm($nextInput?.form ?? null);
-
-    if ($nextInput) {
-      if (!this._checkedInitialized && this._checked === undefined) {
+      if ($nextInput && !this._checkedInitialized && this._checked === undefined) {
         this._defaultChecked = $nextInput.defaultChecked || $nextInput.checked;
         this._checked = $nextInput.checked;
       }
+    }
 
+    this._formReset.setForm($nextInput?.form ?? null);
+
+    if ($nextInput && !this._inputObserver) {
       $nextInput.addEventListener('change', this._handleNativeChange);
 
       this._inputObserver = new MutationObserver(() => {
+        this._formReset.setForm($nextInput.form);
         this._applyNativeSemantics();
         this._syncFromNative();
       });
 
       this._inputObserver.observe($nextInput, {
-        attributeFilter: ['checked', 'disabled', 'role'],
+        attributeFilter: ['checked', 'disabled', 'role', 'form'],
       });
     }
 
@@ -306,16 +317,6 @@ export class RCSwitch extends LitElement {
       this._disabledOwned = false;
     }
   }
-
-  private _setForm($form: HTMLFormElement | null): void {
-    this._$form?.removeEventListener('reset', this._handleFormReset);
-    this._$form = $form;
-    this._$form?.addEventListener('reset', this._handleFormReset);
-  }
-
-  private readonly _handleFormReset = (): void => {
-    queueMicrotask(() => this._syncFromNative());
-  };
 }
 
 export default RCSwitch;
