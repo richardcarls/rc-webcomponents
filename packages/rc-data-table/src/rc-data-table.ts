@@ -245,7 +245,9 @@ export class RCDataTable extends ReactiveElement {
       return;
     }
 
-    for (const $th of $table.querySelectorAll(SORTABLE_HEADER_SELECTOR)) {
+    const $headers = this._$headers();
+
+    for (const $th of $headers) {
       if (!$th.querySelector(SORT_CONTROL_SELECTOR)) {
         console.warn(
           '[rc-data-table] A sortable header has no direct child <button> or <a>. Put the ' +
@@ -255,10 +257,7 @@ export class RCDataTable extends ReactiveElement {
       }
     }
 
-    if (
-      $table.querySelector(SORTABLE_HEADER_SELECTOR) &&
-      !$table.querySelector(':scope > caption')
-    ) {
+    if ($headers.length > 0 && !$table.querySelector(':scope > caption')) {
       console.warn(
         '[rc-data-table] A sortable table has no <caption>. Name the table, and say there that ' +
           'column headers with buttons sort the table.',
@@ -271,11 +270,13 @@ export class RCDataTable extends ReactiveElement {
     this._sync();
   }
 
-  private _headers(): HTMLTableCellElement[] {
+  private _$headers(): HTMLTableCellElement[] {
     const $table = this.querySelector(TABLE_SELECTOR);
 
     return $table
-      ? [...$table.querySelectorAll<HTMLTableCellElement>(SORTABLE_HEADER_SELECTOR)]
+      ? [...$table.querySelectorAll<HTMLTableCellElement>(SORTABLE_HEADER_SELECTOR)].filter(
+          ($header) => $header.closest('table') === $table,
+        )
       : [];
   }
 
@@ -284,7 +285,7 @@ export class RCDataTable extends ReactiveElement {
     const direction = this.sortDirection;
     const $active = new Set<Element>();
 
-    for (const $th of this._headers()) {
+    for (const $th of this._$headers()) {
       if (key !== undefined && $th.dataset.rcSortKey === key) {
         $active.add($th);
 
@@ -364,7 +365,7 @@ export class RCDataTable extends ReactiveElement {
       !$control ||
       !($th instanceof HTMLTableCellElement) ||
       !$th.matches(SORTABLE_HEADER_SELECTOR) ||
-      !this._headers().includes($th)
+      !this._$headers().includes($th)
     ) {
       return;
     }

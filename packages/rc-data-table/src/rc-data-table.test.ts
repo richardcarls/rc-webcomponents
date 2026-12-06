@@ -284,3 +284,53 @@ test('has no accessibility violations while sorted', async () => {
   await vi.waitFor(() => expect(sorted($host)).toEqual(['name:ascending']));
   await expectNoA11yViolations(screen.container);
 });
+
+test('only the inner data table sorts when its header is activated', async () => {
+  const screen = render(html`
+    <rc-data-table data-testid="outer">
+      <table>
+        <caption>
+          Products
+        </caption>
+        <thead>
+          <tr>
+            <th data-rc-sort-key="name"><button>Name</button></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <rc-data-table data-testid="inner">
+                <table>
+                  <caption>
+                    Variants
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th data-rc-sort-key="name"><button>Name</button></th>
+                    </tr>
+                  </thead>
+                </table>
+              </rc-data-table>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </rc-data-table>
+  `);
+  const $outer = (await screen.getByTestId('outer').element()) as RCDataTable;
+  const $inner = (await screen.getByTestId('inner').element()) as RCDataTable;
+  const sort = vi.fn();
+
+  $outer.addEventListener('rc-data-table-sort', sort);
+  await $outer.updateComplete;
+  await $inner.updateComplete;
+  $inner.querySelector('button')?.click();
+  await $inner.updateComplete;
+
+  expect(sort).toHaveBeenCalledTimes(1);
+  expect(sort.mock.calls[0]?.[0].target).toBe($inner);
+  expect($inner.sortKey).toBe('name');
+  expect($outer.sortKey).toBeUndefined();
+  expect($outer.querySelector('th')?.hasAttribute('aria-sort')).toBe(false);
+});
