@@ -59,6 +59,23 @@ Add `multiple` to the native select for multiple selection.
 
 <SelectFormDemo />
 
+Change the roles, then show the form data. An uncanceled reset silently restores the native selection. The application can
+reassert an application-owned value after reset. In HTML, mark the initial option explicitly.
+
+```html
+<form>
+  <label for="roles">Roles</label>
+  <rc-select>
+    <select id="roles" name="roles" multiple>
+      <option value="admin">Administrator</option>
+      <option value="editor" selected>Editor</option>
+      <option value="viewer">Viewer</option>
+    </select>
+  </rc-select>
+  <button type="reset">Reset roles</button>
+</form>
+```
+
 <DynamicOptionsDemo />
 
 ## Accessibility
@@ -101,7 +118,7 @@ imperative close discards the draft.
 
 ## Theming
 
-The default demo mode shows the component without a package theme. Use the shared preview controls on this page to compare inherited, light, and dark color schemes or to apply the optional Material theme only inside the demo frames.
+Use `::part(trigger)` for the closed control and the dialog parts for the modal layout.
 
 Inside a Material `rc-field`, a row of selected chips grows the field below its floated label, so
 the label keeps the same offset as every other field. Add `rc-select--dense` to render 1.5rem chips that

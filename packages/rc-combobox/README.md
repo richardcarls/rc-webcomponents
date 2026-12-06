@@ -44,7 +44,7 @@ import '@rcarls/rc-combobox/define';
 </label>
 ```
 
-## Allow Create
+## Create and validate options
 
 Add `allow-create` to show a **"Create 'X'"** option when the typed text has no exact match.
 Selecting it inserts the new option into the native `<select>`, selects it, and
@@ -55,36 +55,6 @@ fires `rc-combobox-create`.
   <select name="tags" multiple></select>
 </rc-combobox>
 ```
-
-## Dialog Popup
-
-Use `popup-mode="dialog"` when an anchored option list would leave too little usable
-viewport, such as on a phone with the software keyboard open. The trigger opens a native modal
-dialog with the current chips, a dedicated search input, the option list, and a Done action.
-Selections and newly created values are staged while the dialog is open. Done commits them in
-one selection change; the leading close action, Escape, and imperative close discard them.
-
-```html
-<rc-combobox popup-mode="dialog" allow-create placeholder="Add categories">
-  <select name="categories" multiple>
-    <option value="quick">Quick meal</option>
-    <option value="vegetarian">Vegetarian</option>
-  </select>
-</rc-combobox>
-```
-
-Choose the mode declaratively from your application’s viewport policy. The component latches
-the mode for an open interaction, so changing `popupMode` does not replace an active popup.
-
-## Localization
-
-Built-in text follows the element's own `lang`, else `<html lang>`, and never an
-ancestor's `lang`, which usually marks content. Override it per element with the
-`messages` property, or for every instance with `registerMessages()` from
-`@rcarls/rc-common` under `rc-combobox`. Keys: every `rc-select` key plus `search`. Text
-registered under `rc-select` applies too, below text registered under `rc-combobox`. The
-"Create" option reads `rc-listbox`, and the combobox passes its `lang` to its listbox. See the
-[rc-common Localization section](https://github.com/richardcarls/rc-webcomponents/tree/develop/packages/rc-common#localization).
 
 ### Validation
 
@@ -107,35 +77,66 @@ Call `preventDefault()` and add the new item to your React state instead. After 
 the new `<option>`, set `el.value` in a `useEffect` to select it:
 
 ```tsx
-const [options, setOptions] = useState(initialOptions);
-const pendingValue = useRef<string | null>(null);
-const comboRef = useRef<HTMLElement & { value: string | string[] | undefined }>(null);
+import { useEffect, useRef, useState } from 'react';
+import type { RCCombobox, RCComboboxCreateEvent } from '@rcarls/rc-combobox';
+import '@rcarls/rc-combobox/define';
 
-useEffect(() => {
-  const el = comboRef.current;
-  if (!el) return;
-  const handleCreate = (e: Event) => {
-    e.preventDefault();
-    const { text } = (e as CustomEvent<{ text: string }>).detail;
-    const value = text.trim().toLowerCase().replace(/\s+/g, '-');
-    setOptions((prev) => [...prev, { value, label: text.trim() }]);
-    pendingValue.current = value;
-  };
-  el.addEventListener('rc-combobox-create', handleCreate);
-  return () => el.removeEventListener('rc-combobox-create', handleCreate);
-}, []);
+export function FrameworkPicker() {
+  const [options, setOptions] = useState([{ value: 'lit', label: 'Lit' }]);
+  const pendingValue = useRef<string | null>(null);
+  const comboRef = useRef<RCCombobox>(null);
 
-// Runs after React renders the new <option>; component has already processed slotchange.
-useEffect(() => {
-  const value = pendingValue.current;
-  if (!value || !comboRef.current) return;
-  pendingValue.current = null;
-  const el = comboRef.current;
-  const current = Array.isArray(el.value) ? el.value : el.value ? [el.value] : [];
-  if (!current.includes(value)) {
-    el.value = [...current, value];
-  }
-}, [options]);
+  useEffect(() => {
+    const $combobox = comboRef.current;
+
+    if (!$combobox) {
+      return;
+    }
+
+    const handleCreate = (event: CustomEvent<RCComboboxCreateEvent>) => {
+      event.preventDefault();
+      const label = event.detail.text;
+      const value = label.toLowerCase().replace(/\s+/g, '-');
+
+      setOptions((current) =>
+        current.some((option) => option.value === value)
+          ? [...current]
+          : [...current, { value, label }],
+      );
+      pendingValue.current = value;
+    };
+
+    $combobox.addEventListener('rc-combobox-create', handleCreate);
+    return () => $combobox.removeEventListener('rc-combobox-create', handleCreate);
+  }, []);
+
+  useEffect(() => {
+    const $combobox = comboRef.current;
+    const value = pendingValue.current;
+
+    if (!$combobox || !value) {
+      return;
+    }
+
+    pendingValue.current = null;
+
+    if (!$combobox.selectedValues.includes(value)) {
+      $combobox.value = [...$combobox.selectedValues, value];
+    }
+  }, [options]);
+
+  return (
+    <rc-combobox ref={comboRef} allow-create placeholder="Add a framework…">
+      <select name="frameworks" multiple aria-label="Frameworks">
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </rc-combobox>
+  );
+}
 ```
 
 ### Form usage: ephemeral options until committed
@@ -160,6 +161,26 @@ form.addEventListener('submit', (event) => {
 });
 ```
 
+## Dialog Popup
+
+Use `popup-mode="dialog"` when an anchored option list would leave too little usable
+viewport, such as on a phone with the software keyboard open. The trigger opens a native modal
+dialog with the current chips, a dedicated search input, the option list, and a Done action.
+Selections and newly created values are staged while the dialog is open. Done commits them in
+one selection change; the leading close action, Escape, and imperative close discard them.
+
+```html
+<rc-combobox popup-mode="dialog" allow-create placeholder="Add categories">
+  <select name="categories" multiple>
+    <option value="quick">Quick meal</option>
+    <option value="vegetarian">Vegetarian</option>
+  </select>
+</rc-combobox>
+```
+
+Choose the mode declaratively from your application’s viewport policy. The component latches
+the mode for an open interaction, so changing `popupMode` does not replace an active popup.
+
 ## Controlled vs Uncontrolled
 
 **Uncontrolled (default):** set `<option selected>` or the `defaultValue` property for the
@@ -183,6 +204,16 @@ For `allow-create`, the same split applies to options:
 - **Controlled options:** call `event.preventDefault()` on
   `rc-combobox-create` and manage `<option>` elements yourself (for example, in
   React state), then set `el.value` to include the new value.
+
+## Localization
+
+Built-in text follows the element's own `lang`, else `<html lang>`, and never an
+ancestor's `lang`, which usually marks content. Override it per element with the
+`messages` property, or for every instance with `registerMessages()` from
+`@rcarls/rc-common` under `rc-combobox`. Keys: every `rc-select` key plus `search`. Text
+registered under `rc-select` applies too, below text registered under `rc-combobox`. The
+"Create" option reads `rc-listbox`, and the combobox passes its `lang` to its listbox. See the
+[rc-common Localization section](https://github.com/richardcarls/rc-webcomponents/tree/develop/packages/rc-common#localization).
 
 ## API
 

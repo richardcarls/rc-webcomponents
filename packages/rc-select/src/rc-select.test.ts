@@ -1089,6 +1089,138 @@ test('picker guard: multiple selection submits via formdata despite disabled sel
   expect(data.getAll('tags')).toEqual(['apple', 'cherry']);
 });
 
+test('picker guard: serializes eligible native options without disturbing same-name controls', async () => {
+  const screen = render(html`
+    <form>
+      <input name="tags" value="outside" />
+      <rc-select>
+        <select aria-label="Tags" name="tags" multiple>
+          <option value="" selected></option>
+          <option value="same" selected>First same</option>
+          <option value="same">Second same</option>
+          <option value="disabled" selected disabled>Disabled option</option>
+          <optgroup label="Unavailable" disabled>
+            <option value="group" selected>Disabled group</option>
+          </optgroup>
+          <option value="last" selected>Last</option>
+        </select>
+      </rc-select>
+    </form>
+  `);
+  const host = await getHost(screen);
+  const $form = screen.container.querySelector('form')!;
+
+  expect(new FormData($form).getAll('tags')).toEqual(['outside', '', 'same', 'last']);
+  expect(host.selectedValues).toEqual(['', 'same', 'disabled', 'group', 'last']);
+
+  host.querySelectorAll<HTMLOptionElement>('option[value="same"]')[1]!.selected = true;
+  expect(new FormData($form).getAll('tags')).toEqual(['outside', '', 'same', 'same', 'last']);
+
+  $form.reset();
+  expect(new FormData($form).getAll('tags')).toEqual(['outside', '', 'same', 'last']);
+
+  await vi.waitFor(() =>
+    expect(host.selectedValues).toEqual(['', 'same', 'disabled', 'group', 'last']),
+  );
+
+  expect(new FormData($form).getAll('tags')).toEqual(['outside', '', 'same', 'last']);
+});
+
+test('picker guard: honors direct disabled and disabled-fieldset eligibility', async () => {
+  const screen = render(html`
+    <form>
+      <fieldset disabled>
+        <legend>
+          <rc-select>
+            <select name="legend-tags" aria-label="Legend tags" multiple>
+              <option value="legend" selected>Legend</option>
+            </select>
+          </rc-select>
+        </legend>
+        <rc-select>
+          <select name="fieldset-tags" aria-label="Fieldset tags" multiple>
+            <option value="fieldset" selected>Fieldset</option>
+          </select>
+        </rc-select>
+      </fieldset>
+      <fieldset disabled>
+        <legend>Other</legend>
+        <fieldset>
+          <rc-select>
+            <select name="nested-tags" aria-label="Nested tags" multiple>
+              <option value="nested" selected>Nested</option>
+            </select>
+          </rc-select>
+        </fieldset>
+      </fieldset>
+      <rc-select>
+        <select name="direct-tags" aria-label="Direct tags" multiple disabled>
+          <option value="direct" selected>Direct</option>
+        </select>
+      </rc-select>
+    </form>
+  `);
+
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  const $form = screen.container.querySelector('form')!;
+
+  expect(new FormData($form).getAll('legend-tags')).toEqual(['legend']);
+  expect(new FormData($form).getAll('fieldset-tags')).toEqual([]);
+  expect(new FormData($form).getAll('nested-tags')).toEqual([]);
+  expect(new FormData($form).getAll('direct-tags')).toEqual([]);
+});
+
+test('picker guard: moves submission and reset ownership when the host moves forms', async () => {
+  const screen = render(html`
+    <form id="first">
+      <rc-select>
+        <select name="tags" aria-label="Tags" multiple>
+          <option value="first" selected>First</option>
+          <option value="second">Second</option>
+        </select>
+      </rc-select>
+    </form>
+    <form id="second"></form>
+  `);
+  const host = await getHost(screen);
+  const $first = screen.container.querySelector<HTMLFormElement>('#first')!;
+  const $second = screen.container.querySelector<HTMLFormElement>('#second')!;
+
+  expect(new FormData($first).getAll('tags')).toEqual(['first']);
+
+  $second.append(host);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(new FormData($first).getAll('tags')).toEqual([]);
+  expect(new FormData($second).getAll('tags')).toEqual(['first']);
+});
+
+test('picker guard: follows a native select form association change', async () => {
+  const screen = render(html`
+    <form id="first"></form>
+    <form id="second"></form>
+    <rc-select>
+      <select form="first" name="tags" aria-label="Tags" multiple>
+        <option value="first" selected>First</option>
+        <option value="second">Second</option>
+      </select>
+    </rc-select>
+  `);
+  const host = await getHost(screen);
+  const $select = host.querySelector('select')!;
+  const $first = screen.container.querySelector<HTMLFormElement>('#first')!;
+  const $second = screen.container.querySelector<HTMLFormElement>('#second')!;
+
+  expect(new FormData($first).getAll('tags')).toEqual(['first']);
+
+  $select.setAttribute('form', 'second');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(new FormData($first).getAll('tags')).toEqual([]);
+  expect(new FormData($second).getAll('tags')).toEqual(['first']);
+});
+
 test('picker guard: removing disabled from the select is captured as enable intent', async () => {
   const screen = render(makeSelect({ multiple: true, disabled: true }));
   const host = await getHost(screen);
@@ -1207,6 +1339,150 @@ test('picker guard: novalidate form skips submit-time constraint enforcement', a
   expect(submitPrevented).toBe(false);
 });
 
+test('picker guard: skips submit validation for disabled native ownership', async () => {
+  const screen = render(html`
+    <form>
+      <fieldset disabled>
+        <rc-select>
+          <select aria-label="Tags" name="tags" multiple required>
+            <option value="apple">Apple</option>
+          </select>
+        </rc-select>
+      </fieldset>
+      <rc-select>
+        <select aria-label="Direct tags" name="direct-tags" multiple required disabled>
+          <option value="apple">Apple</option>
+        </select>
+      </rc-select>
+    </form>
+  `);
+
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  const $form = screen.container.querySelector('form')!;
+  let submitPrevented = false;
+
+  $form.addEventListener('submit', (e) => {
+    submitPrevented = e.defaultPrevented;
+    e.preventDefault();
+  });
+
+  $form.requestSubmit();
+
+  expect(submitPrevented).toBe(false);
+});
+
+test('picker guard: validates an unnamed required native select', async () => {
+  const screen = render(html`
+    <form>
+      <rc-select>
+        <select aria-label="Tags" multiple required>
+          <option value="apple">Apple</option>
+        </select>
+      </rc-select>
+    </form>
+  `);
+
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  const $form = screen.container.querySelector('form')!;
+  let submitPrevented: boolean | null = null;
+
+  $form.addEventListener('submit', (e) => {
+    submitPrevented = e.defaultPrevented;
+    e.preventDefault();
+  });
+
+  $form.requestSubmit();
+
+  expect(submitPrevented).toBe(true);
+});
+
+test('native reset updates selection silently and preserves a canceled reset', async () => {
+  const screen = render(html`
+    <form>
+      <rc-select>
+        <select aria-label="Fruit" name="fruit">
+          <option value="soup" selected>Soup</option>
+          <option value="pie">Pie</option>
+        </select>
+      </rc-select>
+    </form>
+  `);
+  const host = await getHost(screen);
+  const $form = screen.container.querySelector('form')!;
+  const $select = host.querySelector('select')!;
+  const changeSpy = vi.fn();
+
+  host.addEventListener('rc-select-change', changeSpy);
+  host.value = 'pie';
+  await host.updateComplete;
+
+  $form.reset();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await host.updateComplete;
+
+  expect($select.value).toBe('soup');
+  expect(host.value).toBe('soup');
+  expect(changeSpy).not.toHaveBeenCalled();
+  expect(new FormData($form).getAll('fruit')).toEqual(['soup']);
+
+  host.value = 'pie';
+  await host.updateComplete;
+  $form.addEventListener('reset', (e) => e.preventDefault(), { once: true });
+  $form.reset();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect($select.value).toBe('pie');
+  expect(host.value).toBe('pie');
+});
+
+test('native reset discards an open dialog draft without dispatching a change', async () => {
+  const screen = render(html`
+    <form>
+      <rc-select popup-mode="dialog" multiple>
+        <select aria-label="Fruit" name="fruit" multiple>
+          <option value="soup" selected>Soup</option>
+          <option value="pie">Pie</option>
+        </select>
+      </rc-select>
+    </form>
+  `);
+  const host = await getHost(screen);
+  const $form = screen.container.querySelector('form')!;
+  const changeSpy = vi.fn();
+
+  host.addEventListener('rc-select-change', changeSpy);
+  host.openPopup();
+
+  await vi.waitFor(() => {
+    expect(host.renderRoot.querySelector<HTMLDialogElement>('#dialog')?.open).toBe(true);
+  });
+
+  host.renderRoot
+    .querySelector('#dialog-listbox')!
+    .querySelector<HTMLElement>('[data-value="pie"]')!
+    .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+
+  await host.updateComplete;
+
+  $form.reset();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await host.updateComplete;
+
+  expect(host.open).toBe(true);
+  expect(host.selectedValues).toEqual(['soup']);
+  expect(host['_pendingSelectedValues']).toBeNull();
+
+  expect(
+    host.renderRoot
+      .querySelector<HTMLElement>('#dialog-listbox [role="option"][data-value="soup"]')
+      ?.getAttribute('aria-selected'),
+  ).toBe('true');
+
+  expect(changeSpy).not.toHaveBeenCalled();
+});
+
 test('native <select> click has its default action suppressed', async () => {
   // Regression test: some mobile browsers (observed on Firefox Android)
   // still run a <label>'s click-forwarding activation behavior on the
@@ -1222,6 +1498,116 @@ test('native <select> click has its default action suppressed', async () => {
   $nativeSel.dispatchEvent(clickEvent);
 
   expect(clickEvent.defaultPrevented).toBe(true);
+});
+
+test('trigger copies native wrapped labels and refreshes renamed labels', async () => {
+  const screen = render(html`
+    <label>
+      <span>Lunch</span>
+      <rc-select>
+        <select>
+          <option value="soup">Soup</option>
+          <option value="pie">Pie</option>
+        </select>
+      </rc-select>
+    </label>
+  `);
+  const host = await getHost(screen);
+  const $label = screen.container.querySelector('label span')!;
+  const $trigger = getTrigger(host);
+
+  expect($trigger.getAttribute('aria-label')).toBe('Lunch');
+
+  $label.textContent = 'Dinner';
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(getTrigger(host).getAttribute('aria-label')).toBe('Dinner');
+});
+
+test("a wrapped label names the trigger without the select host's slotted content", async () => {
+  const screen = render(html`
+    <label>
+      Lunch
+      <rc-select>
+        <select>
+          <option value="soup">Soup</option>
+        </select>
+        <span slot="toggle-indicator">Open</span>
+      </rc-select>
+    </label>
+  `);
+  const host = await getHost(screen);
+
+  expect(getTrigger(host).getAttribute('aria-label')).toBe('Lunch');
+});
+
+test('an unlabeled trigger follows placeholder and locale changes', async () => {
+  registerMessages('fr', { 'rc-select': { options: 'Choix' } });
+
+  const screen = render(html`
+    <rc-select placeholder="Pick a role">
+      <select>
+        <option value="a">A</option>
+      </select>
+    </rc-select>
+  `);
+  const host = await getHost(screen);
+
+  expect(getTrigger(host).getAttribute('aria-label')).toBe('Pick a role');
+
+  host.placeholder = 'Choose a team';
+  await host.updateComplete;
+  await host.updateComplete;
+  expect(getTrigger(host).getAttribute('aria-label')).toBe('Choose a team');
+
+  host.placeholder = '';
+  host.lang = 'fr';
+  await vi.waitFor(() => expect(getTrigger(host).getAttribute('aria-label')).toBe('Choix'));
+});
+
+test('trigger copies external labels, follows replacement selects, and preserves an explicit name', async () => {
+  const screen = render(html`
+    <label id="label" for="food">Lunch</label>
+    <rc-select>
+      <select id="food">
+        <option value="soup">Soup</option>
+      </select>
+    </rc-select>
+  `);
+  const host = await getHost(screen);
+  const $trigger = getTrigger(host);
+  const $label = screen.container.querySelector<HTMLLabelElement>('#label')!;
+
+  expect($trigger.getAttribute('aria-label')).toBe('Lunch');
+
+  host.popupMode = 'dialog';
+  await host.updateComplete;
+
+  expect(getTrigger(host).getAttribute('aria-label')).toBe('Lunch');
+
+  host.popupMode = 'popover';
+  await host.updateComplete;
+
+  $label.textContent = 'Dinner';
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(getTrigger(host).getAttribute('aria-label')).toBe('Dinner');
+
+  const $replacement = document.createElement('select');
+
+  $replacement.id = 'food';
+
+  $replacement.innerHTML = '<option value="salad">Salad</option>';
+  host.replaceChildren($replacement);
+  await getHost(screen);
+
+  expect(getTrigger(host).getAttribute('aria-label')).toBe('Dinner');
+
+  getTrigger(host).setAttribute('aria-label', 'Meal');
+  $label.textContent = 'Supper';
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(getTrigger(host).getAttribute('aria-label')).toBe('Meal');
 });
 
 test.each([
@@ -1317,4 +1703,30 @@ test('the toggle-indicator slot follows the icon box contract', async () => {
     slot: 'toggle-indicator',
     sizeProperty: '--rc-select-toggle-indicator-size',
   });
+});
+
+test('a reset button adopts the native selection after the default action', async () => {
+  const screen = render(html`
+    <form>
+      <rc-select>
+        <select name="fruit" multiple aria-label="Fruit">
+          <option value="apple" selected>Apple</option>
+          <option value="banana">Banana</option>
+        </select>
+      </rc-select>
+      <button type="reset">Reset</button>
+    </form>
+  `);
+  const $host = await getHost(screen);
+  const $form = screen.container.querySelector('form')!;
+  const change = vi.fn();
+
+  $host.addEventListener('rc-select-change', change);
+  $host.value = ['banana'];
+  await $host.updateComplete;
+
+  await screen.getByRole('button', { name: 'Reset' }).click();
+  await vi.waitFor(() => expect($host.value).toEqual(['apple']));
+  expect(new FormData($form).getAll('fruit')).toEqual(['apple']);
+  expect(change).not.toHaveBeenCalled();
 });

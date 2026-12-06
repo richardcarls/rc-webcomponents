@@ -57,6 +57,12 @@ declare module '@rcarls/rc-common' {
  * and adding: live filtering of the listbox, keyboard navigation from input,
  * and an optional "Create '{text}'" option for new entries.
  *
+ * Built-in text follows the element's own `lang`, else `<html lang>`: per
+ * element through `messages`, or for every combobox through
+ * `registerMessages()` from `@rcarls/rc-common` under `rc-combobox`. Text
+ * registered under `rc-select` applies too, below the combobox's own. The
+ * "Create" option reads `rc-listbox`.
+ *
  * @see {@link https://richardcarls.github.io/rc-webcomponents/components/rc-combobox rc-combobox docs}
  * @see {@link https://www.w3.org/WAI/ARIA/apg/patterns/combobox/ WAI-ARIA Combobox pattern}
  *
@@ -64,9 +70,9 @@ declare module '@rcarls/rc-common' {
  * @slot toggle-icon - Optional. Replaces the default chevron icon.
  *
  * @fires rc-select-change - Inherited selection change event.
- * @fires rc-combobox-create - When the "Create" option is activated.
- *   `detail: { text: string }`. Cancelable — call `preventDefault()` to stop
- *   the default insertion of the new option.
+ * @fires rc-combobox-create - Reports trimmed text in `detail.text` before insertion.
+ *   The popover dispatches on activation. The dialog stages the option until Done and
+ *   discards the draft on dismissal. Call `preventDefault()` to stop insertion.
  *
  * @csspart anchor - Outer container (includes chips + input + toggle).
  * @csspart chips - The chip group container (multiple mode).
@@ -89,12 +95,6 @@ declare module '@rcarls/rc-common' {
  * @csspart dialog-actions - Dialog action group.
  * @csspart dialog-confirm - Commits pending dialog selection and closes the dialog.
  * @csspart dialog-cancel - Discards pending dialog selection and closes the dialog.
- *
- * Built-in text follows the element's own `lang`, else `<html lang>`: per
- * element through `messages`, or for every combobox through
- * `registerMessages()` from `@rcarls/rc-common` under `rc-combobox`. Text
- * registered under `rc-select` applies too, below the combobox's own. The
- * "Create" option reads `rc-listbox`.
  *
  * @attr allow-create - When present, shows a "Create 'X'" option for unmatched input.
  * @attr required - Inherited from `rc-select`; mirrors the slotted native `<select>`'s own
@@ -204,6 +204,7 @@ export class RCCombobox extends RCSelect {
     return this._$filterInput;
   }
 
+  /** Opens the configured popup and applies the current filter in popover mode. */
   override openPopup() {
     super.openPopup();
 
@@ -212,6 +213,7 @@ export class RCCombobox extends RCSelect {
     }
   }
 
+  /** Closes the popup, clears the filter, and optionally returns focus. */
   override closePopup(_returnFocus = true) {
     if (!this.open) {
       return;
@@ -425,6 +427,7 @@ export class RCCombobox extends RCSelect {
     this._syncInputToSelection();
   }
 
+  /** Current selection. Assign a value to update selection and input text silently. */
   override get value(): string | string[] {
     return super.value;
   }
@@ -573,12 +576,8 @@ export class RCCombobox extends RCSelect {
     return this.placeholder;
   }
 
-  protected override _syncAccessibleName($select: HTMLSelectElement): void {
-    const accessibleName =
-      $select.getAttribute('aria-label') ?? $select.labels?.[0]?.textContent?.trim() ?? '';
-
-    this._accessibleName = accessibleName;
-    super._syncAccessibleName($select);
+  protected override _afterFormReset(): void {
+    this._syncInputToSelection();
   }
 
   protected override _focusDialogContent(): void {
@@ -693,7 +692,6 @@ export class RCCombobox extends RCSelect {
               part="input"
               role="combobox"
               tabindex=${this.disabled ? '-1' : '0'}
-              aria-label=${this._accessibleName || nothing}
               aria-haspopup="dialog"
               aria-expanded=${this.open ? 'true' : 'false'}
               aria-controls="dialog"
@@ -738,7 +736,6 @@ export class RCCombobox extends RCSelect {
             part="input"
             type="text"
             role="combobox"
-            aria-label=${this._accessibleName || nothing}
             aria-haspopup="listbox"
             aria-expanded=${this.open ? 'true' : 'false'}
             aria-controls="listbox"

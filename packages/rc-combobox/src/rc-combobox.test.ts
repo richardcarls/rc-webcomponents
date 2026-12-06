@@ -1023,9 +1023,8 @@ test('created: options marked created render new chips, and the marker follows t
   await $host.updateComplete;
 
   const created = () =>
-    Array.from(
-      $host.renderRoot.querySelectorAll<HTMLElement>('[part~="chip-created"]'),
-      ($chip) => $chip.textContent?.trim(),
+    Array.from($host.renderRoot.querySelectorAll<HTMLElement>('[part~="chip-created"]'), ($chip) =>
+      $chip.textContent?.trim(),
     );
 
   expect(created()).toEqual(['Kiwi']);
@@ -1071,6 +1070,39 @@ test('created: a provisional creation shows as new in the dialog and after Done'
 
   await vi.waitFor(() => {
     expect($host.selectedValues).toEqual(['Mango']);
-    expect($host.renderRoot.querySelector('[part~="anchor"] [part~="chip-created"]')).not.toBeNull();
+
+    expect(
+      $host.renderRoot.querySelector('[part~="anchor"] [part~="chip-created"]'),
+    ).not.toBeNull();
   });
+});
+
+test('a native reset restores the selected label and preserves the wrapping name', async () => {
+  const screen = render(html`
+    <form>
+      <label>
+        Fruit
+        <rc-combobox>
+          <select name="fruit">
+            <option value="apple" selected>Apple</option>
+            <option value="banana">Banana</option>
+            <option value="cherry">Cherry</option>
+          </select>
+        </rc-combobox>
+      </label>
+    </form>
+  `);
+  const $host = await getHost(screen);
+  const $form = screen.container.querySelector('form')!;
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#trigger')!;
+
+  expect($input.getAttribute('aria-label')).toBe('Fruit');
+  $host.value = 'banana';
+  expect($input.value).toBe('Banana');
+
+  $form.reset();
+  expect(new FormData($form).get('fruit')).toBe('apple');
+
+  await vi.waitFor(() => expect($input.value).toBe('Apple'));
+  expect($input.getAttribute('aria-label')).toBe('Fruit');
 });

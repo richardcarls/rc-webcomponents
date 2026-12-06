@@ -5,10 +5,12 @@ import {
   ActiveDescendantController,
   AnchorController,
   bidiIsolate,
+  FormResetController,
   MessagesController,
   PopoverController,
   inlineArrowKeys,
   NativeChildController,
+  nativeLabelText,
   numberFormat,
   resolveFlow,
   warnMissingDirectChild,
@@ -114,6 +116,11 @@ declare module '@rcarls/rc-common' {
  * ships neither. Importing `@rcarls/rc-select/define` therefore no longer
  * registers `rc-dialog` or `rc-chip-group` by itself.
  *
+ * Built-in text (chip names, the dialog actions, the compact summary) follows
+ * the element's own `lang`, else `<html lang>`: per element through `messages`,
+ * or for every select through `registerMessages()` from `@rcarls/rc-common`
+ * under `rc-select`.
+ *
  * @see {@link https://richardcarls.github.io/rc-webcomponents/components/rc-select rc-select docs}
  * @see {@link https://www.w3.org/WAI/ARIA/apg/patterns/combobox/ WAI-ARIA Combobox pattern}
  *
@@ -122,11 +129,6 @@ declare module '@rcarls/rc-common' {
  * @slot display - Optional. Replaces the default value label in the trigger.
  * @slot toggle-indicator - Optional. Replaces the default chevron indicator. Accepts any
  *   element(s); the container shifts to inline-start in RTL via flex direction.
- *
- * Built-in text (chip names, the dialog actions, the compact summary) follows
- * the element's own `lang`, else `<html lang>`: per element through
- * `messages`, or for every select through `registerMessages()` from
- * `@rcarls/rc-common` under `rc-select`.
  *
  * @fires rc-select-change - When user interaction changes selection.
  *   `detail: { value, selectedValues, selectedOptions }`
@@ -342,11 +344,23 @@ export class RCSelect extends LitElement {
    */
   protected _mutationObserver: MutationObserver | null = null;
 
+  /** Observes associated labels so the trigger name follows label text changes. */
+  protected _labelObserver: MutationObserver | null = null;
+
   private _defaultValue: RCSelectValue | undefined;
 
   private _propertyOptions: ListboxOption[] | undefined;
 
   private _value: RCSelectValue | undefined;
+
+  /** Last trigger label written by the component; a different value is author-owned. */
+  private readonly _$triggerLabels = new WeakMap<HTMLElement, string>();
+
+  /** Trigger node used for the last accessible-name synchronization. */
+  private _$lastTrigger: HTMLElement | undefined;
+
+  /** Placeholder or built-in text last written as the trigger's name, while no label names it. */
+  private _triggerFallback: string | undefined;
 
   private _selectionInitialized = false;
 
@@ -358,6 +372,12 @@ export class RCSelect extends LitElement {
 
   /** Form currently carrying the picker guard's `formdata` listener. */
   protected _pickerGuardForm: HTMLFormElement | null = null;
+
+  /** Adopts the native selection after an uncanceled reset of the select's form. */
+  protected readonly _formReset = new FormResetController(this, {
+    control: () => this._$selectRef?.deref(),
+    onReset: () => this._adoptResetSelection(),
+  });
 
   /** Accumulated printable characters for type-ahead matching; cleared after 500 ms idle. */
   protected _typeAheadBuffer = '';
@@ -398,10 +418,10 @@ export class RCSelect extends LitElement {
     document.addEventListener('keydown', this._onDocKeyDown, { capture: true });
 
     // Reconnect keeps the same select (NativeChildController only re-fires on
-    // identity change), so re-attach the guard's formdata listener directly.
+    // identity change), so re-attach form listeners directly.
     const $select = this._$selectRef?.deref();
 
-    if ($select && this._pickerGuardActive) {
+    if ($select) {
       this._syncFormListeners($select.form);
     }
   }
@@ -416,12 +436,25 @@ export class RCSelect extends LitElement {
     });
 
     this._mutationObserver?.disconnect();
+    this._labelObserver?.disconnect();
     this._syncFormListeners(null);
   }
 
   override updated(changed: PropertyValues) {
     super.updated(changed);
     this.toggleAttribute('has-value', this._selectedValues.size > 0);
+
+    const $select = this._$selectRef?.deref();
+
+    if (
+      $select &&
+      (this._$trigger !== this._$lastTrigger ||
+        (this._triggerFallback !== undefined &&
+          this._triggerFallback !== (this.placeholder || this._text.options)))
+    ) {
+      // A new trigger, or a placeholder or locale change while the fallback names it.
+      this._syncAccessibleName($select);
+    }
 
     // Start loading before the first dialog open or chip render needs it.
     if (this.popupMode === 'dialog') {
@@ -599,11 +632,16 @@ export class RCSelect extends LitElement {
    *   external `sync()` call instead, the same as `rc-textarea`'s controlled-value contract)
    */
   protected _applySelection(values: string[], fromUser = false): void {
+    this._setSelection(values);
+    this._syncNativeSelect(fromUser);
+  }
+
+  /** Updates presentation from a value list without changing native option flags. */
+  private _setSelection(values: string[]): void {
     const selectedValues = this.multiple ? values : values.slice(0, 1);
 
     this._selectedValues = new Set(selectedValues);
     this._$listbox?.setSelectedValues(selectedValues);
-    this._syncNativeSelect(fromUser);
 
     if (this.open && this._activePopupMode === 'dialog' && this._pendingSelectedValues) {
       this._pendingSelectedValues = new Set(selectedValues);
@@ -687,15 +725,11 @@ export class RCSelect extends LitElement {
       $select.disabled = true;
     }
 
-    this._syncFormListeners(this._pickerGuardActive ? $select.form : null);
+    this._syncFormListeners($select.form);
   }
 
-  /** Moves the picker guard's `formdata` and `submit` listeners to `$form`; pass `null` to detach. */
+  /** Moves form listeners to `$form`; pass `null` to detach. */
   protected _syncFormListeners($form: HTMLFormElement | null): void {
-    if ($form === this._pickerGuardForm) {
-      return;
-    }
-
     this._pickerGuardForm?.removeEventListener('formdata', this._handleFormData);
 
     this._pickerGuardForm?.removeEventListener('submit', this._handleFormSubmit, {
@@ -703,10 +737,57 @@ export class RCSelect extends LitElement {
     });
 
     this._pickerGuardForm = $form;
+    this._formReset.setForm($form);
 
-    $form?.addEventListener('formdata', this._handleFormData);
+    if (!$form) {
+      return;
+    }
+
+    if (!this._pickerGuardActive) {
+      return;
+    }
+
+    $form.addEventListener('formdata', this._handleFormData);
     // Capture so invalid submissions are canceled before consumer submit handlers run.
-    $form?.addEventListener('submit', this._handleFormSubmit, { capture: true });
+    $form.addEventListener('submit', this._handleFormSubmit, { capture: true });
+  }
+
+  /** Returns whether the guarded select would be a successful native form control. */
+  protected _isPickerFormEligible($select: HTMLSelectElement): boolean {
+    if (!this._pickerGuardActive || this.disabled || this._pickerGuardConsumerDisabled) {
+      return false;
+    }
+
+    for (let $ancestor = $select.parentElement; $ancestor; $ancestor = $ancestor.parentElement) {
+      if (!($ancestor instanceof HTMLFieldSetElement) || !$ancestor.disabled) {
+        continue;
+      }
+
+      const $firstLegend = Array.from($ancestor.children).find(
+        ($child): $child is HTMLLegendElement => $child instanceof HTMLLegendElement,
+      );
+
+      if (!$firstLegend?.contains($select)) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  /** Returns values of selected options that a native select would submit. */
+  protected _selectedFormValues($select: HTMLSelectElement): string[] {
+    return Array.from($select.selectedOptions)
+      .filter(($option) => {
+        if ($option.disabled) {
+          return false;
+        }
+
+        const $group = $option.parentElement;
+
+        return !($group instanceof HTMLOptGroupElement && $group.disabled);
+      })
+      .map(($option) => $option.value);
   }
 
   /**
@@ -720,15 +801,48 @@ export class RCSelect extends LitElement {
    */
   protected _handleFormData = (e: FormDataEvent) => {
     const $select = this._$selectRef?.deref();
+    const $form = e.currentTarget;
 
-    if (!this._pickerGuardActive || !$select?.name) {
+    if (
+      !($form instanceof HTMLFormElement) ||
+      !$select ||
+      $select.form !== $form ||
+      !$select.name ||
+      !this._isPickerFormEligible($select)
+    ) {
       return;
     }
 
-    for (const value of this.selectedValues) {
+    for (const value of this._selectedFormValues($select)) {
       e.formData.append($select.name, value);
     }
   };
+
+  /** Adopts native values after an uncanceled form reset without dispatching change events. */
+  protected _adoptResetSelection(): void {
+    const selectedValues = this._selectedValuesFromNativeSelect();
+    const oldValue = this._value;
+
+    if (this._value !== undefined) {
+      this._value = Array.isArray(this._value) ? [...selectedValues] : (selectedValues[0] ?? '');
+    }
+
+    this._selectionInitialized = true;
+    this._setSelection(selectedValues);
+
+    if (this.open && this._activePopupMode === 'dialog') {
+      this._discardDialogSelection();
+    }
+
+    this._afterFormReset();
+
+    if (this._value !== oldValue) {
+      this.requestUpdate('value', oldValue);
+    }
+  }
+
+  /** Hook for subclasses to resynchronize state derived from the selection after reset. */
+  protected _afterFormReset(): void {}
 
   /**
    * Enforces the slotted select's constraints at submit time.
@@ -742,12 +856,17 @@ export class RCSelect extends LitElement {
    */
   protected _handleFormSubmit = (e: SubmitEvent) => {
     const $select = this._$selectRef?.deref();
+    const $form = e.currentTarget;
 
-    if (!this._pickerGuardActive || !$select) {
+    if (
+      !($form instanceof HTMLFormElement) ||
+      !$select ||
+      $select.form !== $form ||
+      !this._isPickerFormEligible($select)
+    ) {
       return;
     }
 
-    const $form = e.currentTarget as HTMLFormElement;
     const $submitter = e.submitter as HTMLButtonElement | HTMLInputElement | null;
 
     if ($form.noValidate || $submitter?.formNoValidate) {
@@ -779,6 +898,8 @@ export class RCSelect extends LitElement {
     // Disconnect synchronously so the old observer stops immediately.
     this._mutationObserver?.disconnect();
     this._mutationObserver = null;
+    this._labelObserver?.disconnect();
+    this._labelObserver = null;
 
     const $previous = this._$selectRef?.deref();
 
@@ -835,11 +956,13 @@ export class RCSelect extends LitElement {
 
         if (this._propertyOptions !== undefined) {
           this._applySelectionFromCurrentSource();
+          this._syncAccessibleName($current);
 
           return;
         }
 
         this._syncOptionsFromSelect($current);
+        this._syncAccessibleName($current);
       });
 
       this._mutationObserver.observe($select, {
@@ -890,12 +1013,32 @@ export class RCSelect extends LitElement {
       return;
     }
 
-    const selected = this._selectionInitialized
-      ? this._selectedValuesFromNativeSelect()
-      : this._defaultSelectedValuesFromNativeSelect();
+    const initialized = this._selectionInitialized;
 
     this._selectionInitialized = true;
-    this._applySelection(selected);
+
+    if (this.multiple) {
+      const $select = this._$selectRef?.deref();
+
+      if (!initialized && $select) {
+        // Seed from authored defaults. Setting multiple on a live select can keep
+        // its earlier implicit single selection, including a placeholder option.
+        for (const $option of $select.options) {
+          $option.selected = $option.defaultSelected;
+        }
+      }
+
+      // Preserve the selected flags of individual options that share a value.
+      this._setSelection(this._selectedValuesFromNativeSelect());
+
+      return;
+    }
+
+    this._applySelection(
+      initialized
+        ? this._selectedValuesFromNativeSelect()
+        : this._defaultSelectedValuesFromNativeSelect(),
+    );
   }
 
   /** Writes `_options` and pushes the list to `_$listbox` when it is mounted. */
@@ -957,9 +1100,9 @@ export class RCSelect extends LitElement {
       return this.selectedValues;
     }
 
-    return Array.from($select.selectedOptions)
-      .map(($opt) => $opt.value)
-      .filter(Boolean);
+    const values = Array.from($select.selectedOptions).map(($opt) => $opt.value);
+
+    return this.multiple ? values : values.filter(Boolean);
   }
 
   /** Returns values of `defaultSelected` `<option>` nodes (author `selected` attribute); falls back to `selectedValues`. */
@@ -970,10 +1113,11 @@ export class RCSelect extends LitElement {
       return this.selectedValues;
     }
 
-    return Array.from($select.options)
+    const values = Array.from($select.options)
       .filter(($option) => $option.defaultSelected)
-      .map(($option) => $option.value)
-      .filter(Boolean);
+      .map(($option) => $option.value);
+
+    return this.multiple ? values : values.filter(Boolean);
   }
 
   /**
@@ -1047,28 +1191,46 @@ export class RCSelect extends LitElement {
   }
 
   /**
-   * Copies `aria-label` or first-label text from the native `<select>` to `_$trigger`.
-   *
-   * No-op when the trigger already has an explicit `aria-label`.
+   * Names the trigger from the native select's label, preserving an explicit trigger name.
    */
   protected _syncAccessibleName($sel: HTMLSelectElement): void {
-    if (!this._$trigger) {
+    const $trigger = this._$trigger;
+
+    if (!$trigger) {
       return;
     }
 
-    // Don't clobber an explicit aria-label.
-    if (this._$trigger.hasAttribute('aria-label')) {
-      return;
-    }
+    this._$lastTrigger = $trigger;
 
-    const name = $sel.getAttribute('aria-label') ?? $sel.labels?.[0]?.textContent?.trim() ?? null;
+    const currentLabel = $trigger.getAttribute('aria-label');
+    const authored = currentLabel && currentLabel !== this._$triggerLabels.get($trigger);
 
-    this._accessibleName = name ?? '';
-
-    if (name) {
-      this._$trigger.setAttribute('aria-label', name);
+    if (authored) {
+      this._accessibleName = currentLabel;
+      this._triggerFallback = undefined;
     } else {
-      this._$trigger.removeAttribute('aria-label');
+      const name = nativeLabelText($sel, this);
+      const triggerLabel = name ?? (this.placeholder || this._text.options);
+
+      this._accessibleName = name ?? '';
+      this._triggerFallback = name === undefined ? triggerLabel : undefined;
+      this._$triggerLabels.set($trigger, triggerLabel);
+
+      if (currentLabel !== triggerLabel) {
+        $trigger.setAttribute('aria-label', triggerLabel);
+      }
+    }
+
+    this._labelObserver ??= new MutationObserver(() => this._syncAccessibleName($sel));
+    this._labelObserver.disconnect();
+
+    for (const $label of $sel.labels ?? []) {
+      this._labelObserver.observe($label, {
+        attributes: true,
+        characterData: true,
+        childList: true,
+        subtree: true,
+      });
     }
   }
 
@@ -1672,7 +1834,6 @@ export class RCSelect extends LitElement {
           aria-controls=${dialogMode ? 'dialog' : 'listbox'}
           aria-disabled=${this.disabled ? 'true' : 'false'}
           aria-required=${this.required ? 'true' : 'false'}
-          aria-label=${this.placeholder || nothing}
           @click=${this._handleTriggerClick}
           @keydown=${this._handleTriggerKeyDown}
         >

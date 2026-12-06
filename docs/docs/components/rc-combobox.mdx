@@ -74,7 +74,7 @@ last chip's remove button (Right Arrow in right-to-left text).
 
 ## Theming
 
-The default demo mode shows the component without a package theme. Use the shared preview controls on this page to compare inherited, light, and dark color schemes or to apply the optional Material theme only inside the demo frames.
+Style the text field with `::part(input)` and the dialog search field with `::part(dialog-input)`.
 
 Inside a Material `rc-field`, a row of selected chips grows the field below its floated label, so
 the label keeps the same offset as every other field. Add `rc-combobox--dense` to render 1.5rem chips that
@@ -93,7 +93,7 @@ chips keep their full touch target.
 </rc-field>
 ```
 
-## Allow Create
+## Create and validate options
 
 Add the `allow-create` attribute to show a **"Create 'X'"** option when typed text has no exact match in the option list. Activating it inserts the new option into the native `<select>`, selects it, and fires `rc-combobox-create`.
 
@@ -123,28 +123,9 @@ combobox.options = [
 ];
 ```
 
-## Dialog popup
-
-Set `popup-mode="dialog"` when the available viewport is too constrained for an anchored
-listbox. This presents the current chips, search field, options, and a Done action in a native
-modal dialog. Selection and allow-create changes are staged until Done; close or Escape discards
-the draft. Done produces one committed selection change.
-
-```html
-<rc-combobox popup-mode="dialog" allow-create placeholder="Add categories…">
-  <select name="categories" multiple>
-    <option value="quick">Quick meal</option>
-    <option value="vegetarian">Vegetarian</option>
-  </select>
-</rc-combobox>
-```
-
-Applications can switch `popupMode` from viewport state. The mode is latched while a popup is
-open so a resize does not replace an active interaction.
-
 ### Validation
 
-`rc-combobox-create` is **cancelable**. Call `event.preventDefault()` to block the default insertion. The event `detail` contains the raw typed text:
+`rc-combobox-create` is **cancelable**. Call `event.preventDefault()` to block the default insertion. The event includes trimmed text. Typing `"  Mint  "` yields `detail.text === "Mint"`.
 
 In dialog mode, create events are deferred until Done and run before the selection commit.
 
@@ -162,54 +143,70 @@ combobox.addEventListener('rc-combobox-create', (event) => {
 
 ### React: managing options as state
 
-When React owns the option list (for example, data fetched from a server), call `preventDefault()` and add the new item to your state instead. The component reads options from the slotted `<select>`, so the new `<option>` is picked up automatically after React re-renders via the `slotchange` event. Select the new value programmatically in a `useEffect` that runs after that render:
+When React owns the option list (for example, data fetched from a server), call `preventDefault()` and add the new item to your state instead. The component observes changes inside the native `<select>`. Render the new
+`<option>`, then assign its value from a `useEffect` after that render.
 
 ```tsx
-const [options, setOptions] = useState(initialOptions);
-const pendingValue = useRef<string | null>(null);
-const comboRef = useRef<HTMLElement & { value: string | string[] | undefined }>(null);
+import { useEffect, useRef, useState } from 'react';
+import type { RCCombobox, RCComboboxCreateEvent } from '@rcarls/rc-combobox';
+import '@rcarls/rc-combobox/define';
 
-useEffect(() => {
-  const el = comboRef.current;
-  if (!el) return;
+export function FrameworkPicker() {
+  const [options, setOptions] = useState([{ value: 'lit', label: 'Lit' }]);
+  const pendingValue = useRef<string | null>(null);
+  const comboRef = useRef<RCCombobox>(null);
 
-  const handleCreate = (e: Event) => {
-    e.preventDefault(); // React manages options; block component insertion.
-    const { text } = (e as CustomEvent<{ text: string }>).detail;
-    const value = text.trim().toLowerCase().replace(/\s+/g, '-');
-    setOptions((prev) => [...prev, { value, label: text.trim() }]);
-    pendingValue.current = value;
-  };
+  useEffect(() => {
+    const $combobox = comboRef.current;
 
-  el.addEventListener('rc-combobox-create', handleCreate);
-  return () => el.removeEventListener('rc-combobox-create', handleCreate);
-}, []);
+    if (!$combobox) {
+      return;
+    }
 
-// Runs after React renders the new <option> into the DOM, by which point
-// the combobox has processed slotchange and registered the option.
-useEffect(() => {
-  const value = pendingValue.current;
-  if (!value || !comboRef.current) return;
-  pendingValue.current = null;
+    const handleCreate = (event: CustomEvent<RCComboboxCreateEvent>) => {
+      event.preventDefault();
+      const label = event.detail.text;
+      const value = label.toLowerCase().replace(/\s+/g, '-');
 
-  const el = comboRef.current;
-  const current = Array.isArray(el.value) ? el.value : el.value ? [el.value] : [];
-  if (!current.includes(value)) {
-    el.value = [...current, value];
-  }
-}, [options]);
+      setOptions((current) =>
+        current.some((option) => option.value === value)
+          ? [...current]
+          : [...current, { value, label }],
+      );
+      pendingValue.current = value;
+    };
 
-return (
-  <rc-combobox ref={comboRef} allow-create placeholder="Add a framework…">
-    <select name="frameworks" multiple>
-      {options.map((opt) => (
-        <option key={opt.value} value={opt.value}>
-          {opt.label}
-        </option>
-      ))}
-    </select>
-  </rc-combobox>
-);
+    $combobox.addEventListener('rc-combobox-create', handleCreate);
+    return () => $combobox.removeEventListener('rc-combobox-create', handleCreate);
+  }, []);
+
+  useEffect(() => {
+    const $combobox = comboRef.current;
+    const value = pendingValue.current;
+
+    if (!$combobox || !value) {
+      return;
+    }
+
+    pendingValue.current = null;
+
+    if (!$combobox.selectedValues.includes(value)) {
+      $combobox.value = [...$combobox.selectedValues, value];
+    }
+  }, [options]);
+
+  return (
+    <rc-combobox ref={comboRef} allow-create placeholder="Add a framework…">
+      <select name="frameworks" multiple aria-label="Frameworks">
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </rc-combobox>
+  );
+}
 ```
 
 <ComboboxCreateReactDemo />
@@ -268,6 +265,25 @@ const handleReset = () => {
 ```
 
 <ComboboxCreateFormDemo />
+
+## Dialog popup
+
+Set `popup-mode="dialog"` when the available viewport is too constrained for an anchored
+listbox. This presents the current chips, search field, options, and a Done action in a native
+modal dialog. Selection and allow-create changes are staged until Done; close or Escape discards
+the draft. Done produces one committed selection change.
+
+```html
+<rc-combobox popup-mode="dialog" allow-create placeholder="Add categories…">
+  <select name="categories" multiple>
+    <option value="quick">Quick meal</option>
+    <option value="vegetarian">Vegetarian</option>
+  </select>
+</rc-combobox>
+```
+
+Applications can switch `popupMode` from viewport state. The mode is latched while a popup is
+open so a resize does not replace an active interaction.
 
 ## Controlled vs Uncontrolled
 

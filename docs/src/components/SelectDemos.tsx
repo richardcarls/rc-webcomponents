@@ -1,25 +1,26 @@
-import type { RCSelect, RCSelectChangeEvent } from '@rcarls/rc-webcomponents/rc-select';
 import type * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { DemoFrame } from './DemoFrame';
 
-function addLogLine(setter: (next: string[]) => void, lines: string[], line: string) {
-  setter([line, ...lines].slice(0, 20));
-}
+import type { RCSelect, RCSelectChangeEvent } from '@rcarls/rc-webcomponents/rc-select';
+import { DemoFrame } from './DemoFrame';
 
 export function SingleSelectDemo() {
   const [selectEl, setSelectEl] = useState<HTMLElement | null>(null);
   const [log, setLog] = useState<string[]>([]);
 
   useEffect(() => {
-    if (!selectEl) return;
+    if (!selectEl) {
+      return;
+    }
 
     const handleChange = (event: Event) => {
       const { value } = (event as CustomEvent<RCSelectChangeEvent>).detail;
+
       setLog((current) => [`rc-select-change -> value: "${value}"`, ...current].slice(0, 20));
     };
 
     selectEl.addEventListener('rc-select-change', handleChange);
+
     return () => selectEl.removeEventListener('rc-select-change', handleChange);
   }, [selectEl]);
 
@@ -78,15 +79,19 @@ export function MultiSelectDemo() {
   const [log, setLog] = useState<string[]>([]);
 
   useEffect(() => {
-    if (!selectEl) return;
+    if (!selectEl) {
+      return;
+    }
 
     const handleChange = (event: Event) => {
       const { value } = (event as CustomEvent<RCSelectChangeEvent>).detail;
       const values = Array.isArray(value) ? value.join(', ') : value;
+
       setLog((current) => [`rc-select-change -> value: [${values}]`, ...current].slice(0, 20));
     };
 
     selectEl.addEventListener('rc-select-change', handleChange);
+
     return () => selectEl.removeEventListener('rc-select-change', handleChange);
   }, [selectEl]);
 
@@ -121,39 +126,43 @@ export function MultiSelectDemo() {
 }
 
 export function SelectFormDemo() {
-  const [output, setOutput] = useState('FormData will appear here after submit.');
+  const [output, setOutput] = useState('Submit or reset to compare selection with form data.');
+  const selectRef = useRef<RCSelect>(null);
 
-  const handleSubmit = (event: React.SyntheticEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const lines: string[] = [];
-    for (const [key, value] of data.entries()) lines.push(`${key}: ${value}`);
-    setOutput(lines.join('\n') || '(empty)');
+  const report = ($form: HTMLFormElement) => {
+    const data = new FormData($form);
+    const selection = selectRef.current?.selectedValues.join(', ') || '(none)';
+
+    setOutput(`Selection: ${selection}\nFormData: ${JSON.stringify(Array.from(data.entries()))}`);
   };
 
   return (
     <DemoFrame>
-      <form onSubmit={handleSubmit}>
-        <div className="demo-row">
-          <div className="demo-col">
-            <label htmlFor="docusaurus-form-name">Name</label>
-            <input id="docusaurus-form-name" type="text" name="name" placeholder="Your name" />
-          </div>
-          <div className="demo-col">
-            <label>Role</label>
-            <rc-select placeholder="Select a role...">
-              <select name="role">
-                <option value="">Select a role...</option>
-                <option value="admin">Administrator</option>
-                <option value="editor">Editor</option>
-                <option value="viewer">Viewer</option>
-              </select>
-            </rc-select>
-          </div>
-        </div>
-        <button type="submit">Submit</button>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          report(event.currentTarget);
+        }}
+        onReset={(event) => {
+          const $form = event.currentTarget;
+
+          setTimeout(() => report($form), 0);
+        }}
+      >
+        <label htmlFor="demo-form-roles">Roles</label>
+        <rc-select ref={selectRef} placeholder="Select roles">
+          <select id="demo-form-roles" name="roles" multiple defaultValue={['editor']}>
+            <option value="admin">Administrator</option>
+            <option value="editor">Editor</option>
+            <option value="viewer">Viewer</option>
+          </select>
+        </rc-select>
+        <button type="submit">Show form data</button>
+        <button type="reset">Reset</button>
       </form>
-      <pre className="demo-form-output">{output}</pre>
+      <pre className="demo-form-output" role="status">
+        {output}
+      </pre>
     </DemoFrame>
   );
 }
@@ -164,9 +173,15 @@ export function DynamicOptionsDemo() {
 
   const addDynamicOption = () => {
     const nativeSelect = selectRef.current?.querySelector('select');
-    if (!nativeSelect) return;
+
+    if (!nativeSelect) {
+      return;
+    }
+
     countRef.current += 1;
+
     const option = document.createElement('option');
+
     option.value = `item${countRef.current}`;
     option.text = `Item ${countRef.current}`;
     nativeSelect.add(option);
