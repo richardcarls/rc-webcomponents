@@ -24,10 +24,12 @@ function makeSelect(opts?: {
         ?multiple=${opts?.multiple ?? false}
         ?disabled=${opts?.disabled ?? false}
       >
-        <option value="">Choose...</option>
-        <option value="apple">Apple</option>
-        <option value="banana">Banana</option>
-        <option value="cherry" disabled>Cherry</option>
+        ${html`
+          <option value="">Choose...</option>
+          <option value="apple">Apple</option>
+          <option value="banana">Banana</option>
+          <option value="cherry" disabled>Cherry</option>
+        `}
       </select>
     </rc-select>
   `;
@@ -1088,6 +1090,43 @@ test('picker guard: multiple selection submits via formdata despite disabled sel
 
   expect(data.getAll('tags')).toEqual(['apple', 'cherry']);
 });
+
+test.each(['', 'multiple'])(
+  'enhancement preserves the live native choice (%s)',
+  async (multiple) => {
+    const $container = document.createElement('div');
+
+    $container.innerHTML = `
+    <form>
+      <rc-select>
+        <select name="choice" aria-label="Choice" ${multiple}>
+          <option value="a" selected>A</option>
+          <option value="b">B</option>
+        </select>
+      </rc-select>
+    </form>
+  `;
+
+    const $host = $container.querySelector('rc-select')!;
+    const $select = $container.querySelector('select')!;
+    const $form = $container.querySelector('form')!;
+
+    $select.value = 'b';
+    document.body.append($container);
+
+    try {
+      await vi.waitFor(() => expect($host.selectedValues).toEqual(['b']));
+      expect(new FormData($form).getAll('choice')).toEqual(['b']);
+
+      $form.reset();
+
+      await vi.waitFor(() => expect($host.selectedValues).toEqual(['a']));
+      expect(new FormData($form).getAll('choice')).toEqual(['a']);
+    } finally {
+      $container.remove();
+    }
+  },
+);
 
 test('picker guard: serializes eligible native options without disturbing same-name controls', async () => {
   const screen = render(html`
