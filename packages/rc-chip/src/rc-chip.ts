@@ -310,6 +310,10 @@ export class RCChip extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     RCChip._ensureBaseStyles(this.getRootNode() as Document | ShadowRoot);
+
+    if (this.hasUpdated) {
+      this._syncSlottedButton();
+    }
   }
 
   override disconnectedCallback(): void {
@@ -345,10 +349,6 @@ export class RCChip extends LitElement {
       changed.has('removable')
     ) {
       this._syncPressedState();
-    }
-
-    if (changed.has('selected')) {
-      this._syncCheckedState();
     }
   }
 
@@ -418,9 +418,11 @@ export class RCChip extends LitElement {
       this._lastChildWarning = childWarning;
     }
 
-    if ($nextButton === this._$button && $nextInput === this._$input) {
+    const controlChanged = $nextButton !== this._$button || $nextInput !== this._$input;
+
+    if (!controlChanged && this._controlObserver) {
       this._syncDisabled();
-      this._syncCheckedState();
+      this._syncCheckedFromNative();
       this._syncPressedState();
 
       return;
@@ -432,9 +434,17 @@ export class RCChip extends LitElement {
     this._controlObserver = null;
     this._$button = $nextButton;
     this._$input = $nextInput;
-    this._formReset.setForm($nextInput?.form ?? null);
-    this._disabledOwned = false;
-    this._pressedOwned = false;
+
+    if (controlChanged) {
+      this._disabledOwned = false;
+      this._pressedOwned = false;
+    }
+
+    if ($nextInput) {
+      this._formReset.observeRoot($nextInput.getRootNode());
+    } else {
+      this._formReset.setForm(null);
+    }
 
     if ($nextButton) {
       $nextButton.addEventListener('click', this._handleButtonClick);
@@ -452,7 +462,7 @@ export class RCChip extends LitElement {
         } else {
           this.requestUpdate('selected', oldValue);
         }
-      } else {
+      } else if (controlChanged) {
         this._syncCheckedState();
       }
 
@@ -474,7 +484,7 @@ export class RCChip extends LitElement {
     }
 
     this._syncDisabled();
-    this._syncCheckedState();
+    this._syncCheckedFromNative();
     this._syncPressedState();
   }
 

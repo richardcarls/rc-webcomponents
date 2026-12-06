@@ -257,6 +257,35 @@ test('native-backed filters follow native form reset state when uncontrolled', a
   expect($input.checked).toBe(true);
 });
 
+test('native-backed filters follow interaction and reset after moving between forms', async () => {
+  const screen = render(html`
+    <form>
+      <rc-chip variant="filter">
+        <label><input type="checkbox" checked />Quick</label>
+      </rc-chip>
+    </form>
+    <form></form>
+  `);
+  const $chip = screen.container.querySelector('rc-chip')!;
+  const $input = $chip.querySelector('input')!;
+  const $destination = screen.container.querySelectorAll('form')[1]!;
+  const change = vi.fn();
+
+  await flushChip($chip);
+  $destination.append($chip);
+  $chip.addEventListener('rc-chip-change', change);
+  $input.click();
+
+  expect($chip.selected).toBe(false);
+  expect(change).toHaveBeenCalledTimes(1);
+
+  $destination.reset();
+
+  await vi.waitFor(() => expect($chip.selected).toBe(true));
+  expect($input.checked).toBe(true);
+  expect(change).toHaveBeenCalledTimes(1);
+});
+
 test('a reset button restores the native state after its default action', async () => {
   const screen = render(html`
     <form>
