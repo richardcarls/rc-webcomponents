@@ -1,6 +1,7 @@
 import { Idiomorph } from 'idiomorph';
 import type { ReactiveElement } from 'lit';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, beforeAll, expect, test } from 'vitest';
+import { userEvent } from 'vitest/browser';
 
 import type { SsrFixtures } from '../../../test-helpers/ssr-fixtures.js';
 
@@ -32,6 +33,23 @@ const ROOT = new URL(import.meta.url).pathname.replace(/packages\/rc-webcomponen
 const defineUrl = (pkg: string) => `/@fs${ROOT}packages/rc-webcomponents/dist/${pkg}/define.js`;
 
 let $container: HTMLElement | undefined;
+
+// Files share one page, so the pointer stays wherever an earlier file left it.
+// Over a fixture's trigger, it opens hover UI such as rc-tooltip during the audit.
+beforeAll(async () => {
+  const $park = document.createElement('div');
+
+  $park.dataset.testid = 'pointer-park';
+
+  $park.style.cssText =
+    'position: fixed; z-index: 1; inset: auto 0 0 auto; inline-size: 16px; block-size: 16px';
+
+  document.body.append($park);
+
+  await userEvent.hover($park);
+
+  $park.remove();
+});
 
 afterEach(() => {
   $container?.remove();
@@ -73,8 +91,7 @@ const normalizeValue = (name: string, value: string) => {
 
 /**
  * Lists the light DOM of the container as `path name="value"` entries, one per
- * element and attribute, skipping inline styles, which runtime measurement
- * may write.
+ * element and attribute.
  */
 function lightDom($root: Element, path = ''): string[] {
   return [...$root.children].flatMap(($child, index) => {
