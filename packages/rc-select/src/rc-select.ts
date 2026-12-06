@@ -440,6 +440,18 @@ export class RCSelect extends LitElement {
     this._syncFormListeners(null);
   }
 
+  override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+
+    const $select = this._$selectRef?.deref();
+
+    // Name the popup in the first render: naming it once the trigger exists,
+    // in updated(), would schedule a second render.
+    if ($select && !this._$lastTrigger) {
+      this._accessibleName = nativeLabelText($select, this) ?? '';
+    }
+  }
+
   override updated(changed: PropertyValues) {
     super.updated(changed);
     this.toggleAttribute('has-value', this._selectedValues.size > 0);
