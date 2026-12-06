@@ -10,6 +10,7 @@ export * from './AnchorController.js';
 export * from './PopoverController.js';
 export * from './ScrollObserverController.js';
 export * from './MutationObserverController.js';
+export * from './FormResetController.js';
 export * from './NavigationIndicatorController.js';
 export * from './RafScheduler.js';
 export * from './TypeaheadController.js';

@@ -53,3 +53,22 @@ test('nativeLabelText: excludes a wrapped select option list', () => {
 
   expect(nativeLabelText(document.querySelector('select'))).toBe('Status');
 });
+
+test('nativeLabelText: skips aria-hidden label content', () => {
+  document.body.innerHTML = `
+    <label>Volume <span aria-hidden="true">🔊</span><input type="range" /></label>
+  `;
+
+  expect(nativeLabelText(document.querySelector('input'))).toBe('Volume');
+});
+
+test('nativeLabelText: skips an excluded wrapper subtree around the control', () => {
+  document.body.innerHTML = `
+    <label>Lunch <span id="host"><select><option>Soup</option></select><span>Choose</span></span></label>
+  `;
+
+  const $select = document.querySelector('select');
+
+  expect(nativeLabelText($select)).toBe('Lunch Choose');
+  expect(nativeLabelText($select, document.getElementById('host'))).toBe('Lunch');
+});
