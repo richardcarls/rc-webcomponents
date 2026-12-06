@@ -406,33 +406,33 @@ export class ItemsCollectionController implements ReactiveController {
   }
 
   private _createLiElement(opt: ItemsCollectionOption, index: number): HTMLLIElement {
-    const li = document.createElement('li');
+    const $li = document.createElement('li');
 
-    li.setAttribute('role', 'option');
-    li.setAttribute('id', `${this._idPrefix}-${index}`);
-    li.setAttribute('part', 'option');
-    li.setAttribute('data-value', opt.value);
+    $li.setAttribute('role', 'option');
+    $li.setAttribute('id', `${this._idPrefix}-${index}`);
+    $li.setAttribute('part', 'option');
+    $li.setAttribute('data-value', opt.value);
 
     if (opt.kind === 'action') {
-      li.setAttribute('data-action', opt.action);
+      $li.setAttribute('data-action', opt.action);
     } else {
-      li.removeAttribute('data-action');
+      $li.removeAttribute('data-action');
     }
 
-    li.setAttribute('aria-selected', this._selectedValues.has(opt.value) ? 'true' : 'false');
-    li.setAttribute('aria-disabled', opt.disabled ? 'true' : 'false');
+    $li.setAttribute('aria-selected', this._selectedValues.has(opt.value) ? 'true' : 'false');
+    $li.setAttribute('aria-disabled', opt.disabled ? 'true' : 'false');
 
     if (this._checkmark) {
-      this._ensureCheckmark(li);
+      this._ensureCheckmark($li);
     }
 
-    this._setLabelText(li, opt.label);
+    this._setLabelText($li, opt.label);
 
-    return li;
+    return $li;
   }
 
-  private _setLabelText(li: HTMLLIElement, text: string): void {
-    for (const child of li.childNodes) {
+  private _setLabelText($li: HTMLLIElement, text: string): void {
+    for (const child of $li.childNodes) {
       if (child.nodeType === Node.TEXT_NODE) {
         child.textContent = text;
 
@@ -440,20 +440,20 @@ export class ItemsCollectionController implements ReactiveController {
       }
     }
 
-    li.appendChild(document.createTextNode(text));
+    $li.appendChild(document.createTextNode(text));
   }
 
-  private _ensureCheckmark(li: HTMLLIElement): void {
-    if (li.querySelector('[part="option-checkmark"]')) {
+  private _ensureCheckmark($li: HTMLLIElement): void {
+    if ($li.querySelector('[part="option-checkmark"]')) {
       return;
     }
 
-    const span = document.createElement('span');
+    const $span = document.createElement('span');
 
-    span.setAttribute('part', 'option-checkmark');
-    span.setAttribute('aria-hidden', 'true');
-    span.textContent = '✓';
-    li.insertBefore(span, li.firstChild);
+    $span.setAttribute('part', 'option-checkmark');
+    $span.setAttribute('aria-hidden', 'true');
+    $span.textContent = '✓';
+    $li.insertBefore($span, $li.firstChild);
   }
 
   private _removeCheckmark(li: HTMLLIElement): void {
