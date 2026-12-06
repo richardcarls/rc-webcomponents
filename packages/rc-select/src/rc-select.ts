@@ -997,7 +997,7 @@ export class RCSelect extends LitElement {
 
   /**
    * Picks the correct selection source in priority order:
-   * controlled `_value` → `_defaultValue` → native `<select>` default/current state.
+   * controlled `_value` → initial `_defaultValue` → live native `<select>` selection.
    */
   protected _applySelectionFromCurrentSource(): void {
     if (this._value !== undefined) {
@@ -1013,32 +1013,10 @@ export class RCSelect extends LitElement {
       return;
     }
 
-    const initialized = this._selectionInitialized;
-
     this._selectionInitialized = true;
 
-    if (this.multiple) {
-      const $select = this._$selectRef?.deref();
-
-      if (!initialized && $select) {
-        // Seed from authored defaults. Setting multiple on a live select can keep
-        // its earlier implicit single selection, including a placeholder option.
-        for (const $option of $select.options) {
-          $option.selected = $option.defaultSelected;
-        }
-      }
-
-      // Preserve the selected flags of individual options that share a value.
-      this._setSelection(this._selectedValuesFromNativeSelect());
-
-      return;
-    }
-
-    this._applySelection(
-      initialized
-        ? this._selectedValuesFromNativeSelect()
-        : this._defaultSelectedValuesFromNativeSelect(),
-    );
+    // Keep pre-upgrade choices and preserve individual flags when options share a value.
+    this._setSelection(this._selectedValuesFromNativeSelect());
   }
 
   /** Writes `_options` and pushes the list to `_$listbox` when it is mounted. */
@@ -1101,21 +1079,6 @@ export class RCSelect extends LitElement {
     }
 
     const values = Array.from($select.selectedOptions).map(($opt) => $opt.value);
-
-    return this.multiple ? values : values.filter(Boolean);
-  }
-
-  /** Returns values of `defaultSelected` `<option>` nodes (author `selected` attribute); falls back to `selectedValues`. */
-  protected _defaultSelectedValuesFromNativeSelect(): string[] {
-    const $select = this._$selectRef?.deref();
-
-    if (!$select) {
-      return this.selectedValues;
-    }
-
-    const values = Array.from($select.options)
-      .filter(($option) => $option.defaultSelected)
-      .map(($option) => $option.value);
 
     return this.multiple ? values : values.filter(Boolean);
   }

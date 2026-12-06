@@ -480,6 +480,37 @@ test('follows an uncanceled reset after a host write without emitting change', a
   expect(change).not.toHaveBeenCalled();
 });
 
+test('updates the display after resetting a replacement external form', async () => {
+  const screen = render(html`
+    <form id="replaceable-range-owner"></form>
+    <rc-slider display="inline-end">
+      <input type="range" form="replaceable-range-owner" value="20" aria-label="Volume" />
+    </rc-slider>
+  `);
+  const $form = screen.container.querySelector('form')!;
+  const $slider = screen.container.querySelector('rc-slider')!;
+  const $input = $slider.querySelector('input')!;
+  const $replacement = document.createElement('form');
+
+  await $slider.updateComplete;
+  $slider.value = 70;
+  await $slider.updateComplete;
+  $replacement.id = $form.id;
+  $form.replaceWith($replacement);
+
+  expect($input.form).toBe($replacement);
+
+  $replacement.reset();
+
+  expect($slider.value).toBe(20);
+
+  await vi.waitFor(() => {
+    expect($slider.shadowRoot?.querySelector('[part="value-display"]')?.textContent?.trim()).toBe(
+      '20',
+    );
+  });
+});
+
 test('Page Up and Page Down respect continuous and fractional steps', async () => {
   const screen = render(html`
     <rc-slider><input type="range" step="any" value="20" aria-label="Volume" /></rc-slider>

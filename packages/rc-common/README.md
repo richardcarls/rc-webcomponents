@@ -62,6 +62,7 @@ Check this inventory before adding package-local interaction or DOM utility code
 | `ControlledIndexController`                                            | Managing silent controlled writes and user-request events for an `activeIndex`/`defaultActiveIndex` pair                    |
 | `DragController`                                                       | Pointer and keyboard drag-to-move behavior                                                                                  |
 | `DragGestureController`                                                | Single-pointer activation, capture, deltas, duration, and recent velocity                                                   |
+| `FormResetController`                                                  | Reading a native control's restored value after an uncanceled form reset                                                    |
 | `ItemsCollectionController`                                            | Filtering selectable and action items while preserving their distinct option kinds                                          |
 | `KeyboardNavigationDirective` / `keyNavigation`                        | Mapping APG arrow-key models to navigation actions                                                                          |
 | `LocaleController`                                                     | Re-rendering on a host's UI locale change, for `Intl` formatting in render                                                  |
@@ -126,6 +127,14 @@ language switch needs no reload. Register before components connect to avoid a f
 English.
 
 ## API
+
+### `FormResetController`
+
+Pass a `control` getter and an `onReset(control)` callback. Call
+`controller.observeRoot(control.getRootNode())` when binding the native control
+to follow its current form owner, including when an external form is replaced.
+Use `controller.setForm(form)` to listen to a specific form, or
+`controller.setForm(null)` to detach. The controller detaches on host disconnect.
 
 ### `ControlledIndexController`
 

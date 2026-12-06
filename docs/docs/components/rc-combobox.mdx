@@ -270,8 +270,9 @@ const handleReset = () => {
 
 Set `popup-mode="dialog"` when the available viewport is too constrained for an anchored
 listbox. This presents the current chips, search field, options, and a Done action in a native
-modal dialog. Selection and allow-create changes are staged until Done; close or Escape discards
-the draft. Done produces one committed selection change.
+modal dialog. Selection and allow-create changes are staged until Done. Closing or pressing
+Escape discards the draft. Done emits one `rc-select-change` event if the committed selection
+changes.
 
 ```html
 <rc-combobox popup-mode="dialog" allow-create placeholder="Add categories…">
@@ -289,7 +290,10 @@ open so a resize does not replace an active interaction.
 
 ### Selection
 
-**Uncontrolled** (default): the component owns selection after mount. Use `<option selected>` or the `defaultValue` property for the initial value. `defaultValue` accepts `string | string[]` and has no HTML attribute form. Listen to `rc-select-change` to observe changes.
+**Uncontrolled** (default). The component preserves the native selection on upgrade. Use
+`<option selected>` to set a native default, or set the `defaultValue` property to supply the
+initial selection. `defaultValue` accepts a string or an array of strings and is a JavaScript
+property. Listen to `rc-select-change` to observe changes.
 
 ```html
 <!-- initial selection via native attribute -->

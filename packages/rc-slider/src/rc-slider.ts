@@ -643,15 +643,14 @@ export class RCSlider extends LitElement {
     $input.addEventListener('input', this._onInput);
     $input.addEventListener('change', this._onChange);
     $input.addEventListener('keydown', this._onKeydown);
-    this._formReset.setForm($input.form);
+    this._formReset.observeRoot($input.getRootNode());
 
     this._inputObserver ??= new MutationObserver(() => {
-      this._formReset.setForm($input.form);
       this._lastNativeValue = this._nativeInputValue;
       this.requestUpdate();
     });
 
-    this._inputObserver.observe($input, { attributeFilter: ['form', 'min', 'max', 'step'] });
+    this._inputObserver.observe($input, { attributeFilter: ['min', 'max', 'step'] });
   }
 
   private _unwireInput($input = this._$nativeInput): void {
