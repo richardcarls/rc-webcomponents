@@ -183,10 +183,10 @@ the mode for an open interaction, so changing `popupMode` does not replace an ac
 
 ## Controlled vs Uncontrolled
 
-**Uncontrolled (default):** set `<option selected>` or the `defaultValue` property for the
-initial value; the component owns selection thereafter. Listen to `rc-select-change` to observe
-changes. `defaultValue` accepts `string | string[]` and has no HTML attribute form; set it as a
-JS property.
+**Uncontrolled (default).** The component preserves the native selection on upgrade. Use
+`<option selected>` to set a native default, or set `defaultValue` to supply the initial
+selection. Listen to `rc-select-change` to observe changes. The JavaScript property
+`defaultValue` accepts `string | string[]`.
 
 **Controlled:** write `el.value` (the property) to drive selection programmatically. Writes are
 silent, so no `rc-select-change` is dispatched. Update `el.value` in response to `rc-select-change`
