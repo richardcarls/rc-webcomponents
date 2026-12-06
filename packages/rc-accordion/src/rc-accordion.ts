@@ -177,8 +177,10 @@ export class RCAccordion extends ReactiveElement {
       return;
     }
 
-    const $active = document.activeElement as HTMLElement | null;
-    const index = $active ? $summaries.indexOf($active) : -1;
+    const $root = this.getRootNode();
+    const $active =
+      $root instanceof Document || $root instanceof ShadowRoot ? $root.activeElement : null;
+    const index = $summaries.findIndex(($summary) => $summary === $active);
 
     if (index === -1) {
       return;

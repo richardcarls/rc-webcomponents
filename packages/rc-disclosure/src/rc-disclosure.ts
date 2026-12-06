@@ -129,14 +129,14 @@ export class RCDisclosure extends ReactiveElement {
     ensureDisclosureBaseStyles(this.getRootNode() as Document | ShadowRoot);
     this._observer ??= new MutationObserver(() => this._setupDetails());
     this._observer.observe(this, { childList: true });
-    window.addEventListener('hashchange', this._onHashChange);
+    this.ownerDocument.defaultView?.addEventListener('hashchange', this._onHashChange);
     this._setupDetails();
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this._observer?.disconnect();
-    window.removeEventListener('hashchange', this._onHashChange);
+    this.ownerDocument.defaultView?.removeEventListener('hashchange', this._onHashChange);
     cancelAnimationFrame(this._scrollFrame);
     this._teardownDetails();
   }
@@ -269,11 +269,19 @@ export class RCDisclosure extends ReactiveElement {
   };
 
   private _openForCurrentHash(): void {
-    if (!location.hash) {
+    const hash = this.ownerDocument.defaultView?.location.hash;
+
+    if (!hash) {
       return;
     }
 
-    const targetId = decodeURIComponent(location.hash.slice(1));
+    let targetId = hash.slice(1);
+
+    try {
+      targetId = decodeURIComponent(targetId);
+    } catch {
+      // Treat a malformed escape as literal text, as with an unencoded ID.
+    }
 
     if (!targetId) {
       return;
@@ -312,7 +320,9 @@ export class RCDisclosure extends ReactiveElement {
     cancelAnimationFrame(this._scrollFrame);
 
     this._scrollFrame = requestAnimationFrame(() => {
-      document.getElementById(targetId)?.scrollIntoView();
+      if (this.contains($target)) {
+        $target.scrollIntoView();
+      }
     });
   }
 }
