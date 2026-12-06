@@ -1,3 +1,4 @@
+import { computedAttributesPlugin } from './scripts/cem-attributes.mjs';
 import { cssPropertiesPlugin } from './scripts/cem-css-properties.mjs';
 
 export default {
@@ -11,5 +12,5 @@ export default {
   ],
   litelement: true,
   outdir: 'dist',
-  plugins: [cssPropertiesPlugin()],
+  plugins: [cssPropertiesPlugin(), computedAttributesPlugin()],
 };

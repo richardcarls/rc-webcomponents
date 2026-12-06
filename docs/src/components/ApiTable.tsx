@@ -40,8 +40,16 @@ interface Slot {
   description?: string;
 }
 
+interface Attribute {
+  name: string;
+  description?: string;
+  fieldName?: string;
+  computed?: boolean;
+}
+
 interface CssProp {
   name: string;
+  syntax?: string;
   description?: string;
   default?: string;
 }
@@ -57,6 +65,7 @@ interface Declaration {
   name: string;
   description?: string;
   members?: Member[];
+  attributes?: Attribute[];
   events?: CemEvent[];
   slots?: Slot[];
   cssProperties?: CssProp[];
@@ -69,6 +78,7 @@ interface CemData {
 
 export interface ApiTableProps {
   tag: string;
+  companion?: boolean;
 }
 
 function typeText(type?: TypeRef) {
@@ -116,7 +126,7 @@ interface ApiEntry {
   details?: Array<{ label: string; value: ReactNode }>;
 }
 
-export function ApiTable({ tag }: ApiTableProps) {
+export function ApiTable({ tag, companion = false }: ApiTableProps) {
   const declaration = findDeclaration(tag);
 
   if (!declaration) {
@@ -135,6 +145,24 @@ export function ApiTable({ tag }: ApiTableProps) {
         member.privacy !== 'protected' &&
         !member.static,
     ) ?? [];
+  const attributes = declaration.attributes ?? [];
+  const markupByField = new Map(
+    publicFields.map((member) => {
+      const markup = member.attribute
+        ? attributes.find(({ name }) => name === member.attribute)
+        : attributes.find(
+            ({ fieldName, name, computed }) =>
+              fieldName === member.name ||
+              (!fieldName &&
+                !computed &&
+                name === member.name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)),
+          );
+
+      return [member.name, markup];
+    }),
+  );
+  const mappedAttributes = new Set(markupByField.values());
+  const attributeOnly = attributes.filter((attribute) => !mappedAttributes.has(attribute));
   const publicMethods =
     declaration.members?.filter(
       (member) =>
@@ -162,11 +190,15 @@ export function ApiTable({ tag }: ApiTableProps) {
         details: [
           {
             label: 'Markup',
-            value: member.attribute ? (
-              <code>{member.attribute}</code>
-            ) : (
-              <span className={styles.na}>JS property only</span>
-            ),
+            value:
+              markupByField.get(member.name) || member.attribute ? (
+                <>
+                  <code>{markupByField.get(member.name)?.name ?? member.attribute}</code>
+                  {markupByField.get(member.name)?.computed && ' (computed)'}
+                </>
+              ) : (
+                <span className={styles.na}>JS property only</span>
+              ),
           },
           {
             label: 'Type',
@@ -186,6 +218,19 @@ export function ApiTable({ tag }: ApiTableProps) {
               ),
           },
         ],
+      })),
+    });
+  }
+
+  if (attributeOnly.length) {
+    sections.push({
+      id: 'api-attributes',
+      title: 'Attributes',
+      entries: attributeOnly.map(({ name, description, computed }) => ({
+        key: name,
+        name: <code>{name}</code>,
+        description: description ?? 'No description provided.',
+        details: [{ label: 'Markup', value: computed ? 'Computed' : 'Author supplied' }],
       })),
     });
   }
@@ -245,6 +290,7 @@ export function ApiTable({ tag }: ApiTableProps) {
         name: <code>{prop.name}</code>,
         description: prop.description ?? 'No description provided.',
         details: [
+          ...(prop.syntax ? [{ label: 'Accepted values', value: <code>{prop.syntax}</code> }] : []),
           {
             label: 'Default',
             value: prop.default ? (
@@ -279,12 +325,14 @@ export function ApiTable({ tag }: ApiTableProps) {
     );
   }
 
+  const sectionId = (id: string) => (companion ? `${tag}-${id}` : id);
+
   return (
     <div className={styles.wrapper}>
       {sections.length > 1 && (
         <nav className={styles.jumpLinks} aria-label={`${tag} API sections`}>
           {sections.map((section) => (
-            <a key={section.id} href={`#${section.id}`}>
+            <a key={section.id} href={`#${sectionId(section.id)}`}>
               {section.title}
             </a>
           ))}
@@ -292,7 +340,7 @@ export function ApiTable({ tag }: ApiTableProps) {
       )}
       {sections.map((section) => (
         <section key={section.id} className={styles.section}>
-          <Heading as="h3" id={section.id}>
+          <Heading as="h3" id={sectionId(section.id)}>
             {section.title}
           </Heading>
           <dl className={styles.entries}>
