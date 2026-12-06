@@ -3,6 +3,7 @@ import { render } from 'vitest-browser-lit';
 import { html } from 'lit';
 
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
+import { FLOW_FIXTURES, flowLabel, inFlow } from '../../../test-helpers/flow.js';
 import './define.js';
 import type { RCSlider } from './rc-slider.js';
 
@@ -404,3 +405,229 @@ test.each(['ltr', 'rtl'] as const)(
     });
   },
 );
+
+test('applies explicit constraints and reports the native sanitized value', async () => {
+  const screen = render(html`
+    <form>
+      <rc-slider display="inline-end" max="80">
+        <input type="range" name="volume" max="90" step="5" value="25" aria-label="Volume" />
+      </rc-slider>
+    </form>
+  `);
+  const $form = screen.container.querySelector('form')!;
+  const $slider = $form.querySelector('rc-slider')!;
+  const $input = $slider.querySelector('input')!;
+
+  await $slider.updateComplete;
+  expect($input.max).toBe('80');
+
+  $slider.value = 150;
+  await $slider.updateComplete;
+  expect($slider.value).toBe(80);
+  expect(new FormData($form).get('volume')).toBe('80');
+
+  expect($slider.shadowRoot?.querySelector('[part="value-display"]')?.textContent?.trim()).toBe(
+    '80',
+  );
+
+  $slider.removeAttribute('max');
+  expect($input.max).toBe('90');
+  $slider.min = 10;
+  $slider.step = 2;
+  $slider.value = 13;
+  await $slider.updateComplete;
+  expect($input.min).toBe('10');
+  expect($slider.value).toBe(14);
+  expect(new FormData($form).get('volume')).toBe('14');
+  $slider.step = undefined;
+  expect($input.step).toBe('5');
+});
+
+test('follows an uncanceled reset after a host write without emitting change', async () => {
+  const screen = render(html`
+    <form id="range-owner"></form>
+    <rc-slider display="inline-end">
+      <input type="range" name="volume" form="range-owner" value="20" aria-label="Volume" />
+    </rc-slider>
+  `);
+  const $form = screen.container.querySelector('form')!;
+  const $slider = screen.container.querySelector('rc-slider')!;
+  const change = vi.fn();
+
+  $slider.addEventListener('rc-slider-change', change);
+  await $slider.updateComplete;
+  $slider.value = 60;
+  await $slider.updateComplete;
+
+  $form.addEventListener('reset', (event) => event.preventDefault(), { once: true });
+  $form.reset();
+  expect(new FormData($form).get('volume')).toBe('60');
+
+  $form.reset();
+  expect(new FormData($form).get('volume')).toBe('20');
+  expect($slider.value).toBe(20);
+
+  await vi.waitFor(() => {
+    expect($slider.shadowRoot?.querySelector('[part="value-display"]')?.textContent?.trim()).toBe(
+      '20',
+    );
+
+    expect(
+      ($slider.shadowRoot?.querySelector('[part="progress"]') as HTMLElement).style.inlineSize,
+    ).toBe('20%');
+  });
+
+  expect(change).not.toHaveBeenCalled();
+});
+
+test('Page Up and Page Down respect continuous and fractional steps', async () => {
+  const screen = render(html`
+    <rc-slider><input type="range" step="any" value="20" aria-label="Volume" /></rc-slider>
+  `);
+  const $slider = screen.container.querySelector('rc-slider')!;
+  const $input = $slider.querySelector('input')!;
+  const changed = vi.fn();
+
+  $slider.addEventListener('rc-slider-input', changed);
+  await $slider.updateComplete;
+
+  // A continuous range moves a tenth of the range, clamped by the browser.
+  $input.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true }));
+  expect($slider.value).toBe(30);
+  $input.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }));
+  expect($slider.value).toBe(20);
+
+  $input.value = '95';
+  $input.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true }));
+  expect($slider.value).toBe(100);
+  $input.value = '20';
+  expect(changed).toHaveBeenCalledTimes(3);
+
+  $input.step = '0.25';
+  $input.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true }));
+  expect($slider.value).toBe(22.5);
+  $input.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }));
+  expect($slider.value).toBe(20);
+  expect(changed).toHaveBeenCalledTimes(5);
+});
+
+test('the value display shows digits without group separators', async () => {
+  const screen = render(html`
+    <rc-slider display="inline-end">
+      <input type="range" min="1900" max="2100" value="2024" aria-label="Year" />
+    </rc-slider>
+  `);
+  const $slider = screen.container.querySelector('rc-slider')!;
+
+  await $slider.updateComplete;
+
+  expect($slider.shadowRoot?.textContent).toContain('2024');
+  expect($slider.shadowRoot?.textContent).not.toContain('2,024');
+});
+
+test('restores each native value text after a host override', async () => {
+  const screen = render(html`
+    <rc-slider><input type="range" aria-label="Temperature" aria-valuetext="Warm" /></rc-slider>
+  `);
+  const $slider = screen.container.querySelector('rc-slider')!;
+  const $first = $slider.querySelector('input')!;
+
+  await $slider.updateComplete;
+  expect($first.getAttribute('aria-valuetext')).toBe('Warm');
+
+  $slider.setAttribute('value-text', 'Host value');
+  await $slider.updateComplete;
+  expect($first.getAttribute('aria-valuetext')).toBe('Host value');
+
+  $first.setAttribute('aria-valuetext', 'Warm');
+  await vi.waitFor(() => expect($first.getAttribute('aria-valuetext')).toBe('Host value'));
+
+  const $next = document.createElement('input');
+
+  $next.type = 'range';
+  $next.setAttribute('aria-valuetext', 'Cold');
+  $first.replaceWith($next);
+  await vi.waitFor(() => expect($next.getAttribute('aria-valuetext')).toBe('Host value'));
+  expect($first.getAttribute('aria-valuetext')).toBe('Warm');
+
+  $slider.removeAttribute('value-text');
+  await $slider.updateComplete;
+  expect($next.getAttribute('aria-valuetext')).toBe('Cold');
+});
+
+test.each(FLOW_FIXTURES.map((flow) => [flowLabel(flow), flow] as const))(
+  'reports the rendered input axis in %s',
+  async (_label, flow) => {
+    const screen = render(
+      inFlow(
+        html`
+          <rc-slider display="float" lang="de">
+            <input type="range" step="any" value="2.5" aria-label="Volume" />
+          </rc-slider>
+        `,
+        flow,
+      ),
+    );
+    const $ancestor = screen.container.querySelector<HTMLElement>('[data-testid="flow"]')!;
+    const $slider = $ancestor.querySelector('rc-slider')!;
+    const $input = $slider.querySelector('input')!;
+    const inlineIsHorizontal = flow.writingMode === 'horizontal-tb';
+
+    await vi.waitFor(() => {
+      expect($input.getAttribute('aria-orientation')).toBe(
+        inlineIsHorizontal ? 'horizontal' : 'vertical',
+      );
+
+      expect($slider.shadowRoot?.querySelector('[part="value-display"]')?.textContent?.trim()).toBe(
+        '2,5',
+      );
+    });
+
+    $ancestor.dir = flow.dir === 'ltr' ? 'rtl' : 'ltr';
+    $slider.lang = 'en';
+
+    const rtl = $ancestor.dir === 'rtl';
+
+    await vi.waitFor(() => {
+      expect(
+        $slider.shadowRoot?.querySelector('[part="root"]')?.hasAttribute('data-reversed'),
+      ).toBe(rtl);
+
+      expect($slider.shadowRoot?.querySelector('[part="value-display"]')?.textContent?.trim()).toBe(
+        '2.5',
+      );
+    });
+
+    $slider.orientation = 'vertical';
+    await $slider.updateComplete;
+
+    expect($input.getAttribute('aria-orientation')).toBe(
+      inlineIsHorizontal ? 'vertical' : 'horizontal',
+    );
+
+    expect(getComputedStyle($input).writingMode).toBe(
+      inlineIsHorizontal ? 'vertical-lr' : 'horizontal-tb',
+    );
+  },
+);
+
+test('restores the current value when a native constraint morph clamps it', async () => {
+  const screen = render(html`
+    <rc-slider max="80">
+      <input type="range" max="30" value="20" aria-label="Volume" />
+    </rc-slider>
+  `);
+  const $slider = screen.container.querySelector('rc-slider')!;
+  const $input = $slider.querySelector('input')!;
+
+  await $slider.updateComplete;
+  $slider.value = 60;
+  await $slider.updateComplete;
+  $input.max = '30';
+  expect($input.valueAsNumber).toBe(30);
+
+  await vi.waitFor(() => {
+    expect($input.max).toBe('80');
+    expect($slider.value).toBe(60);
+  });
+});

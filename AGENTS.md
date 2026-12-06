@@ -271,6 +271,9 @@ and uncontrolled modes.
   the controlled value is `undefined`.
 - Initialization flags do not reset on reconnect.
 - Getters return a typed fallback: `_value ?? _defaultValue ?? <sensible fallback>`.
+  A wrapper whose connected native control is the value's source of truth, such as
+  `rc-slider`, reads the native value while that control is connected and uses the
+  fallback chain only without one. Say so in the getter's JSDoc.
 - For every property with a multi-word name, not only `default*`-prefixed ones,
   give its `@property` decorator an explicit `attribute: 'kebab-case-name'`.
   Lit's derived default is the lower-cased property name with no hyphens inserted

@@ -1,6 +1,7 @@
 # @rcarls/rc-slider
 
-Single-thumb slider backed by a native `<input type="range">` with custom track and value display hooks, following the [WAI-ARIA Slider pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider/).
+Single-thumb slider backed by a native `<input type="range">` with custom track
+and value display hooks, following the [WAI-ARIA Slider pattern][slider-pattern].
 
 Docs: [https://richardcarls.github.io/rc-webcomponents/components/rc-slider](https://richardcarls.github.io/rc-webcomponents/components/rc-slider).
 
@@ -31,3 +32,10 @@ rc-slider > input[type='range'] {
   appearance: auto;
 }
 ```
+
+Set `min`, `max`, and `step` on the native range to preserve its behavior before upgrade.
+Explicit host constraints override the native settings after upgrade. An uncanceled
+form reset restores the native default silently. Assign the host's `value` again if
+your application needs to reassert an application-owned value after reset.
+
+[slider-pattern]: https://www.w3.org/WAI/ARIA/apg/patterns/slider/

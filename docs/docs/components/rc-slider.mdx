@@ -37,21 +37,29 @@ control, and the no-JavaScript fallback. Label it as any range input.
 </rc-slider>
 ```
 
+Set `min`, `max`, or `step` on the host to override the corresponding native setting.
+Remove the host attribute or assign `undefined` to restore the native setting. The
+browser clamps and rounds values to match the active range and step.
+
 ## Live demo
 
 <SliderDemo />
 
+Change the priority and show the form data. Reset restores the initial value from the
+native input's `value` attribute.
+
 ## Accessibility
 
-The native range input keeps its `slider` role and keyboard behavior. The component forwards
-`value-text` to `aria-valuetext`, `orientation="vertical"` to `aria-orientation`, and `readonly`
-to `aria-readonly`, and its track and value display are decorative.
+The native input keeps its `slider` role. The slider follows the inline axis by default
+and the block axis with `orientation="vertical"`. The input reports the orientation
+that renders. Set `value-text` to override the native `aria-valuetext`. The track and
+value display are decorative.
 
-| Key                | Action                                   |
-| ------------------ | ---------------------------------------- |
-| Arrow keys         | Native: moves the value one step.        |
-| Home, End          | Native: moves to the minimum or maximum. |
-| Page Up, Page Down | Moves the value ten steps up or down.    |
+| Key                | Action                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| Arrow keys         | Native: moves the value one step.                                                   |
+| Home, End          | Native: moves to the minimum or maximum.                                            |
+| Page Up, Page Down | Moves the value ten steps up or down, or a tenth of the range when `step` is `any`. |
 
 A `readonly` slider ignores Page Up and Page Down and restores its value after any other key or
 pointer change. See the
@@ -59,7 +67,7 @@ pointer change. See the
 
 ## Theming
 
-The default demo mode shows the component without a package theme. Use the shared preview controls on this page to compare inherited, light, and dark color schemes or to apply the optional Material theme only inside the demo frames.
+Place threshold bands in the `track-background` slot. Use `::part(progress)` to style the filled range.
 
 ## API
 
