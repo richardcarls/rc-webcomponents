@@ -1013,10 +1013,46 @@ export class RCSelect extends LitElement {
       return;
     }
 
+    const initialized = this._selectionInitialized;
+
     this._selectionInitialized = true;
+
+    if (!initialized && this._hasImplicitNativeSelection()) {
+      // Nothing is marked selected, so the browser's fallback choice isn't a selection.
+      this._applySelection([]);
+
+      return;
+    }
 
     // Keep pre-upgrade choices and preserve individual flags when options share a value.
     this._setSelection(this._selectedValuesFromNativeSelect());
+  }
+
+  /**
+   * Whether the native selection is only the browser's fallback: no option is marked
+   * `selected`, and the one selected option is the first enabled one. A single select
+   * always selects that option, and a select made `multiple` after its options were
+   * added keeps it. A user who chose exactly that option before upgrade looks the same.
+   */
+  private _hasImplicitNativeSelection(): boolean {
+    const $select = this._$selectRef?.deref();
+
+    if (!$select) {
+      return false;
+    }
+
+    const $options = Array.from($select.options);
+
+    if ($options.some(($option) => $option.defaultSelected)) {
+      return false;
+    }
+
+    const $selected = $select.selectedOptions;
+
+    return (
+      $selected.length === 1 &&
+      $selected[0] === $options.find(($option) => !$option.matches(':disabled'))
+    );
   }
 
   /** Writes `_options` and pushes the list to `_$listbox` when it is mounted. */
@@ -1184,8 +1220,16 @@ export class RCSelect extends LitElement {
       }
     }
 
+    this._labelObserver?.disconnect();
+
+    // The select's own observer resyncs when its aria-label changes. Skip `labels`
+    // while it names the select: each read registers a live list that slows
+    // every later attribute write in the document until garbage collection.
+    if ($sel.getAttribute('aria-label')?.trim()) {
+      return;
+    }
+
     this._labelObserver ??= new MutationObserver(() => this._syncAccessibleName($sel));
-    this._labelObserver.disconnect();
 
     for (const $label of $sel.labels ?? []) {
       this._labelObserver.observe($label, {
