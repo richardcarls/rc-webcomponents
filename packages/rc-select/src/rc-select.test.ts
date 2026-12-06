@@ -1128,6 +1128,45 @@ test.each(['', 'multiple'])(
   },
 );
 
+test.each([
+  ['single', false, ''],
+  ['single, chosen before upgrade', false, 'b'],
+  ['made multiple after its options', true, ''],
+  ['made multiple after its options, chosen before upgrade', true, 'b'],
+])(
+  "enhancement ignores the browser's fallback choice when no option is marked (%s)",
+  async (_name, multiple, chosen) => {
+    const $host = document.createElement('rc-select');
+    const $select = document.createElement('select');
+
+    $select.ariaLabel = 'Choice';
+    $select.append(new Option('A', 'a'), new Option('B', 'b'));
+    // A select made multiple after its options were added keeps the implicit choice.
+    $select.multiple = multiple;
+
+    if (chosen) {
+      $select.value = chosen;
+    }
+
+    $host.append($select);
+    document.body.append($host);
+
+    try {
+      await $host.updateComplete;
+
+      const expected = chosen ? [chosen] : [];
+
+      await vi.waitFor(() => expect($host.selectedValues).toEqual(expected));
+
+      if (multiple) {
+        expect(Array.from($select.selectedOptions, ($option) => $option.value)).toEqual(expected);
+      }
+    } finally {
+      $host.remove();
+    }
+  },
+);
+
 test('picker guard: serializes eligible native options without disturbing same-name controls', async () => {
   const screen = render(html`
     <form>

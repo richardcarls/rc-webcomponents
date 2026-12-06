@@ -1013,10 +1013,46 @@ export class RCSelect extends LitElement {
       return;
     }
 
+    const initialized = this._selectionInitialized;
+
     this._selectionInitialized = true;
+
+    if (!initialized && this._hasImplicitNativeSelection()) {
+      // Nothing is marked selected, so the browser's fallback choice isn't a selection.
+      this._applySelection([]);
+
+      return;
+    }
 
     // Keep pre-upgrade choices and preserve individual flags when options share a value.
     this._setSelection(this._selectedValuesFromNativeSelect());
+  }
+
+  /**
+   * Whether the native selection is only the browser's fallback: no option is marked
+   * `selected`, and the one selected option is the first enabled one. A single select
+   * always selects that option, and a select made `multiple` after its options were
+   * added keeps it. A user who chose exactly that option before upgrade looks the same.
+   */
+  private _hasImplicitNativeSelection(): boolean {
+    const $select = this._$selectRef?.deref();
+
+    if (!$select) {
+      return false;
+    }
+
+    const $options = Array.from($select.options);
+
+    if ($options.some(($option) => $option.defaultSelected)) {
+      return false;
+    }
+
+    const $selected = $select.selectedOptions;
+
+    return (
+      $selected.length === 1 &&
+      $selected[0] === $options.find(($option) => !$option.matches(':disabled'))
+    );
   }
 
   /** Writes `_options` and pushes the list to `_$listbox` when it is mounted. */
