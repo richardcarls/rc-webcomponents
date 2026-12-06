@@ -251,10 +251,57 @@ test('native-backed filters follow native form reset state when uncontrolled', a
   await flushChip($host);
 
   $form.reset();
+
+  // The chip adopts the native state in the task after the reset.
+  await vi.waitFor(() => expect($host.selected).toBe(true));
+  expect($input.checked).toBe(true);
+});
+
+test('a reset button restores the native state after its default action', async () => {
+  const screen = render(html`
+    <form>
+      <rc-chip data-testid="host" variant="filter">
+        <label><input type="checkbox" checked />Quick</label>
+      </rc-chip>
+      <button type="reset">Reset</button>
+    </form>
+  `);
+  const $host = (await screen.getByTestId('host').element()) as RCChip;
+  const $input = $host.querySelector<HTMLInputElement>('input')!;
+
+  await flushChip($host);
+  $input.click();
+  await flushChip($host);
+  expect($host.selected).toBe(false);
+
+  await screen.getByRole('button', { name: 'Reset' }).click();
+  await vi.waitFor(() => expect($host.selected).toBe(true));
+  expect($input.checked).toBe(true);
+});
+
+test('a canceled reset keeps the chip state', async () => {
+  const screen = render(html`
+    <form data-testid="form">
+      <rc-chip data-testid="host" variant="filter">
+        <label><input type="checkbox" checked />Quick</label>
+      </rc-chip>
+    </form>
+  `);
+  const $host = (await screen.getByTestId('host').element()) as RCChip;
+  const $form = (await screen.getByTestId('form').element()) as HTMLFormElement;
+  const $input = $host.querySelector<HTMLInputElement>('input')!;
+
+  await flushChip($host);
+  $input.click();
   await flushChip($host);
 
-  expect($host.selected).toBe(true);
-  expect($input.checked).toBe(true);
+  $form.addEventListener('reset', (event) => event.preventDefault());
+  $form.reset();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await flushChip($host);
+
+  expect($host.selected).toBe(false);
+  expect($input.checked).toBe(false);
 });
 
 test('keeps a 32px visible chip inside a 48px interactive wrapper', async () => {

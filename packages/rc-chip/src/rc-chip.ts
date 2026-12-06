@@ -2,7 +2,12 @@ import { LitElement, html } from 'lit';
 import type { PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 
-import { cssText, defineLightDomBaseStyles, includeDefaults } from '@rcarls/rc-common';
+import {
+  cssText,
+  defineLightDomBaseStyles,
+  FormResetController,
+  includeDefaults,
+} from '@rcarls/rc-common';
 
 import chipStyles from './rc-chip.styles.js';
 
@@ -235,11 +240,16 @@ export class RCChip extends LitElement {
   private _selectedInitialized = false;
   private _$button: HTMLButtonElement | null = null;
   private _$input: HTMLInputElement | null = null;
-  private _$form: HTMLFormElement | null = null;
   private _controlObserver: MutationObserver | null = null;
   private _disabledOwned = false;
   private _pressedOwned = false;
   private _slotMicrotaskQueued = false;
+
+  private readonly _formReset = new FormResetController(this, {
+    control: () => this._$input,
+    onReset: () => this._syncCheckedFromNative(),
+  });
+
   private _lastChildWarning: string | null = null;
 
   /** Chip variant. */
@@ -305,7 +315,6 @@ export class RCChip extends LitElement {
   override disconnectedCallback(): void {
     this._$button?.removeEventListener('click', this._handleButtonClick);
     this._$input?.removeEventListener('change', this._handleNativeChange);
-    this._$form?.removeEventListener('reset', this._handleFormReset);
     this._controlObserver?.disconnect();
     this._controlObserver = null;
     super.disconnectedCallback();
@@ -419,12 +428,11 @@ export class RCChip extends LitElement {
 
     this._$button?.removeEventListener('click', this._handleButtonClick);
     this._$input?.removeEventListener('change', this._handleNativeChange);
-    this._$form?.removeEventListener('reset', this._handleFormReset);
     this._controlObserver?.disconnect();
     this._controlObserver = null;
     this._$button = $nextButton;
     this._$input = $nextInput;
-    this._$form = $nextInput?.form ?? null;
+    this._formReset.setForm($nextInput?.form ?? null);
     this._disabledOwned = false;
     this._pressedOwned = false;
 
@@ -449,7 +457,6 @@ export class RCChip extends LitElement {
       }
 
       $nextInput.addEventListener('change', this._handleNativeChange);
-      this._$form?.addEventListener('reset', this._handleFormReset);
     }
 
     const $observedControl = $nextInput ?? $nextButton;
@@ -595,10 +602,6 @@ export class RCChip extends LitElement {
       this._syncCheckedState();
     }
   }
-
-  private readonly _handleFormReset = (): void => {
-    queueMicrotask(() => this._syncCheckedFromNative());
-  };
 
   private _syncPressedState(): void {
     const $button = this._$button;
