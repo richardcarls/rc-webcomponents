@@ -217,6 +217,9 @@ it for pushes to `develop` and for pull requests. Reports are written to the ign
 Maintainers should follow the [tag-driven npm release guide](RELEASING.md) when versioning or
 publishing the synchronized workspace packages.
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for component architecture, API updates,
+documentation, and browser testing.
+
 > **Note:** Use the root `build` script to build all workspace packages in topological order.
 > Rebuild package dependencies before running tests.
 
