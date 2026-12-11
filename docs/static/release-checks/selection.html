@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Native selection release check</title>
+    <link rel="stylesheet" href="../rc-theme-material/theme.css">
+    <script type="module" src="../rc-webcomponents-dist/rc-webcomponents-define.js"></script>
+  </head>
+  <body class="rc-theme-material">
+    <main>
+      <h1>Native selection release check</h1>
+      <p>Choose a case. Apple starts selected. Cherry is disabled.</p>
+      <nav aria-label="Selection cases">
+        <ul id="cases"></ul>
+      </nav>
+      <h2 id="case-name"></h2>
+      <form aria-labelledby="case-name">
+        <label for="fruit">Fruit</label>
+        <div id="control"></div>
+        <button type="submit">Submit fruit</button>
+        <button type="reset">Reset fruit</button>
+        <p>Submitted values <output name="submitted">Submit the form to check its values.</output></p>
+      </form>
+    </main>
+
+    <script type="module">
+      const modes = ['popover', 'dialog'];
+      const kinds = ['select', 'combobox'];
+      const params = new URLSearchParams(location.search);
+      const kind = kinds.includes(params.get('kind')) ? params.get('kind') : 'select';
+      const mode = modes.includes(params.get('mode')) ? params.get('mode') : 'popover';
+      const multiple = params.get('multiple') === 'true';
+      const caseName = (kind, mode, multiple) =>
+        `${kind === 'select' ? 'Select' : 'Combobox'}, ${mode}, ${multiple ? 'multiple' : 'single'}`;
+
+      const $cases = document.getElementById('cases');
+
+      for (const kind of kinds) {
+        for (const mode of modes) {
+          for (const multiple of [false, true]) {
+            const $item = document.createElement('li');
+            const $link = document.createElement('a');
+
+            $link.textContent = caseName(kind, mode, multiple);
+            $link.href = '?' + new URLSearchParams({ kind, mode, multiple });
+            $item.append($link);
+            $cases.append($item);
+          }
+        }
+      }
+
+      document.getElementById('case-name').textContent = caseName(kind, mode, multiple);
+
+      const $native = document.createElement('select');
+      $native.id = 'fruit';
+      $native.name = 'fruit';
+      $native.multiple = multiple;
+
+      const $cherry = new Option('Cherry', 'cherry');
+      $cherry.disabled = true;
+      $native.append(new Option('Apple', 'apple', true, true), new Option('Banana', 'banana'), $cherry);
+
+      const $component = document.createElement(`rc-${kind}`);
+      $component.setAttribute('popup-mode', mode);
+      $component.toggleAttribute('allow-create', kind === 'combobox');
+      $component.append($native);
+      document.getElementById('control').append($component);
+
+      const $form = document.querySelector('form');
+      const $output = $form.elements.namedItem('submitted');
+
+      $form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        $output.value = JSON.stringify(new FormData($form).getAll('fruit'));
+      });
+    </script>
+  </body>
+</html>
