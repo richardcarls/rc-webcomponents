@@ -6,6 +6,7 @@ import {
   AnchorController,
   bidiIsolate,
   FormResetController,
+  LiveAnnouncer,
   MessagesController,
   PopoverController,
   inlineArrowKeys,
@@ -84,6 +85,10 @@ export interface RCSelectMessages {
   done: string;
   /** Accessible name of the leading dialog cancel action. */
   cancel: string;
+  /** Status spoken when an option is selected in an open multiple-select popup. */
+  optionSelected: (label: string) => string;
+  /** Status spoken when an option is deselected in an open multiple-select popup. */
+  optionNotSelected: (label: string) => string;
 }
 
 export const DEFAULT_SELECT_MESSAGES: Readonly<RCSelectMessages> = Object.freeze({
@@ -95,6 +100,8 @@ export const DEFAULT_SELECT_MESSAGES: Readonly<RCSelectMessages> = Object.freeze
     `${bidiIsolate(first)}, +${numberFormat(locale, { useGrouping: false }).format(more)} more`,
   done: 'Done',
   cancel: 'Cancel',
+  optionSelected: (label: string) => `${bidiIsolate(label)}, selected`,
+  optionNotSelected: (label: string) => `${bidiIsolate(label)}, not selected`,
 });
 
 declare module '@rcarls/rc-common' {
@@ -217,6 +224,15 @@ export class RCSelect extends LitElement {
 
   private readonly _messages = new MessagesController(this, 'rc-select', DEFAULT_SELECT_MESSAGES, {
     overrides: () => this.messages,
+  });
+
+  // The open modal popup makes everything outside it inert, the page's body included.
+  private readonly _announcer = new LiveAnnouncer(this, {
+    root: () => {
+      const $dialog = this.renderRoot?.querySelector<HTMLDialogElement>('#dialog');
+
+      return $dialog?.open ? $dialog : null;
+    },
   });
 
   /** The resolved built-in text. Subclasses with more text resolve their own scope. */
@@ -438,6 +454,7 @@ export class RCSelect extends LitElement {
     this._mutationObserver?.disconnect();
     this._labelObserver?.disconnect();
     this._syncFormListeners(null);
+    this._announcer.dispose();
   }
 
   override willUpdate(changed: PropertyValues): void {
@@ -1294,6 +1311,11 @@ export class RCSelect extends LitElement {
       this._$listbox.setSelectedValues([...next]);
       this.requestUpdate();
 
+      // A focused listbox speaks its own option states; a search field before it doesn't.
+      if ((this.renderRoot as ShadowRoot).activeElement?.getAttribute('role') !== 'listbox') {
+        this._announceSelection(activatedValue, selected);
+      }
+
       return;
     }
 
@@ -1318,7 +1340,25 @@ export class RCSelect extends LitElement {
     this._selectionInitialized = true;
     this._syncNativeSelect(true);
     this._$listbox.setSelectedValues(this.selectedValues);
+
+    if (this.multiple && this.open) {
+      // Focus stays on the trigger, and TalkBack doesn't speak a state change on the
+      // active descendant, even when it is pointed at again.
+      this._announceSelection(activatedValue, selected);
+    }
+
     this._dispatchChange();
+  }
+
+  /** Speaks a selection change that moves no focus onto the changed option. */
+  private _announceSelection(value: string, selected: boolean) {
+    const label = this._options.find((option) => option.value === value)?.label;
+
+    if (label) {
+      this._announcer.announce(
+        selected ? this._text.optionSelected(label) : this._text.optionNotSelected(label),
+      );
+    }
   }
 
   /** Removes a single value from `_selectedValues`, syncs the listbox and native select, and dispatches `rc-select-change`. */
@@ -1326,6 +1366,8 @@ export class RCSelect extends LitElement {
     const next = new Set(this._selectedValues);
 
     next.delete(value);
+    // Removing a chip moves focus to a neighbour, which says nothing about the removal.
+    this._announceSelection(value, false);
 
     this._selectedValues = next;
     this._$listbox.setSelectedValues([...next]);

@@ -627,6 +627,41 @@ test('multiple: popup stays open after selecting an option', async () => {
   expect(host.open).toBe(true);
 });
 
+test('multiple: Space announces the toggled state of the active option', async () => {
+  const screen = render(makeSelect({ multiple: true }));
+  const host = await getHost(screen);
+  const $trigger = getTrigger(host);
+  const $listbox = host.renderRoot.querySelector('rc-listbox')!;
+  const $banana = $listbox.querySelector<HTMLElement>('[data-value="banana"]')!;
+  const press = (key: string) =>
+    $trigger.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+  $trigger.focus();
+  host.openPopup();
+  await host.updateComplete;
+
+  while ($trigger.getAttribute('aria-activedescendant') !== $banana.id) {
+    press('ArrowDown');
+    await host.updateComplete;
+  }
+
+  const status = () => document.querySelector('[data-rc-live-announcer]')?.textContent;
+
+  press(' ');
+  await host.updateComplete;
+
+  expect(host.open).toBe(true);
+  expect($banana.getAttribute('aria-selected')).toBe('true');
+  await vi.waitFor(() => expect(status()).toBe('⁨Banana⁩, selected'));
+
+  press(' ');
+  await host.updateComplete;
+
+  expect($banana.getAttribute('aria-selected')).toBe('false');
+  await vi.waitFor(() => expect(status()).toBe('⁨Banana⁩, not selected'));
+  expect($trigger.getAttribute('aria-activedescendant')).toBe($banana.id);
+});
+
 test('multiple: rc-select-change detail.value is an array', async () => {
   const screen = render(makeSelect({ multiple: true }));
   const host = await getHost(screen);
@@ -751,6 +786,12 @@ test('multiple: chip remove button click removes the value', async () => {
 
   expect(host['_selectedValues'].has('apple')).toBe(false);
   expect(host.renderRoot.querySelectorAll('[part~="chip"]')).toHaveLength(0);
+
+  await vi.waitFor(() =>
+    expect(document.querySelector('[data-rc-live-announcer]')?.textContent).toBe(
+      '⁨Apple⁩, not selected',
+    ),
+  );
 });
 
 test('display="compact" shows summary text instead of chips', async () => {

@@ -1150,6 +1150,37 @@ test('Enter selects the active option after a filtered render rebuilds nothing',
   expect($input.value).toBe('Banana');
 });
 
+test('dialog mode announces a staged option chosen from the search field', async () => {
+  const screen = render(makeCombobox({ popupMode: 'dialog' }));
+  const $host = await getHost(screen);
+
+  $host.openPopup();
+
+  await vi.waitFor(() => {
+    expect($host.renderRoot.querySelector<HTMLDialogElement>('#dialog')?.open).toBe(true);
+  });
+
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#dialog-input')!;
+
+  $input.focus();
+
+  $host.renderRoot
+    .querySelector('#dialog-listbox')!
+    .querySelector<HTMLElement>('[data-value="banana"]')!
+    .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+
+  await $host.updateComplete;
+
+  expect($host.selectedValues).toEqual([]);
+
+  // Outside the open modal dialog, the region would be inert and never spoken.
+  await vi.waitFor(() =>
+    expect(
+      $host.renderRoot.querySelector('#dialog [data-rc-live-announcer]')?.textContent,
+    ).toBe('⁨Banana⁩, selected'),
+  );
+});
+
 for (const popupMode of ['popover', 'dialog'] as const) {
   test(`${popupMode} mode opens with every option while the input shows the selection`, async () => {
     const screen = render(html`
