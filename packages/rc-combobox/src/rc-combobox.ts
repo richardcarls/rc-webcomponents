@@ -209,8 +209,15 @@ export class RCCombobox extends RCSelect {
     super.openPopup();
 
     if (this._activePopupMode === 'popover') {
-      this._$listbox?.filterOptions(this._filterText);
+      this._$listbox?.filterOptions(this._filterQuery);
     }
+  }
+
+  /** The typed filter; the selected option's own label shows every option, as before typing. */
+  private get _filterQuery(): string {
+    const value = this.multiple ? undefined : this.selectedValues[0];
+
+    return value && this._filterText === this._labelFor(value) ? '' : this._filterText;
   }
 
   /** Closes the popup, clears the filter, and optionally returns focus. */
@@ -580,8 +587,17 @@ export class RCCombobox extends RCSelect {
     this._syncInputToSelection();
   }
 
+  protected override _applySelectionFromCurrentSource(): void {
+    super._applySelectionFromCurrentSource();
+
+    // Shows the initial or externally changed selection, but leaves text being typed alone.
+    if (!this.open) {
+      this._syncInputToSelection();
+    }
+  }
+
   protected override _focusDialogContent(): void {
-    this._$listbox?.filterOptions(this._filterText);
+    this._$listbox?.filterOptions(this._filterQuery);
     this._$dialogInput?.focus();
   }
 

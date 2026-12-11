@@ -1106,6 +1106,22 @@ test('a native reset restores the selected label and preserves the wrapping name
   expect($input.getAttribute('aria-label')).toBe('Fruit');
 });
 
+test('the input shows a native default selection on first render', async () => {
+  const screen = render(html`
+    <rc-combobox allow-create>
+      <select aria-label="Fruit" name="fruit">
+        <option value="apple" selected>Apple</option>
+        <option value="banana">Banana</option>
+        <option value="cherry" disabled>Cherry</option>
+      </select>
+    </rc-combobox>
+  `);
+  const $host = await getHost(screen);
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#trigger')!;
+
+  await vi.waitFor(() => expect($input.value).toBe('Apple'));
+});
+
 test('Enter selects the active option after a filtered render rebuilds nothing', async () => {
   const screen = render(makeCombobox({ allowCreate: true }));
   const $host = await getHost(screen);
@@ -1133,3 +1149,36 @@ test('Enter selects the active option after a filtered render rebuilds nothing',
   expect($host.open).toBe(false);
   expect($input.value).toBe('Banana');
 });
+
+for (const popupMode of ['popover', 'dialog'] as const) {
+  test(`${popupMode} mode opens with every option while the input shows the selection`, async () => {
+    const screen = render(html`
+      <rc-combobox popup-mode=${popupMode}>
+        <select aria-label="Fruit" name="fruit">
+          <option value="apple" selected>Apple</option>
+          <option value="banana">Banana</option>
+          <option value="cherry" disabled>Cherry</option>
+        </select>
+      </rc-combobox>
+    `);
+    const $host = await getHost(screen);
+
+    await vi.waitFor(() => expect($host.value).toBe('apple'));
+
+    $host.openPopup();
+    await $host.updateComplete;
+
+    const dialog = popupMode === 'dialog';
+    const $input = $host.renderRoot.querySelector<HTMLInputElement>(
+      dialog ? '#dialog-input' : '#trigger',
+    )!;
+    const $listbox = $host.renderRoot.querySelector(dialog ? '#dialog-listbox' : 'rc-listbox')!;
+
+    await vi.waitFor(() => {
+      expect($input.value).toBe('Apple');
+      expect($listbox.querySelector<HTMLElement>('[data-value="banana"]')!.hidden).toBe(false);
+    });
+
+    expect($listbox.querySelector<HTMLElement>('[data-value="cherry"]')!.hidden).toBe(false);
+  });
+}
