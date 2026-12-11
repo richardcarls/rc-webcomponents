@@ -452,3 +452,28 @@ test('writes the create option in its own locale and rewrites it when lang chang
   host.lang = 'en';
   await vi.waitFor(() => expect(option()?.textContent?.trim()).toBe('Create "\u2068pears\u2069"'));
 });
+
+test('focusing the listbox makes the selected option active, or the first one', async () => {
+  const screen = render(html`<rc-listbox tabindex="0"></rc-listbox>`);
+  const $listbox = (await screen.getByRole('listbox').element()) as RCListbox;
+
+  $listbox.options = OPTIONS;
+  $listbox.setSelectedValues(['banana']);
+  await $listbox.updateComplete;
+
+  $listbox.focus();
+
+  const $banana = $listbox.querySelector<HTMLElement>('[data-value="banana"]')!;
+
+  expect($listbox.getAttribute('aria-activedescendant')).toBe($banana.id);
+
+  $listbox.blur();
+  $listbox.setSelectedValues([]);
+  $listbox.focus();
+
+  const $apple = $listbox.querySelector<HTMLElement>('[data-value="apple"]')!;
+
+  expect($listbox.getAttribute('aria-activedescendant')).toBe($apple.id);
+  // Focus only moves the cursor; it never selects.
+  expect($listbox.selectedValues).toEqual([]);
+});
