@@ -1123,6 +1123,74 @@ test('the input shows a native default selection on first render', async () => {
   await vi.waitFor(() => expect($input.value).toBe('Apple'));
 });
 
+test('Tab preserves a prefilled value and commits a match for a typed filter', async () => {
+  const screen = render(html`${makeCombobox()}<button>Next</button>`);
+  const host = await getHost(screen);
+  const input = host.shadowRoot!.querySelector<HTMLInputElement>('#trigger')!;
+  const next = screen.container.querySelector('button')!;
+  const change = vi.fn();
+
+  host.value = 'banana';
+  host.addEventListener('rc-select-change', change);
+  input.focus();
+  await userEvent.keyboard('{Tab}');
+
+  expect(document.activeElement).toBe(next);
+  expect(host.value).toBe('banana');
+  expect(change).not.toHaveBeenCalled();
+
+  input.focus();
+  input.select();
+  await userEvent.keyboard('App{Tab}');
+
+  expect(document.activeElement).toBe(next);
+  expect(host.value).toBe('apple');
+  expect(change).toHaveBeenCalledOnce();
+});
+
+test('Escape discards a typed filter and restores the committed option label', async () => {
+  const host = await getHost(render(makeCombobox()));
+  const input = host.shadowRoot!.querySelector<HTMLInputElement>('#trigger')!;
+  const change = vi.fn();
+
+  host.value = 'banana';
+  host.addEventListener('rc-select-change', change);
+  input.focus();
+  input.select();
+  await userEvent.keyboard('App{Escape}');
+
+  expect(host.open).toBe(false);
+  expect(host.querySelector('select')!.value).toBe('banana');
+  expect(input.value).toBe('Banana');
+  expect(change).not.toHaveBeenCalled();
+});
+
+test('Enter follows the highlighted value after the options reorder', async () => {
+  const host = await getHost(render(makeCombobox()));
+  const input = host.shadowRoot!.querySelector<HTMLInputElement>('#trigger')!;
+  const apple = () => host.shadowRoot!.querySelector('[data-value="apple"]')!;
+
+  host.value = 'banana';
+  input.focus();
+  await userEvent.keyboard('{ArrowDown}');
+
+  expect(input.getAttribute('aria-activedescendant')).toBe(apple().id);
+
+  host.options = [
+    { value: 'banana', label: 'Banana' },
+    { value: 'apple', label: 'Apple' },
+  ];
+
+  await host.updateComplete;
+
+  expect(input.getAttribute('aria-activedescendant')).toBe(apple().id);
+  expect(apple().hasAttribute('data-rc-active')).toBe(true);
+
+  await userEvent.keyboard('{Enter}');
+
+  expect(host.value).toBe('apple');
+});
+
 test('Enter selects the active option after a filtered render rebuilds nothing', async () => {
   const screen = render(makeCombobox({ allowCreate: true }));
   const $host = await getHost(screen);

@@ -71,6 +71,10 @@ export class ActiveDescendantController implements ReactiveController {
   }
 
   hostConnected(): void {}
+  hostUpdated(): void {
+    this._resolveReplacedItem();
+  }
+
   hostDisconnected(): void {
     this.clear();
   }
@@ -204,9 +208,7 @@ export class ActiveDescendantController implements ReactiveController {
     const replacement = index >= 0 ? items[index] : undefined;
 
     if (replacement && !this._isSkipped(replacement)) {
-      this._activeItem = replacement;
-      this._activeIndex = index;
-      replacement.setAttribute('data-rc-active', '');
+      this._setActive(replacement, index);
     } else {
       this.clear();
     }

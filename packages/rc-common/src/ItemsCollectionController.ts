@@ -61,6 +61,7 @@ export class ItemsCollectionController implements ReactiveController {
   private _ul: HTMLUListElement | null = null;
   private _options: ItemsCollectionOption[] = [];
   private _liElements: HTMLLIElement[] = [];
+  private _nextOptionId = 0;
   private _createLi: HTMLLIElement | null = null;
   private _createOption: ItemsCollectionActionOption | null = null;
   private _selectedValues = new Set<string>();
@@ -227,7 +228,7 @@ export class ItemsCollectionController implements ReactiveController {
     this._options = [...this._options, opt];
 
     const ul = this._ensureContainer();
-    const li = this._createLiElement(opt, this._options.length - 1);
+    const li = this._createLiElement(opt);
 
     this._liElements.push(li);
 
@@ -364,7 +365,7 @@ export class ItemsCollectionController implements ReactiveController {
       options.push({ value, label, disabled });
 
       li.setAttribute('role', 'option');
-      li.setAttribute('id', `${this._idPrefix}-${i}`);
+      li.setAttribute('id', `${this._idPrefix}-${this._nextOptionId++}`);
       li.setAttribute('part', 'option');
       li.setAttribute('data-value', value);
       li.setAttribute('aria-selected', this._selectedValues.has(value) ? 'true' : 'false');
@@ -382,15 +383,24 @@ export class ItemsCollectionController implements ReactiveController {
 
   private _syncOptionsToDom(): void {
     const ul = this._ensureContainer();
+    const previousIds = new Map<string, string[]>();
 
-    for (const li of this._liElements) {
+    // Match duplicate values in occurrence order. A removed option's ID is never
+    // assigned to a different value, even across multiple replacements.
+    for (const li of [...this._liElements].reverse()) {
+      const key = JSON.stringify([li.getAttribute('data-value'), li.getAttribute('data-action')]);
+      const ids = previousIds.get(key) ?? [];
+
+      ids.push(li.id);
+      previousIds.set(key, ids);
       li.remove();
     }
 
     this._liElements = [];
 
-    for (let i = 0; i < this._options.length; i++) {
-      const li = this._createLiElement(this._options[i], i);
+    for (const option of this._options) {
+      const key = JSON.stringify([option.value, option.kind === 'action' ? option.action : null]);
+      const li = this._createLiElement(option, previousIds.get(key)?.pop());
 
       this._liElements.push(li);
       ul.appendChild(li);
@@ -403,11 +413,14 @@ export class ItemsCollectionController implements ReactiveController {
     this._syncFilterToDom();
   }
 
-  private _createLiElement(opt: ItemsCollectionOption, index: number): HTMLLIElement {
+  private _createLiElement(
+    opt: ItemsCollectionOption,
+    id = `${this._idPrefix}-${this._nextOptionId++}`,
+  ): HTMLLIElement {
     const $li = document.createElement('li');
 
     $li.setAttribute('role', 'option');
-    $li.setAttribute('id', `${this._idPrefix}-${index}`);
+    $li.setAttribute('id', id);
     $li.setAttribute('part', 'option');
     $li.setAttribute('data-value', opt.value);
 

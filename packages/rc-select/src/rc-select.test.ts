@@ -1974,6 +1974,27 @@ test('a keyboard selection keeps focus on the trigger without a refocus', async 
   expect(focusEvents).toEqual([]);
 });
 
+test('an ignored pointer click leaves the next keyboard selection focused', async () => {
+  const host = await getHost(render(makeSelect()));
+  const trigger = getTrigger(host);
+  const listbox = host.shadowRoot!.querySelector('rc-listbox')!;
+  const disabled = listbox.querySelector<HTMLElement>('[data-value="cherry"]')!;
+  const blur = vi.fn();
+
+  trigger.focus();
+  host.openPopup();
+  await host.updateComplete;
+  await userEvent.click(disabled, { force: true });
+
+  trigger.focus();
+  trigger.addEventListener('blur', blur);
+  await userEvent.keyboard('{End}{Enter}');
+
+  expect(host.value).toBe('banana');
+  expect(blur).not.toHaveBeenCalled();
+  expect(host.shadowRoot!.activeElement).toBe(trigger);
+});
+
 test('dialog mode announces an option cleared by a tap on the focused listbox', async () => {
   const screen = render(html`
     <rc-select popup-mode="dialog">
@@ -2006,23 +2027,26 @@ test('dialog mode announces an option cleared by a tap on the focused listbox', 
   expect(host.selectedValues).toEqual(['apple']);
 });
 
-test('activating the native select label focuses the enhanced trigger', async () => {
-  const screen = render(html`
-    <label for="label-fruit">Fruit</label>
-    <rc-select>
-      <select id="label-fruit">
-        <option value="apple">Apple</option>
-        <option value="banana">Banana</option>
-      </select>
-    </rc-select>
-  `);
-  const host = await getHost(screen);
+test.for([false, true])(
+  'activating the native label focuses the trigger with multiple=%s',
+  async (multiple) => {
+    const screen = render(html`
+      <label for="label-fruit">Fruit</label>
+      <rc-select>
+        <select id="label-fruit" ?multiple=${multiple}>
+          <option value="apple">Apple</option>
+          <option value="banana">Banana</option>
+        </select>
+      </rc-select>
+    `);
+    const host = await getHost(screen);
 
-  screen.container.querySelector<HTMLLabelElement>('label')!.click();
+    screen.container.querySelector<HTMLLabelElement>('label')!.click();
 
-  expect((host.renderRoot as ShadowRoot).activeElement).toBe(
-    host.renderRoot.querySelector('#trigger'),
-  );
+    expect((host.renderRoot as ShadowRoot).activeElement).toBe(
+      host.renderRoot.querySelector('#trigger'),
+    );
 
-  expect(host.open).toBe(false);
-});
+    expect(host.open).toBe(false);
+  },
+);
