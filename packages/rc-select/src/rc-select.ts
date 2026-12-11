@@ -420,7 +420,11 @@ export class RCSelect extends LitElement {
     disabled: () => !this.open || this._activePopupMode === 'dialog',
   });
 
-  protected _popoverCtrl = new PopoverController(this, { element: () => this._$listbox ?? null });
+  protected _popoverCtrl = new PopoverController(this, {
+    element: () => this._$listbox ?? null,
+    // Android Back closes the open list instead of leaving the page.
+    onCloseRequest: () => this.closePopup(),
+  });
 
   /** Element that owns `aria-activedescendant` for the currently rendered popup. */
   protected get _$activeDescendantHost(): HTMLElement | null {

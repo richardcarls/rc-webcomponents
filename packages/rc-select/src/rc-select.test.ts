@@ -1873,3 +1873,47 @@ test('a reset button adopts the native selection after the default action', asyn
   expect(new FormData($form).getAll('fruit')).toEqual(['apple']);
   expect(change).not.toHaveBeenCalled();
 });
+
+test('a close request such as Android Back closes the popover list', async () => {
+  const watchers: { onclose: (() => void) | null; destroyed: boolean }[] = [];
+  const global = globalThis as { CloseWatcher?: unknown };
+  const original = global.CloseWatcher;
+
+  global.CloseWatcher = class {
+    onclose: (() => void) | null = null;
+    destroyed = false;
+
+    constructor() {
+      watchers.push(this);
+    }
+
+    destroy() {
+      this.destroyed = true;
+    }
+  };
+
+  try {
+    const screen = render(makeSelect());
+    const host = await getHost(screen);
+    const $trigger = host.renderRoot.querySelector<HTMLElement>('#trigger')!;
+
+    host.openPopup();
+
+    expect(watchers).toHaveLength(1);
+
+    watchers[0].onclose?.();
+    await host.updateComplete;
+
+    expect(host.open).toBe(false);
+    expect((host.renderRoot as ShadowRoot).activeElement).toBe($trigger);
+
+    // Closing any other way releases the watcher, so Back can navigate again.
+    host.openPopup();
+    host.closePopup();
+
+    expect(watchers).toHaveLength(2);
+    expect(watchers[1].destroyed).toBe(true);
+  } finally {
+    global.CloseWatcher = original;
+  }
+});

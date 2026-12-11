@@ -3,9 +3,22 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit';
 /** Private visibility marker used only when the native Popover API cannot open a surface. */
 const POPOVER_FALLBACK_OPEN = 'data-rc-popover-fallback-open';
 
+/** The parts of the HTML `CloseWatcher` this controller uses; TypeScript's DOM lib lacks it. */
+interface CloseWatcherLike {
+  onclose: (() => void) | null;
+  destroy(): void;
+}
+
+type CloseWatcherConstructor = new () => CloseWatcherLike;
+
 export interface PopoverControllerOptions {
   /** The authored or rendered element with `popover="manual"`. */
   element: HTMLElement | (() => HTMLElement | null);
+  /**
+   * Called when the user asks to close the open popup, such as with Android's Back button.
+   * A manual popover gets no close requests of its own; this watches for them while it is open.
+   */
+  onCloseRequest?: () => void;
 }
 
 /**
@@ -15,11 +28,14 @@ export interface PopoverControllerOptions {
  */
 export class PopoverController implements ReactiveController {
   private readonly _element: PopoverControllerOptions['element'];
+  private readonly _onCloseRequest: PopoverControllerOptions['onCloseRequest'];
   private _current: HTMLElement | null = null;
   private _connected = false;
+  private _watcher: CloseWatcherLike | null = null;
 
   constructor(host: ReactiveControllerHost, options: PopoverControllerOptions) {
     this._element = options.element;
+    this._onCloseRequest = options.onCloseRequest;
     host.addController(this);
   }
 
@@ -52,6 +68,8 @@ export class PopoverController implements ReactiveController {
       return;
     }
 
+    this._watch();
+
     if (element.hasAttribute(POPOVER_FALLBACK_OPEN)) {
       return;
     }
@@ -71,7 +89,37 @@ export class PopoverController implements ReactiveController {
     element.setAttribute(POPOVER_FALLBACK_OPEN, '');
   }
 
+  private _watch(): void {
+    const Watcher = (globalThis as { CloseWatcher?: CloseWatcherConstructor }).CloseWatcher;
+
+    if (!this._onCloseRequest || this._watcher || !Watcher) {
+      return;
+    }
+
+    try {
+      const watcher = new Watcher();
+
+      watcher.onclose = () => {
+        // A close request destroys the watcher; a later open needs a new one.
+        if (this._watcher === watcher) {
+          this._watcher = null;
+        }
+
+        this._onCloseRequest?.();
+      };
+
+      this._watcher = watcher;
+    } catch {
+      // Opened outside an active document: callers keep their own Escape handling.
+    }
+  }
+
   private _close(element: HTMLElement | null): void {
+    const watcher = this._watcher;
+
+    this._watcher = null;
+    watcher?.destroy();
+
     if (!element) {
       return;
     }
