@@ -1105,3 +1105,31 @@ test('a native reset restores the selected label and preserves the wrapping name
   await vi.waitFor(() => expect($input.value).toBe('Apple'));
   expect($input.getAttribute('aria-label')).toBe('Fruit');
 });
+
+test('Enter selects the active option after a filtered render rebuilds nothing', async () => {
+  const screen = render(makeCombobox({ allowCreate: true }));
+  const $host = await getHost(screen);
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#trigger')!;
+  const $listbox = $host.renderRoot.querySelector('rc-listbox')!;
+  const $banana = $listbox.querySelector<HTMLElement>('[data-value="banana"]')!;
+
+  $input.focus();
+  $input.value = 'Ban';
+  $input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+  await $host.updateComplete;
+  await $listbox.updateComplete;
+
+  // The host re-render re-assigns the same options array to the listbox.
+  expect($listbox.querySelector('[data-value="banana"]')).toBe($banana);
+  expect($input.getAttribute('aria-activedescendant')).toBe($banana.id);
+
+  $input.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+  );
+
+  await $host.updateComplete;
+
+  expect($host.value).toBe('banana');
+  expect($host.open).toBe(false);
+  expect($input.value).toBe('Banana');
+});

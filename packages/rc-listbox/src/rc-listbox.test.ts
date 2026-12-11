@@ -129,6 +129,27 @@ test('options setter replaces pre-rendered DOM', async () => {
   expect($opts[0].textContent?.trim()).toBe('Cherry');
 });
 
+test('assigning the same options array again keeps the option elements', async () => {
+  const screen = render(html`<rc-listbox aria-label="Fruit"></rc-listbox>`);
+  const $listbox = (await screen.getByRole('listbox').element()) as RCListbox;
+  const options = [
+    { value: 'apple', label: 'Apple' },
+    { value: 'banana', label: 'Banana' },
+  ];
+
+  $listbox.options = options;
+
+  const $banana = $listbox.querySelector('[data-value="banana"]');
+
+  $listbox.options = options;
+
+  expect($listbox.querySelector('[data-value="banana"]')).toBe($banana);
+
+  $listbox.options = [...options];
+
+  expect($listbox.querySelector('[data-value="banana"]')).not.toBe($banana);
+});
+
 test('aria-selected reflects setSelectedValues', async () => {
   const screen = render(html`<rc-listbox></rc-listbox>`);
   const $listbox = (await screen.getByRole('listbox').element()) as RCListbox;

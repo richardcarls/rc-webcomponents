@@ -284,6 +284,9 @@ export class RCListbox extends LitElement {
 
   private _createText: string | null = null;
 
+  /** The array last applied through `options`, until `appendOption` changes the list. */
+  private _appliedOptions: ListboxOption[] | null = null;
+
   private readonly _messages = new MessagesController(
     this,
     'rc-listbox',
@@ -383,6 +386,13 @@ export class RCListbox extends LitElement {
    * ];
    */
   set options(options: ListboxOption[]) {
+    // A template binding re-assigns the same array on every host render. Rebuilding
+    // would replace each option element and detach a host's active descendant.
+    if (options === this._appliedOptions) {
+      return;
+    }
+
+    this._appliedOptions = options;
     this._itemsCollectionCtrl.setOptions([...options]);
     this._applySelectionFromSource();
   }
@@ -394,6 +404,7 @@ export class RCListbox extends LitElement {
    * listbox.appendOption({ value: 'cherry', label: 'Cherry' });
    */
   appendOption(option: ListboxOption): void {
+    this._appliedOptions = null;
     this._itemsCollectionCtrl.appendOption(option);
   }
 
