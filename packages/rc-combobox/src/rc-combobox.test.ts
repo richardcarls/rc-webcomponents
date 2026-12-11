@@ -1,5 +1,6 @@
 import { html } from 'lit';
 import { expect, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-lit';
 
 import { registerMessages } from '@rcarls/rc-common';
@@ -1227,4 +1228,30 @@ test('dialog mode makes the whole field the focusable combobox', async () => {
   $trigger.focus();
 
   expect(($host.renderRoot as ShadowRoot).activeElement).toBe($trigger);
+});
+
+test('a tapped popover option refocuses the input without reopening the list', async () => {
+  const screen = render(makeCombobox());
+  const $host = await getHost(screen);
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#trigger')!;
+
+  $input.focus();
+  await $host.updateComplete;
+
+  expect($host.open).toBe(true);
+
+  const $banana = $host.renderRoot
+    .querySelector('rc-listbox')!
+    .querySelector<HTMLElement>('[data-value="banana"]')!;
+
+  await userEvent.click($banana);
+  await $host.updateComplete;
+
+  await new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 50))),
+  );
+
+  expect($host.value).toBe('banana');
+  expect(($host.renderRoot as ShadowRoot).activeElement).toBe($input);
+  expect($host.open).toBe(false);
 });

@@ -420,6 +420,25 @@ export class RCSelect extends LitElement {
     disabled: () => !this.open || this._activePopupMode === 'dialog',
   });
 
+  /** Set when a pointer or click activates a popover option; TalkBack taps arrive as clicks. */
+  protected _pointerActivation = false;
+
+  /**
+   * Capture listener on the popover listbox, so it runs before the option is activated. Keyboard
+   * activation dispatches an untrusted `pointerdown`, which doesn't count.
+   */
+  protected readonly _onListboxPointer = {
+    handleEvent: (e: Event) => {
+      if (e.isTrusted) {
+        this._pointerActivation = true;
+      }
+    },
+    capture: true,
+  };
+
+  /** True from a `_refocusTrigger()` blur until the trigger has focus again. */
+  protected _refocusingTrigger = false;
+
   protected _popoverCtrl = new PopoverController(this, {
     element: () => this._$listbox ?? null,
     // Android Back closes the open list instead of leaving the page.
@@ -1291,6 +1310,9 @@ export class RCSelect extends LitElement {
 
     const { optionValue, value, selected } = detail;
     const activatedValue = optionValue ?? (Array.isArray(value) ? value.at(-1) : value);
+    const pointerActivation = this._pointerActivation;
+
+    this._pointerActivation = false;
 
     if (!activatedValue) {
       return;
@@ -1338,6 +1360,10 @@ export class RCSelect extends LitElement {
 
       if (selected) {
         this.closePopup();
+
+        if (pointerActivation) {
+          this._refocusTrigger();
+        }
       }
     }
 
@@ -1701,6 +1727,36 @@ export class RCSelect extends LitElement {
   }
 
   /** Toggles the popup open or closed on trigger click. */
+  /**
+   * TalkBack follows focus changes. The trigger kept focus while an option was tapped, so when the
+   * list hides, TalkBack's focus falls to a container. A blur, then focus two frames later, gives it
+   * a change to follow; a refocus in the same task is merged away.
+   */
+  protected _refocusTrigger(): void {
+    const $trigger = this._$trigger;
+
+    if (!$trigger || (this.renderRoot as ShadowRoot).activeElement !== $trigger) {
+      return;
+    }
+
+    this._refocusingTrigger = true;
+    $trigger.blur();
+
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        // Leave focus alone if the user moved it meanwhile.
+        const active = document.activeElement;
+
+        if (this.isConnected && !this.open && (!active || active === document.body)) {
+          $trigger.focus({ preventScroll: true });
+        }
+
+        // Cleared after focusing, so a combobox input doesn't reopen its list on this focus.
+        this._refocusingTrigger = false;
+      }),
+    );
+  }
+
   protected _handleTriggerClick() {
     if (this.open) {
       this.closePopup();
@@ -1875,6 +1931,8 @@ export class RCSelect extends LitElement {
         popover="manual"
         ?multiple=${this.multiple}
         checkmark
+        @pointerdown=${this._onListboxPointer}
+        @click=${this._onListboxPointer}
         @rc-listbox-change=${this._handleListboxChange}
       ></rc-listbox>
 

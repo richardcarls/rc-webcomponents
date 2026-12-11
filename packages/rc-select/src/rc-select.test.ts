@@ -1,4 +1,5 @@
 import { test, expect, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-lit';
 import { html } from 'lit';
 
@@ -1916,4 +1917,59 @@ test('a close request such as Android Back closes the popover list', async () =>
   } finally {
     global.CloseWatcher = original;
   }
+});
+
+const twoFrames = () =>
+  new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+test('a tapped option refocuses the trigger so a screen reader follows it back', async () => {
+  const screen = render(makeSelect());
+  const host = await getHost(screen);
+  const $trigger = host.renderRoot.querySelector<HTMLElement>('#trigger')!;
+  const focusEvents: string[] = [];
+
+  $trigger.addEventListener('blur', () => focusEvents.push('blur'));
+  $trigger.addEventListener('focus', () => focusEvents.push('focus'));
+  $trigger.focus();
+  focusEvents.length = 0;
+  host.openPopup();
+  await host.updateComplete;
+
+  const $banana = host.renderRoot
+    .querySelector('rc-listbox')!
+    .querySelector<HTMLElement>('[data-value="banana"]')!;
+
+  await userEvent.click($banana);
+  await host.updateComplete;
+
+  expect(host.open).toBe(false);
+
+  await twoFrames();
+  await twoFrames();
+
+  expect(focusEvents).toEqual(['blur', 'focus']);
+  expect((host.renderRoot as ShadowRoot).activeElement).toBe($trigger);
+});
+
+test('a keyboard selection keeps focus on the trigger without a refocus', async () => {
+  const screen = render(makeSelect());
+  const host = await getHost(screen);
+  const $trigger = host.renderRoot.querySelector<HTMLElement>('#trigger')!;
+  const focusEvents: string[] = [];
+
+  $trigger.focus();
+  $trigger.addEventListener('blur', () => focusEvents.push('blur'));
+  $trigger.addEventListener('focus', () => focusEvents.push('focus'));
+
+  for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) {
+    $trigger.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    await host.updateComplete;
+  }
+
+  expect(host.open).toBe(false);
+
+  await twoFrames();
+  await twoFrames();
+
+  expect(focusEvents).toEqual([]);
 });

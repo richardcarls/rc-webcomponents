@@ -258,7 +258,12 @@ export class RCCombobox extends RCSelect {
   }
 
   private _handleInputFocus() {
-    if (this.popupMode === 'popover' && !this.open && !this._closingPopup) {
+    if (
+      this.popupMode === 'popover' &&
+      !this.open &&
+      !this._closingPopup &&
+      !this._refocusingTrigger
+    ) {
       this.openPopup();
     }
   }
@@ -808,6 +813,8 @@ export class RCCombobox extends RCSelect {
         checkmark
         .filterStrategy=${this.filterStrategy}
         .options=${this._options}
+        @pointerdown=${this._onListboxPointer}
+        @click=${this._onListboxPointer}
         @rc-listbox-change=${this._handleListboxChange}
       ></rc-listbox>
 
