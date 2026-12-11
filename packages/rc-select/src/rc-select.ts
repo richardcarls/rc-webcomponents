@@ -727,10 +727,16 @@ export class RCSelect extends LitElement {
   };
 
   /**
-   * Suppress the native `<select>`'s default click action
+   * Suppress the native `<select>`'s default click action. The hidden select is clicked when its
+   * `<label for>` is activated, by a tap or a screen reader, so focus the enhanced control as a
+   * native label would.
    */
   protected _onNativeSelectClick = (e: Event) => {
     e.preventDefault();
+
+    if (!this.disabled) {
+      this.focus();
+    }
   };
 
   /**

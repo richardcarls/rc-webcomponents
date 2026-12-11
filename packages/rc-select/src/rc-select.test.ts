@@ -2005,3 +2005,24 @@ test('dialog mode announces an option cleared by a tap on the focused listbox', 
 
   expect(host.selectedValues).toEqual(['apple']);
 });
+
+test('activating the native select label focuses the enhanced trigger', async () => {
+  const screen = render(html`
+    <label for="label-fruit">Fruit</label>
+    <rc-select>
+      <select id="label-fruit">
+        <option value="apple">Apple</option>
+        <option value="banana">Banana</option>
+      </select>
+    </rc-select>
+  `);
+  const host = await getHost(screen);
+
+  screen.container.querySelector<HTMLLabelElement>('label')!.click();
+
+  expect((host.renderRoot as ShadowRoot).activeElement).toBe(
+    host.renderRoot.querySelector('#trigger'),
+  );
+
+  expect(host.open).toBe(false);
+});
