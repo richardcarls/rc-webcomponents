@@ -397,6 +397,7 @@ export class RCListbox extends LitElement {
     this._appliedOptions = options;
     this._itemsCollectionCtrl.setOptions([...options]);
     this._applySelectionFromSource();
+    this.requestUpdate();
   }
 
   /**

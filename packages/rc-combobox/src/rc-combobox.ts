@@ -232,6 +232,10 @@ export class RCCombobox extends RCSelect {
     this._$listbox?.setCreateOption(null);
     this._closingPopup = true;
 
+    if (this._activePopupMode === 'popover') {
+      this._syncInputToSelection();
+    }
+
     super.closePopup(_returnFocus);
 
     // Deferred past any native focus-return from hidePopover() in Firefox
@@ -526,9 +530,9 @@ export class RCCombobox extends RCSelect {
 
       case 'Tab':
         if (this.open && this._activePopupMode === 'popover') {
-          const $first = this._$listbox?.navigableItems[0];
+          const $first = this._filterQuery ? this._$listbox?.navigableItems[0] : undefined;
 
-          if ($first) {
+          if ($first && (this.multiple || $first.getAttribute('aria-selected') !== 'true')) {
             $first.dispatchEvent(
               new PointerEvent('pointerdown', { bubbles: true, cancelable: true }),
             );
@@ -541,12 +545,6 @@ export class RCCombobox extends RCSelect {
 
       case 'Escape':
         e.preventDefault();
-        this._filterText = '';
-
-        if (this._$filterInput) {
-          this._$filterInput.value = '';
-        }
-
         this.closePopup();
         break;
 
@@ -699,6 +697,9 @@ export class RCCombobox extends RCSelect {
         checkmark
         .options=${this._options}
         .filterStrategy=${this.filterStrategy}
+        @pointerdown=${this._onListboxPointer}
+        @pointerup=${this._onListboxPointer}
+        @click=${this._onListboxPointer}
         @rc-listbox-change=${this._handleListboxChange}
       ></rc-listbox>
     `;
@@ -814,6 +815,7 @@ export class RCCombobox extends RCSelect {
         .filterStrategy=${this.filterStrategy}
         .options=${this._options}
         @pointerdown=${this._onListboxPointer}
+        @pointerup=${this._onListboxPointer}
         @click=${this._onListboxPointer}
         @rc-listbox-change=${this._handleListboxChange}
       ></rc-listbox>

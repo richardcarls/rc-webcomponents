@@ -5,6 +5,7 @@ import {
   ActiveDescendantController,
   AnchorController,
   bidiIsolate,
+  DEFAULT_INTERACTIVE_SELECTOR,
   FormResetController,
   LiveAnnouncer,
   MessagesController,
@@ -420,18 +421,15 @@ export class RCSelect extends LitElement {
     disabled: () => !this.open || this._activePopupMode === 'dialog',
   });
 
-  /** Set when a pointer or click activates a popover option; TalkBack taps arrive as clicks. */
-  protected _pointerActivation = false;
+  private _listboxPointerEvent: Event | undefined;
 
   /**
-   * Capture listener on the popover listbox, so it runs before the option is activated. Keyboard
-   * activation dispatches an untrusted `pointerdown`, which doesn't count.
+   * Captures the event whose dispatch can activate an option. Mouse, touch, and assistive
+   * technology activate on pointerdown, pointerup, and click respectively.
    */
   protected readonly _onListboxPointer = {
     handleEvent: (e: Event) => {
-      if (e.isTrusted) {
-        this._pointerActivation = true;
-      }
+      this._listboxPointerEvent = e.isTrusted ? e : undefined;
     },
     capture: true,
   };
@@ -450,11 +448,15 @@ export class RCSelect extends LitElement {
     return this._$trigger ?? null;
   }
 
+  private _labelClickRoot: Node | undefined;
+
   override connectedCallback() {
     super.connectedCallback();
 
     document.addEventListener('click', this._onDocClick, { capture: true });
     document.addEventListener('keydown', this._onDocKeyDown, { capture: true });
+    this._labelClickRoot = this.getRootNode();
+    this._labelClickRoot.addEventListener('click', this._onGuardedLabelClick);
 
     // Reconnect keeps the same select (NativeChildController only re-fires on
     // identity change), so re-attach form listeners directly.
@@ -473,6 +475,10 @@ export class RCSelect extends LitElement {
     document.removeEventListener('keydown', this._onDocKeyDown, {
       capture: true,
     });
+
+    this._labelClickRoot?.removeEventListener('click', this._onGuardedLabelClick);
+    this._labelClickRoot = undefined;
+    this._listboxPointerEvent = undefined;
 
     this._mutationObserver?.disconnect();
     this._labelObserver?.disconnect();
@@ -736,6 +742,33 @@ export class RCSelect extends LitElement {
 
     if (!this.disabled) {
       this.focus();
+    }
+  };
+
+  /** A guarded native select is disabled, so its label cannot forward a click to it. */
+  private readonly _onGuardedLabelClick = (e: Event): void => {
+    const $select = this._$selectRef?.deref();
+
+    if (!this._pickerGuardActive || !$select || this.disabled || e.defaultPrevented) {
+      return;
+    }
+
+    for (const entry of e.composedPath()) {
+      if (entry instanceof HTMLLabelElement) {
+        if (entry.control === $select) {
+          e.preventDefault();
+          this.focus();
+        }
+
+        return;
+      }
+
+      if (
+        entry === this ||
+        (entry instanceof Element && entry.matches(DEFAULT_INTERACTIVE_SELECTOR))
+      ) {
+        return;
+      }
     }
   };
 
@@ -1307,6 +1340,12 @@ export class RCSelect extends LitElement {
    */
   protected _handleListboxChange(e: CustomEvent) {
     const detail = e.detail as RCListboxChangeEvent;
+    const source = this._listboxPointerEvent;
+    // The change is synchronous with the source event. Ignored clicks and canceled
+    // gestures have finished dispatching by the time a keyboard change arrives.
+    const pointerActivation = source !== undefined && source.eventPhase !== Event.NONE;
+
+    this._listboxPointerEvent = undefined;
 
     if (detail.reason === 'action') {
       e.stopPropagation();
@@ -1316,9 +1355,6 @@ export class RCSelect extends LitElement {
 
     const { optionValue, value, selected } = detail;
     const activatedValue = optionValue ?? (Array.isArray(value) ? value.at(-1) : value);
-    const pointerActivation = this._pointerActivation;
-
-    this._pointerActivation = false;
 
     if (!activatedValue) {
       return;
@@ -1865,6 +1901,7 @@ export class RCSelect extends LitElement {
         checkmark
         .options=${this._options}
         @pointerdown=${this._onListboxPointer}
+        @pointerup=${this._onListboxPointer}
         @click=${this._onListboxPointer}
         @rc-listbox-change=${this._handleListboxChange}
       ></rc-listbox>
@@ -1944,6 +1981,7 @@ export class RCSelect extends LitElement {
         ?multiple=${this.multiple}
         checkmark
         @pointerdown=${this._onListboxPointer}
+        @pointerup=${this._onListboxPointer}
         @click=${this._onListboxPointer}
         @rc-listbox-change=${this._handleListboxChange}
       ></rc-listbox>
