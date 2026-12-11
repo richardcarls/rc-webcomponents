@@ -55,6 +55,8 @@ test('options are wrapped in a <ul role="presentation">', async () => {
 
   expect($ul).not.toBeNull();
   expect($ul?.getAttribute('role')).toBe('presentation');
+
+  await expect.element(screen.getByRole('option', { name: 'Banana' })).toBeInTheDocument();
 });
 
 test('has no automated accessibility violations', async () => {
@@ -85,6 +87,25 @@ test('bootstraps from pre-rendered <ul>/<li> children', async () => {
   expect($opts).toHaveLength(2);
   expect($opts[0].getAttribute('data-value')).toBe('apple');
   expect($opts[1].getAttribute('data-value')).toBe('banana');
+  await expect.element(screen.getByRole('option', { name: 'Banana' })).toBeInTheDocument();
+});
+
+test('activates options on a click without pointer events', async () => {
+  const screen = render(html`<rc-listbox aria-label="Fruit"></rc-listbox>`);
+  const $listbox = (await screen.getByRole('listbox').element()) as RCListbox;
+  const handler = vi.fn();
+
+  $listbox.options = OPTIONS;
+  $listbox.addEventListener('rc-listbox-change', handler);
+
+  const $banana = (await screen.getByRole('option', { name: 'Banana' }).element()) as HTMLElement;
+  const $cherry = (await screen.getByRole('option', { name: 'Cherry' }).element()) as HTMLElement;
+
+  $banana.click();
+  $cherry.click();
+
+  expect($listbox.selectedValues).toEqual(['banana']);
+  expect(handler).toHaveBeenCalledOnce();
 });
 
 test('options setter replaces pre-rendered DOM', async () => {

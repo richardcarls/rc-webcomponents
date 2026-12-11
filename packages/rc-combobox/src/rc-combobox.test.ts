@@ -758,7 +758,7 @@ const touchEvent = ($target: Element, type: string, clientX = 0, clientY = 0) =>
   });
 };
 
-const click = () => new MouseEvent('click', { bubbles: true, cancelable: true });
+const touchClick = () => new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
 
 async function openWithOptions(opts?: Parameters<typeof makeCombobox>[0]) {
   const screen = render(makeCombobox(opts));
@@ -784,7 +784,7 @@ test('touch tap the browser cancels (pointercancel + touchend + click) still sel
   $apple.dispatchEvent(touchPointer('pointerdown'));
   $apple.dispatchEvent(touchPointer('pointercancel'));
   $apple.dispatchEvent(touchEvent($apple, 'touchend'));
-  $apple.dispatchEvent(click());
+  $apple.dispatchEvent(touchClick());
   await $host.updateComplete;
 
   expect($host.selectedValues).toEqual(['apple']);
@@ -802,7 +802,7 @@ test('touch scroll the browser cancels (no click) does not select', async () => 
   expect($host.selectedValues).toEqual([]);
 
   // A later click elsewhere must not resurrect the canceled touch.
-  $banana.dispatchEvent(click());
+  $banana.dispatchEvent(touchClick());
   await $host.updateComplete;
 
   expect($host.selectedValues).toEqual([]);
@@ -814,21 +814,20 @@ test('canceled touch that then scrolls past the tap threshold ignores a click on
   $apple.dispatchEvent(touchPointer('pointerdown', 10, 10));
   $apple.dispatchEvent(touchPointer('pointercancel', 10, 10));
   $apple.dispatchEvent(touchEvent($apple, 'touchmove', 10, 40));
-  $apple.dispatchEvent(click());
+  $apple.dispatchEvent(touchClick());
   await $host.updateComplete;
 
   expect($host.selectedValues).toEqual([]);
 });
 
 test('delayed click on the same option after a canceled touch ends does not select', async () => {
-  // e.g. a screen reader activation, which sends click without pointer events.
   const { $host, $apple } = await openWithOptions();
 
   $apple.dispatchEvent(touchPointer('pointerdown'));
   $apple.dispatchEvent(touchPointer('pointercancel'));
   $apple.dispatchEvent(touchEvent($apple, 'touchend'));
   await new Promise((resolve) => setTimeout(resolve, 650));
-  $apple.dispatchEvent(click());
+  $apple.dispatchEvent(touchClick());
   await $host.updateComplete;
 
   expect($host.selectedValues).toEqual([]);
@@ -847,7 +846,7 @@ test('touch tap with pointerup is not activated twice by the follow-up click', a
 
   $option.dispatchEvent(touchPointer('pointerdown'));
   $option.dispatchEvent(touchPointer('pointerup'));
-  $option.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  $option.dispatchEvent(touchClick());
   await $host.updateComplete;
 
   expect($host.selectedValues).toEqual(['apple']);

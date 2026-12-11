@@ -331,7 +331,6 @@ export class ItemsCollectionController implements ReactiveController {
     }
 
     ul.setAttribute('role', 'presentation');
-    ul.setAttribute('aria-hidden', 'true');
     this._ul = ul;
 
     return ul;
@@ -346,7 +345,6 @@ export class ItemsCollectionController implements ReactiveController {
 
     this._ul = ul;
     ul.setAttribute('role', 'presentation');
-    ul.setAttribute('aria-hidden', 'true');
 
     const liElements = Array.from(ul.querySelectorAll<HTMLLIElement>(':scope > li'));
 
@@ -541,7 +539,7 @@ export class ItemsCollectionController implements ReactiveController {
   }
 
   /**
-   * Claims a pointer event as an option activation: stops it from continuing
+   * Claims an event as an option activation: stops it from continuing
    * to bubble/compose past this point (left unstopped, a composed event can
    * still be observed by ancestors outside this component — e.g. a <label>
    * wrapping an unrelated sibling control — and be reinterpreted as an
@@ -678,12 +676,14 @@ export class ItemsCollectionController implements ReactiveController {
 
     this._canceledTouch = null;
 
+    const li = this._resolveOptionLi(e.target as Element | null);
+
+    // Assistive technology can activate an option with a click alone.
     if (
-      canceled &&
-      e.timeStamp <= canceled.expiresAt &&
-      this._resolveOptionLi(e.target as Element | null) === canceled.li
+      li &&
+      ((e as MouseEvent).detail === 0 || (canceled?.li === li && e.timeStamp <= canceled.expiresAt))
     ) {
-      this._activateLi(canceled.li, e);
+      this._activateLi(li, e);
     }
   };
 }
