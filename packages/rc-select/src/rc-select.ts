@@ -6,6 +6,7 @@ import {
   AnchorController,
   bidiIsolate,
   FormResetController,
+  LiveAnnouncer,
   MessagesController,
   PopoverController,
   inlineArrowKeys,
@@ -84,6 +85,10 @@ export interface RCSelectMessages {
   done: string;
   /** Accessible name of the leading dialog cancel action. */
   cancel: string;
+  /** Status spoken when an option is selected in an open multiple-select popup. */
+  optionSelected: (label: string) => string;
+  /** Status spoken when an option is deselected in an open multiple-select popup. */
+  optionNotSelected: (label: string) => string;
 }
 
 export const DEFAULT_SELECT_MESSAGES: Readonly<RCSelectMessages> = Object.freeze({
@@ -95,6 +100,8 @@ export const DEFAULT_SELECT_MESSAGES: Readonly<RCSelectMessages> = Object.freeze
     `${bidiIsolate(first)}, +${numberFormat(locale, { useGrouping: false }).format(more)} more`,
   done: 'Done',
   cancel: 'Cancel',
+  optionSelected: (label: string) => `${bidiIsolate(label)}, selected`,
+  optionNotSelected: (label: string) => `${bidiIsolate(label)}, not selected`,
 });
 
 declare module '@rcarls/rc-common' {
@@ -217,6 +224,15 @@ export class RCSelect extends LitElement {
 
   private readonly _messages = new MessagesController(this, 'rc-select', DEFAULT_SELECT_MESSAGES, {
     overrides: () => this.messages,
+  });
+
+  // The open modal popup makes everything outside it inert, the page's body included.
+  private readonly _announcer = new LiveAnnouncer(this, {
+    root: () => {
+      const $dialog = this.renderRoot?.querySelector<HTMLDialogElement>('#dialog');
+
+      return $dialog?.open ? $dialog : null;
+    },
   });
 
   /** The resolved built-in text. Subclasses with more text resolve their own scope. */
@@ -404,7 +420,30 @@ export class RCSelect extends LitElement {
     disabled: () => !this.open || this._activePopupMode === 'dialog',
   });
 
-  protected _popoverCtrl = new PopoverController(this, { element: () => this._$listbox ?? null });
+  /** Set when a pointer or click activates a popover option; TalkBack taps arrive as clicks. */
+  protected _pointerActivation = false;
+
+  /**
+   * Capture listener on the popover listbox, so it runs before the option is activated. Keyboard
+   * activation dispatches an untrusted `pointerdown`, which doesn't count.
+   */
+  protected readonly _onListboxPointer = {
+    handleEvent: (e: Event) => {
+      if (e.isTrusted) {
+        this._pointerActivation = true;
+      }
+    },
+    capture: true,
+  };
+
+  /** True from a `_refocusTrigger()` blur until the trigger has focus again. */
+  protected _refocusingTrigger = false;
+
+  protected _popoverCtrl = new PopoverController(this, {
+    element: () => this._$listbox ?? null,
+    // Android Back closes the open list instead of leaving the page.
+    onCloseRequest: () => this.closePopup(),
+  });
 
   /** Element that owns `aria-activedescendant` for the currently rendered popup. */
   protected get _$activeDescendantHost(): HTMLElement | null {
@@ -438,6 +477,7 @@ export class RCSelect extends LitElement {
     this._mutationObserver?.disconnect();
     this._labelObserver?.disconnect();
     this._syncFormListeners(null);
+    this._announcer.dispose();
   }
 
   override willUpdate(changed: PropertyValues): void {
@@ -687,10 +727,16 @@ export class RCSelect extends LitElement {
   };
 
   /**
-   * Suppress the native `<select>`'s default click action
+   * Suppress the native `<select>`'s default click action. The hidden select is clicked when its
+   * `<label for>` is activated, by a tap or a screen reader, so focus the enhanced control as a
+   * native label would.
    */
   protected _onNativeSelectClick = (e: Event) => {
     e.preventDefault();
+
+    if (!this.disabled) {
+      this.focus();
+    }
   };
 
   /**
@@ -1270,6 +1316,9 @@ export class RCSelect extends LitElement {
 
     const { optionValue, value, selected } = detail;
     const activatedValue = optionValue ?? (Array.isArray(value) ? value.at(-1) : value);
+    const pointerActivation = this._pointerActivation;
+
+    this._pointerActivation = false;
 
     if (!activatedValue) {
       return;
@@ -1294,6 +1343,15 @@ export class RCSelect extends LitElement {
       this._$listbox.setSelectedValues([...next]);
       this.requestUpdate();
 
+      // A focused listbox speaks its option states to keyboard users, and a search field before it
+      // doesn't. After a tap TalkBack speaks "selected" but not its removal, so announce both.
+      if (
+        pointerActivation ||
+        (this.renderRoot as ShadowRoot).activeElement?.getAttribute('role') !== 'listbox'
+      ) {
+        this._announceSelection(activatedValue, selected);
+      }
+
       return;
     }
 
@@ -1312,13 +1370,35 @@ export class RCSelect extends LitElement {
 
       if (selected) {
         this.closePopup();
+
+        if (pointerActivation) {
+          this._refocusTrigger();
+        }
       }
     }
 
     this._selectionInitialized = true;
     this._syncNativeSelect(true);
     this._$listbox.setSelectedValues(this.selectedValues);
+
+    if (this.multiple && this.open) {
+      // Focus stays on the trigger, and TalkBack doesn't speak a state change on the
+      // active descendant, even when it is pointed at again.
+      this._announceSelection(activatedValue, selected);
+    }
+
     this._dispatchChange();
+  }
+
+  /** Speaks a selection change that moves no focus onto the changed option. */
+  private _announceSelection(value: string, selected: boolean) {
+    const label = this._options.find((option) => option.value === value)?.label;
+
+    if (label) {
+      this._announcer.announce(
+        selected ? this._text.optionSelected(label) : this._text.optionNotSelected(label),
+      );
+    }
   }
 
   /** Removes a single value from `_selectedValues`, syncs the listbox and native select, and dispatches `rc-select-change`. */
@@ -1326,6 +1406,8 @@ export class RCSelect extends LitElement {
     const next = new Set(this._selectedValues);
 
     next.delete(value);
+    // Removing a chip moves focus to a neighbour, which says nothing about the removal.
+    this._announceSelection(value, false);
 
     this._selectedValues = next;
     this._$listbox.setSelectedValues([...next]);
@@ -1655,6 +1737,36 @@ export class RCSelect extends LitElement {
   }
 
   /** Toggles the popup open or closed on trigger click. */
+  /**
+   * TalkBack follows focus changes. The trigger kept focus while an option was tapped, so when the
+   * list hides, TalkBack's focus falls to a container. A blur, then focus two frames later, gives it
+   * a change to follow; a refocus in the same task is merged away.
+   */
+  protected _refocusTrigger(): void {
+    const $trigger = this._$trigger;
+
+    if (!$trigger || (this.renderRoot as ShadowRoot).activeElement !== $trigger) {
+      return;
+    }
+
+    this._refocusingTrigger = true;
+    $trigger.blur();
+
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        // Leave focus alone if the user moved it meanwhile.
+        const active = document.activeElement;
+
+        if (this.isConnected && !this.open && (!active || active === document.body)) {
+          $trigger.focus({ preventScroll: true });
+        }
+
+        // Cleared after focusing, so a combobox input doesn't reopen its list on this focus.
+        this._refocusingTrigger = false;
+      }),
+    );
+  }
+
   protected _handleTriggerClick() {
     if (this.open) {
       this.closePopup();
@@ -1752,6 +1864,8 @@ export class RCSelect extends LitElement {
         ?multiple=${this.multiple}
         checkmark
         .options=${this._options}
+        @pointerdown=${this._onListboxPointer}
+        @click=${this._onListboxPointer}
         @rc-listbox-change=${this._handleListboxChange}
       ></rc-listbox>
     `;
@@ -1829,6 +1943,8 @@ export class RCSelect extends LitElement {
         popover="manual"
         ?multiple=${this.multiple}
         checkmark
+        @pointerdown=${this._onListboxPointer}
+        @click=${this._onListboxPointer}
         @rc-listbox-change=${this._handleListboxChange}
       ></rc-listbox>
 

@@ -284,6 +284,9 @@ export class RCListbox extends LitElement {
 
   private _createText: string | null = null;
 
+  /** The array last applied through `options`, until `appendOption` changes the list. */
+  private _appliedOptions: ListboxOption[] | null = null;
+
   private readonly _messages = new MessagesController(
     this,
     'rc-listbox',
@@ -321,6 +324,7 @@ export class RCListbox extends LitElement {
     RCListbox._ensureBaseStyles(this.getRootNode() as Document | ShadowRoot);
 
     this.addEventListener('keydown', this._onKeydown);
+    this.addEventListener('focus', this._onFocus);
     this.addEventListener('blur', this._onBlur);
   }
 
@@ -328,6 +332,7 @@ export class RCListbox extends LitElement {
     super.disconnectedCallback();
 
     this.removeEventListener('keydown', this._onKeydown);
+    this.removeEventListener('focus', this._onFocus);
     this.removeEventListener('blur', this._onBlur);
   }
 
@@ -383,6 +388,13 @@ export class RCListbox extends LitElement {
    * ];
    */
   set options(options: ListboxOption[]) {
+    // A template binding re-assigns the same array on every host render. Rebuilding
+    // would replace each option element and detach a host's active descendant.
+    if (options === this._appliedOptions) {
+      return;
+    }
+
+    this._appliedOptions = options;
     this._itemsCollectionCtrl.setOptions([...options]);
     this._applySelectionFromSource();
   }
@@ -394,6 +406,7 @@ export class RCListbox extends LitElement {
    * listbox.appendOption({ value: 'cherry', label: 'Cherry' });
    */
   appendOption(option: ListboxOption): void {
+    this._appliedOptions = null;
     this._itemsCollectionCtrl.appendOption(option);
   }
 
@@ -513,6 +526,25 @@ export class RCListbox extends LitElement {
       label === null ? undefined : this._messages.value.create(label.trim()),
     );
   }
+
+  /**
+   * Makes the first selected option active when the listbox gains focus with none, or the first
+   * option when nothing is selected, as the APG listbox pattern describes. A screen reader then
+   * reads the selection on arrival, however focus got here.
+   */
+  protected _onFocus = (): void => {
+    if (this._activeDescendantCtrl.activeItem) {
+      return;
+    }
+
+    const $selected = this.navigableItems.find((el) => el.getAttribute('aria-selected') === 'true');
+
+    if ($selected) {
+      this._activeDescendantCtrl.navigateToItem($selected);
+    } else {
+      this._activeDescendantCtrl.navigateToFirst();
+    }
+  };
 
   /** Clears the active descendant when focus leaves the listbox. */
   protected _onBlur = (): void => {

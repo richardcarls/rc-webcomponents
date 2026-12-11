@@ -1,5 +1,6 @@
 import { html } from 'lit';
 import { expect, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-lit';
 
 import { registerMessages } from '@rcarls/rc-common';
@@ -758,7 +759,7 @@ const touchEvent = ($target: Element, type: string, clientX = 0, clientY = 0) =>
   });
 };
 
-const click = () => new MouseEvent('click', { bubbles: true, cancelable: true });
+const touchClick = () => new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
 
 async function openWithOptions(opts?: Parameters<typeof makeCombobox>[0]) {
   const screen = render(makeCombobox(opts));
@@ -784,7 +785,7 @@ test('touch tap the browser cancels (pointercancel + touchend + click) still sel
   $apple.dispatchEvent(touchPointer('pointerdown'));
   $apple.dispatchEvent(touchPointer('pointercancel'));
   $apple.dispatchEvent(touchEvent($apple, 'touchend'));
-  $apple.dispatchEvent(click());
+  $apple.dispatchEvent(touchClick());
   await $host.updateComplete;
 
   expect($host.selectedValues).toEqual(['apple']);
@@ -802,7 +803,7 @@ test('touch scroll the browser cancels (no click) does not select', async () => 
   expect($host.selectedValues).toEqual([]);
 
   // A later click elsewhere must not resurrect the canceled touch.
-  $banana.dispatchEvent(click());
+  $banana.dispatchEvent(touchClick());
   await $host.updateComplete;
 
   expect($host.selectedValues).toEqual([]);
@@ -814,21 +815,20 @@ test('canceled touch that then scrolls past the tap threshold ignores a click on
   $apple.dispatchEvent(touchPointer('pointerdown', 10, 10));
   $apple.dispatchEvent(touchPointer('pointercancel', 10, 10));
   $apple.dispatchEvent(touchEvent($apple, 'touchmove', 10, 40));
-  $apple.dispatchEvent(click());
+  $apple.dispatchEvent(touchClick());
   await $host.updateComplete;
 
   expect($host.selectedValues).toEqual([]);
 });
 
 test('delayed click on the same option after a canceled touch ends does not select', async () => {
-  // e.g. a screen reader activation, which sends click without pointer events.
   const { $host, $apple } = await openWithOptions();
 
   $apple.dispatchEvent(touchPointer('pointerdown'));
   $apple.dispatchEvent(touchPointer('pointercancel'));
   $apple.dispatchEvent(touchEvent($apple, 'touchend'));
   await new Promise((resolve) => setTimeout(resolve, 650));
-  $apple.dispatchEvent(click());
+  $apple.dispatchEvent(touchClick());
   await $host.updateComplete;
 
   expect($host.selectedValues).toEqual([]);
@@ -847,7 +847,7 @@ test('touch tap with pointerup is not activated twice by the follow-up click', a
 
   $option.dispatchEvent(touchPointer('pointerdown'));
   $option.dispatchEvent(touchPointer('pointerup'));
-  $option.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  $option.dispatchEvent(touchClick());
   await $host.updateComplete;
 
   expect($host.selectedValues).toEqual(['apple']);
@@ -1105,4 +1105,168 @@ test('a native reset restores the selected label and preserves the wrapping name
 
   await vi.waitFor(() => expect($input.value).toBe('Apple'));
   expect($input.getAttribute('aria-label')).toBe('Fruit');
+});
+
+test('the input shows a native default selection on first render', async () => {
+  const screen = render(html`
+    <rc-combobox allow-create>
+      <select aria-label="Fruit" name="fruit">
+        <option value="apple" selected>Apple</option>
+        <option value="banana">Banana</option>
+        <option value="cherry" disabled>Cherry</option>
+      </select>
+    </rc-combobox>
+  `);
+  const $host = await getHost(screen);
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#trigger')!;
+
+  await vi.waitFor(() => expect($input.value).toBe('Apple'));
+});
+
+test('Enter selects the active option after a filtered render rebuilds nothing', async () => {
+  const screen = render(makeCombobox({ allowCreate: true }));
+  const $host = await getHost(screen);
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#trigger')!;
+  const $listbox = $host.renderRoot.querySelector('rc-listbox')!;
+  const $banana = $listbox.querySelector<HTMLElement>('[data-value="banana"]')!;
+
+  $input.focus();
+  $input.value = 'Ban';
+  $input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+  await $host.updateComplete;
+  await $listbox.updateComplete;
+
+  // The host re-render re-assigns the same options array to the listbox.
+  expect($listbox.querySelector('[data-value="banana"]')).toBe($banana);
+  expect($input.getAttribute('aria-activedescendant')).toBe($banana.id);
+
+  $input.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+  );
+
+  await $host.updateComplete;
+
+  expect($host.value).toBe('banana');
+  expect($host.open).toBe(false);
+  expect($input.value).toBe('Banana');
+});
+
+test('dialog mode announces a staged option chosen from the search field', async () => {
+  const screen = render(makeCombobox({ popupMode: 'dialog' }));
+  const $host = await getHost(screen);
+
+  $host.openPopup();
+
+  await vi.waitFor(() => {
+    expect($host.renderRoot.querySelector<HTMLDialogElement>('#dialog')?.open).toBe(true);
+  });
+
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#dialog-input')!;
+
+  $input.focus();
+
+  $host.renderRoot
+    .querySelector('#dialog-listbox')!
+    .querySelector<HTMLElement>('[data-value="banana"]')!
+    .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+
+  await $host.updateComplete;
+
+  expect($host.selectedValues).toEqual([]);
+
+  // Outside the open modal dialog, the region would be inert and never spoken.
+  await vi.waitFor(() =>
+    expect(
+      $host.renderRoot.querySelector('#dialog [data-rc-live-announcer]')?.textContent,
+    ).toBe('⁨Banana⁩, selected'),
+  );
+});
+
+for (const popupMode of ['popover', 'dialog'] as const) {
+  test(`${popupMode} mode opens with every option while the input shows the selection`, async () => {
+    const screen = render(html`
+      <rc-combobox popup-mode=${popupMode}>
+        <select aria-label="Fruit" name="fruit">
+          <option value="apple" selected>Apple</option>
+          <option value="banana">Banana</option>
+          <option value="cherry" disabled>Cherry</option>
+        </select>
+      </rc-combobox>
+    `);
+    const $host = await getHost(screen);
+
+    await vi.waitFor(() => expect($host.value).toBe('apple'));
+
+    $host.openPopup();
+    await $host.updateComplete;
+
+    const dialog = popupMode === 'dialog';
+    const $input = $host.renderRoot.querySelector<HTMLInputElement>(
+      dialog ? '#dialog-input' : '#trigger',
+    )!;
+    const $listbox = $host.renderRoot.querySelector(dialog ? '#dialog-listbox' : 'rc-listbox')!;
+
+    await vi.waitFor(() => {
+      expect($input.value).toBe('Apple');
+      expect($listbox.querySelector<HTMLElement>('[data-value="banana"]')!.hidden).toBe(false);
+    });
+
+    expect($listbox.querySelector<HTMLElement>('[data-value="cherry"]')!.hidden).toBe(false);
+  });
+}
+
+test('dialog mode makes the whole field the focusable combobox', async () => {
+  const screen = render(makeCombobox({ popupMode: 'dialog' }));
+  const $host = await getHost(screen);
+  const $trigger = $host.renderRoot.querySelector<HTMLElement>('[role="combobox"]')!;
+
+  // Themes style the field through the anchor part, so the control and the field are one box.
+  expect($trigger.id).toBe('trigger');
+  expect($trigger.getAttribute('part')).toBe('anchor');
+  expect($trigger.contains($host.renderRoot.querySelector('#toggle'))).toBe(true);
+
+  $trigger.focus();
+
+  expect(($host.renderRoot as ShadowRoot).activeElement).toBe($trigger);
+});
+
+test('a tapped popover option refocuses the input without reopening the list', async () => {
+  const screen = render(makeCombobox());
+  const $host = await getHost(screen);
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#trigger')!;
+
+  $input.focus();
+  await $host.updateComplete;
+
+  expect($host.open).toBe(true);
+
+  const $banana = $host.renderRoot
+    .querySelector('rc-listbox')!
+    .querySelector<HTMLElement>('[data-value="banana"]')!;
+
+  await userEvent.click($banana);
+  await $host.updateComplete;
+
+  await new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 50))),
+  );
+
+  expect($host.value).toBe('banana');
+  expect(($host.renderRoot as ShadowRoot).activeElement).toBe($input);
+  expect($host.open).toBe(false);
+});
+
+test('the popover input box clears its text but stays inside the field', async () => {
+  const screen = render(makeCombobox());
+  const $host = await getHost(screen);
+  const $anchor = $host.renderRoot.querySelector<HTMLElement>('#anchor')!;
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#trigger')!;
+  const style = getComputedStyle($input);
+  const anchor = $anchor.getBoundingClientRect();
+  const input = $input.getBoundingClientRect();
+
+  expect(parseFloat(style.paddingBlockStart)).toBeGreaterThan(0);
+  expect(parseFloat(style.marginBlockStart)).toBeCloseTo(-parseFloat(style.paddingBlockStart), 3);
+  expect(input.top).toBeGreaterThan(anchor.top);
+  expect(input.bottom).toBeLessThan(anchor.bottom);
 });

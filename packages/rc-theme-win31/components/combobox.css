@@ -25,6 +25,7 @@
 
   :where(.rc-theme-win31, :host(.rc-theme-win31)) rc-combobox::part(input),
   :where(.rc-theme-win31, :host(.rc-theme-win31)) rc-combobox > input {
+    margin-block: 0;
     padding-block: var(--win31-padding-block);
     padding-inline: var(--win31-padding-inline) calc(18 * var(--win31-unit));
     color: var(--win31-color-field-text);

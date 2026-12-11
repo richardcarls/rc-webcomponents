@@ -75,8 +75,13 @@ export class ActiveDescendantController implements ReactiveController {
     this.clear();
   }
 
-  /** The currently active item, or `null` when cleared. */
+  /**
+   * The currently active item, or `null` when cleared. When the list replaced the active
+   * element, the item with the same `id` takes its place.
+   */
   get activeItem(): Element | null {
+    this._resolveReplacedItem();
+
     return this._activeItem;
   }
 
@@ -90,6 +95,8 @@ export class ActiveDescendantController implements ReactiveController {
    * skipping any items for which `isSkipped` returns true.
    */
   navigate(delta: 1 | -1): void {
+    this._resolveReplacedItem();
+
     const items = this._opts.items();
 
     if (items.length === 0) {
@@ -181,6 +188,27 @@ export class ActiveDescendantController implements ReactiveController {
 
     if (host) {
       host.removeAttribute('aria-activedescendant');
+    }
+  }
+
+  private _resolveReplacedItem(): void {
+    const item = this._activeItem;
+
+    if (!item || item.isConnected) {
+      return;
+    }
+
+    const items = this._opts.items();
+    const index = item.id ? items.findIndex((el) => el.id === item.id) : -1;
+
+    const replacement = index >= 0 ? items[index] : undefined;
+
+    if (replacement && !this._isSkipped(replacement)) {
+      this._activeItem = replacement;
+      this._activeIndex = index;
+      replacement.setAttribute('data-rc-active', '');
+    } else {
+      this.clear();
     }
   }
 

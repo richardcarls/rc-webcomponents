@@ -1,4 +1,5 @@
 import { test, expect, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-lit';
 import { html } from 'lit';
 
@@ -627,6 +628,41 @@ test('multiple: popup stays open after selecting an option', async () => {
   expect(host.open).toBe(true);
 });
 
+test('multiple: Space announces the toggled state of the active option', async () => {
+  const screen = render(makeSelect({ multiple: true }));
+  const host = await getHost(screen);
+  const $trigger = getTrigger(host);
+  const $listbox = host.renderRoot.querySelector('rc-listbox')!;
+  const $banana = $listbox.querySelector<HTMLElement>('[data-value="banana"]')!;
+  const press = (key: string) =>
+    $trigger.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+  $trigger.focus();
+  host.openPopup();
+  await host.updateComplete;
+
+  while ($trigger.getAttribute('aria-activedescendant') !== $banana.id) {
+    press('ArrowDown');
+    await host.updateComplete;
+  }
+
+  const status = () => document.querySelector('[data-rc-live-announcer]')?.textContent;
+
+  press(' ');
+  await host.updateComplete;
+
+  expect(host.open).toBe(true);
+  expect($banana.getAttribute('aria-selected')).toBe('true');
+  await vi.waitFor(() => expect(status()).toBe('⁨Banana⁩, selected'));
+
+  press(' ');
+  await host.updateComplete;
+
+  expect($banana.getAttribute('aria-selected')).toBe('false');
+  await vi.waitFor(() => expect(status()).toBe('⁨Banana⁩, not selected'));
+  expect($trigger.getAttribute('aria-activedescendant')).toBe($banana.id);
+});
+
 test('multiple: rc-select-change detail.value is an array', async () => {
   const screen = render(makeSelect({ multiple: true }));
   const host = await getHost(screen);
@@ -751,6 +787,12 @@ test('multiple: chip remove button click removes the value', async () => {
 
   expect(host['_selectedValues'].has('apple')).toBe(false);
   expect(host.renderRoot.querySelectorAll('[part~="chip"]')).toHaveLength(0);
+
+  await vi.waitFor(() =>
+    expect(document.querySelector('[data-rc-live-announcer]')?.textContent).toBe(
+      '⁨Apple⁩, not selected',
+    ),
+  );
 });
 
 test('display="compact" shows summary text instead of chips', async () => {
@@ -1831,4 +1873,156 @@ test('a reset button adopts the native selection after the default action', asyn
   await vi.waitFor(() => expect($host.value).toEqual(['apple']));
   expect(new FormData($form).getAll('fruit')).toEqual(['apple']);
   expect(change).not.toHaveBeenCalled();
+});
+
+test('a close request such as Android Back closes the popover list', async () => {
+  const watchers: { onclose: (() => void) | null; destroyed: boolean }[] = [];
+  const global = globalThis as { CloseWatcher?: unknown };
+  const original = global.CloseWatcher;
+
+  global.CloseWatcher = class {
+    onclose: (() => void) | null = null;
+    destroyed = false;
+
+    constructor() {
+      watchers.push(this);
+    }
+
+    destroy() {
+      this.destroyed = true;
+    }
+  };
+
+  try {
+    const screen = render(makeSelect());
+    const host = await getHost(screen);
+    const $trigger = host.renderRoot.querySelector<HTMLElement>('#trigger')!;
+
+    host.openPopup();
+
+    expect(watchers).toHaveLength(1);
+
+    watchers[0].onclose?.();
+    await host.updateComplete;
+
+    expect(host.open).toBe(false);
+    expect((host.renderRoot as ShadowRoot).activeElement).toBe($trigger);
+
+    // Closing any other way releases the watcher, so Back can navigate again.
+    host.openPopup();
+    host.closePopup();
+
+    expect(watchers).toHaveLength(2);
+    expect(watchers[1].destroyed).toBe(true);
+  } finally {
+    global.CloseWatcher = original;
+  }
+});
+
+const twoFrames = () =>
+  new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+test('a tapped option refocuses the trigger so a screen reader follows it back', async () => {
+  const screen = render(makeSelect());
+  const host = await getHost(screen);
+  const $trigger = host.renderRoot.querySelector<HTMLElement>('#trigger')!;
+  const focusEvents: string[] = [];
+
+  $trigger.addEventListener('blur', () => focusEvents.push('blur'));
+  $trigger.addEventListener('focus', () => focusEvents.push('focus'));
+  $trigger.focus();
+  focusEvents.length = 0;
+  host.openPopup();
+  await host.updateComplete;
+
+  const $banana = host.renderRoot
+    .querySelector('rc-listbox')!
+    .querySelector<HTMLElement>('[data-value="banana"]')!;
+
+  await userEvent.click($banana);
+  await host.updateComplete;
+
+  expect(host.open).toBe(false);
+
+  await twoFrames();
+  await twoFrames();
+
+  expect(focusEvents).toEqual(['blur', 'focus']);
+  expect((host.renderRoot as ShadowRoot).activeElement).toBe($trigger);
+});
+
+test('a keyboard selection keeps focus on the trigger without a refocus', async () => {
+  const screen = render(makeSelect());
+  const host = await getHost(screen);
+  const $trigger = host.renderRoot.querySelector<HTMLElement>('#trigger')!;
+  const focusEvents: string[] = [];
+
+  $trigger.focus();
+  $trigger.addEventListener('blur', () => focusEvents.push('blur'));
+  $trigger.addEventListener('focus', () => focusEvents.push('focus'));
+
+  for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) {
+    $trigger.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    await host.updateComplete;
+  }
+
+  expect(host.open).toBe(false);
+
+  await twoFrames();
+  await twoFrames();
+
+  expect(focusEvents).toEqual([]);
+});
+
+test('dialog mode announces an option cleared by a tap on the focused listbox', async () => {
+  const screen = render(html`
+    <rc-select popup-mode="dialog">
+      <select aria-label="Fruit" multiple>
+        <option value="apple" selected>Apple</option>
+        <option value="banana">Banana</option>
+      </select>
+    </rc-select>
+  `);
+  const host = await getHost(screen);
+
+  host.openPopup();
+
+  await vi.waitFor(() => {
+    expect(host.renderRoot.querySelector<HTMLDialogElement>('#dialog')?.open).toBe(true);
+  });
+
+  const $listbox = host.renderRoot.querySelector<HTMLElement>('#dialog-listbox')!;
+
+  expect((host.renderRoot as ShadowRoot).activeElement).toBe($listbox);
+
+  await userEvent.click($listbox.querySelector<HTMLElement>('[data-value="apple"]')!);
+
+  await vi.waitFor(() =>
+    expect(host.renderRoot.querySelector('#dialog [data-rc-live-announcer]')?.textContent).toBe(
+      '⁨Apple⁩, not selected',
+    ),
+  );
+
+  expect(host.selectedValues).toEqual(['apple']);
+});
+
+test('activating the native select label focuses the enhanced trigger', async () => {
+  const screen = render(html`
+    <label for="label-fruit">Fruit</label>
+    <rc-select>
+      <select id="label-fruit">
+        <option value="apple">Apple</option>
+        <option value="banana">Banana</option>
+      </select>
+    </rc-select>
+  `);
+  const host = await getHost(screen);
+
+  screen.container.querySelector<HTMLLabelElement>('label')!.click();
+
+  expect((host.renderRoot as ShadowRoot).activeElement).toBe(
+    host.renderRoot.querySelector('#trigger'),
+  );
+
+  expect(host.open).toBe(false);
 });
