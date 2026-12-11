@@ -137,6 +137,20 @@ const comboboxStylesBase = css`
     cursor: text;
   }
 
+  /*
+   * The input is the combobox, so focus outlines and screen reader bounds use its box. Pad it
+   * into half the field's block padding, and pull the margin back, so the box clears the text
+   * without moving or resizing anything.
+   */
+  input#trigger {
+    --_input-inset-block: calc(
+      var(--rc-combobox-padding-block, ${rcToken('--rc-control-padding-block')}) / 2
+    );
+
+    padding-block: var(--_input-inset-block);
+    margin-block: calc(-1 * var(--_input-inset-block));
+  }
+
   input#trigger::placeholder,
   [part~='dialog-input']::placeholder {
     color: ${rcToken('--rc-text-disabled')};

@@ -1255,3 +1255,18 @@ test('a tapped popover option refocuses the input without reopening the list', a
   expect(($host.renderRoot as ShadowRoot).activeElement).toBe($input);
   expect($host.open).toBe(false);
 });
+
+test('the popover input box clears its text but stays inside the field', async () => {
+  const screen = render(makeCombobox());
+  const $host = await getHost(screen);
+  const $anchor = $host.renderRoot.querySelector<HTMLElement>('#anchor')!;
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#trigger')!;
+  const style = getComputedStyle($input);
+  const anchor = $anchor.getBoundingClientRect();
+  const input = $input.getBoundingClientRect();
+
+  expect(parseFloat(style.paddingBlockStart)).toBeGreaterThan(0);
+  expect(parseFloat(style.marginBlockStart)).toBeCloseTo(-parseFloat(style.paddingBlockStart), 3);
+  expect(input.top).toBeGreaterThan(anchor.top);
+  expect(input.bottom).toBeLessThan(anchor.bottom);
+});
