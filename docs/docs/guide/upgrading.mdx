@@ -7,6 +7,99 @@ description: 'Breaking changes between releases and how to migrate.'
 
 Each section lists the breaking changes in one release and what replaces them.
 
+## 0.8 migration
+
+Upgrade the component packages, framework adapters, and themes together.
+Search application styles, templates, and type imports for the old names below.
+The package changelogs cover behavior changes for each component.
+
+### Computed state and reflected defaults
+
+| Component | Before | After |
+| --- | --- | --- |
+| App bar | `[data-scrolled]`, `[data-collapsed]`, `[data-hidden]` | `:state(scrolled)`, `:state(collapsed)`, `:state(hidden)` |
+| Adaptive menu | `[data-overflow]` | `:state(overflow)` |
+| Field | `[data-focused]`, `[data-populated]`, `[data-disabled]`, `[data-readonly]`, `[data-invalid]`, `[data-multiline]` | The corresponding `:state()` selector |
+| Field label, group, and control | `[data-has-label]`, `[data-group]`, `[data-control-provider]` | `:has(> [slot='label'])`, `:has(> fieldset)`, `:has(> :is([data-rc-field-control], rc-select, rc-combobox, rc-textarea))` |
+| Required or invalid field | `[data-required]`, `[data-validation-attempted]` | `:has(:required)`, `:has(:user-invalid)` |
+| Textarea | `[data-readonly]` | `:state(readonly)` |
+| List and list item | `[data-reordering]`, `[data-dragging]`, `[data-rc-list-position]` | `:state(reordering)`, `:state(dragging)`, `:state(first)`, `:state(middle)`, `:state(last)`, or `:state(only)` |
+| Slider, range slider, and progress | State attributes on the `root` part | Pair host attributes with the part, for example `rc-slider[disabled]::part(root)` |
+| Transfer list | State attributes on panels and root | Use the parts `empty`, `has-selection`, `can-move-up`, and `can-move-down`, for example `::part(selected-panel empty)` |
+
+Default property values can leave their host attributes absent. Match the
+non-default case explicitly, or use a default selector such as
+`rc-toolbar:not([orientation='vertical'])`. Read segmented-button `value` and
+menu-button and FAB-menu `placement` from their properties. The corresponding
+attributes still accept input. Use `:focus-visible` in place of the
+`keyInteraction` directive and its `data-interaction-mode` selector.
+
+### Markup and themes
+
+| Before | After |
+| --- | --- |
+| Adaptive-menu `data-priority`, active-row `data-active`, carousel `data-clone` | `data-rc-action-priority`, `data-rc-active`, `data-rc-clone` |
+| Component-specific icon markers, including `data-rc-list-leading` on icons | `data-rc-icon`, or `data-rc-icon="selected"` for a selected icon. On a navigation-rail toggle, selected means expanded. |
+| Component-specific label and group-label markers | `data-rc-label`. Put menu trailing content after the label. |
+| `data-rc-list-supporting` | A direct `<small>` child |
+| Menu shortcut marker | A `<kbd>` element |
+| `data-rc-material-rich-tooltip` | `class="rc-popover--rich"` |
+| `data-rc-win31-default` and `data-rc-win31-toggle` | `class="rc-button--default"` and `class="rc-switch--toggle"` |
+| Material `data-tone="danger"` | `data-rc-tone="error"` |
+| `data-rc-view-transition` | Set `view-transition-name` directly |
+| `data-rc-scroller-span="fullbleed"` | Place the child across the scroller grid with `grid-column: fullbleed` |
+
+Theme icon boxes now reserve space and constrain their contents. For an icon
+that needs independent sizing, remove its marker or override the component's
+icon-size token. Rename `--rc-combobox-toggle-size` to
+`--rc-combobox-toggle-icon-size` and `--rc-adaptive-menu-icon-size` to
+`--rc-adaptive-menu-overflow-icon-size`. Give `--rc-chip-remove-icon-size` a
+length, such as `1.125rem`. Carousel and page-turner icons have separate
+navigation icon size tokens.
+
+The shared token contract now supplies matching defaults with and without
+`base.css`. If app CSS reads a derived token such as `--rc-border`,
+`--rc-control-radius`, or `--rc-popup-radius`, declare it in the app's theme or
+add a fallback at the consumption site.
+
+### Layout and overlays
+
+- Card body padding applies to the body grid. Give any child with its own
+  background or border the padding it needs and tune `--rc-card-body-gap`
+  for spacing between children. The CSS-only card uses the same gap token.
+  An empty body now takes no space.
+- Put box styles and sizing on the native `<dialog>` inside `rc-dialog` or
+  `rc-bottom-sheet`. The hosts use `display: contents`. Subclasses that
+  returned a template from `render()` should supply content inside the
+  authored dialog.
+- Activating a bottom-sheet resize handle steps the sheet. React to
+  `rc-bottom-sheet-snap` with `trigger: 'activate'`, or cancel the native
+  click if the application owns stepping. A sheet with one snap point can
+  expand to its natural height. Use `resize="none"` to keep it fixed.
+- Use `hide-toolbar` in place of setting the Markdown editor's `toolbar`
+  property to false. The editor toolbar now has a shadow root. Move old
+  descendant styling to the `--rc-markdown-editor-toolbar-*` properties.
+  Provide `createIcon` or `renderButton` for textarea line-action icons.
+
+### JavaScript and type imports
+
+- Keep native selects and ranges in the markup. Give a select an explicitly
+  selected option or set `defaultValue` for an initial choice. A browser's
+  implicit first-option choice can be ignored on upgrade. Check submitted
+  values and reset behavior. For ranges, read the value after native clamping
+  and stepping.
+- Import element, option, value, and event types from the component packages
+  or aggregate component subpaths. The generated React and Solid JSX
+  modules supply JSX declarations. For example, import `RCSelect` and
+  `RCSelectChangeEvent` from `@rcarls/rc-webcomponents/rc-select` in place of
+  `RCSelectRef` and `RCSelectChangeDetail` from a framework typings module.
+- Rename `RcMarkdownEditor`, `RcEditorToolbar`, `RcMessageCatalog`, and
+  `RcMessageCatalogInput` to their `RC`-prefixed equivalents, including
+  module augmentations.
+- Construct `LiveAnnouncer` with the component host. To choose a mount
+  explicitly, pass `{ root: () => $root }` as the second argument. The
+  default resolves the open dialog, popover, or current document body.
+
 ## 0.7 styling migration
 
 Version 0.7 removes compatibility aliases and accepts the following breaking
