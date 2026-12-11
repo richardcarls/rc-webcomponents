@@ -1213,3 +1213,18 @@ for (const popupMode of ['popover', 'dialog'] as const) {
     expect($listbox.querySelector<HTMLElement>('[data-value="cherry"]')!.hidden).toBe(false);
   });
 }
+
+test('dialog mode makes the whole field the focusable combobox', async () => {
+  const screen = render(makeCombobox({ popupMode: 'dialog' }));
+  const $host = await getHost(screen);
+  const $trigger = $host.renderRoot.querySelector<HTMLElement>('[role="combobox"]')!;
+
+  // Themes style the field through the anchor part, so the control and the field are one box.
+  expect($trigger.id).toBe('trigger');
+  expect($trigger.getAttribute('part')).toBe('anchor');
+  expect($trigger.contains($host.renderRoot.querySelector('#toggle'))).toBe(true);
+
+  $trigger.focus();
+
+  expect(($host.renderRoot as ShadowRoot).activeElement).toBe($trigger);
+});

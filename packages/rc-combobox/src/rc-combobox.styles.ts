@@ -7,7 +7,7 @@ const comboboxStylesBase = css`
     display: inline-block;
   }
 
-  #anchor {
+  [part='anchor'] {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -42,6 +42,12 @@ const comboboxStylesBase = css`
     flex-wrap: wrap;
     align-items: center;
     gap: var(--rc-combobox-gap, ${rcToken('--rc-control-gap')});
+    min-inline-size: 0;
+  }
+
+  /* Dialog mode's value text, which sits where the popover mode's input does. */
+  .dialog-anchor [part='input'] {
+    flex: 1;
     min-inline-size: 0;
   }
 
@@ -118,7 +124,7 @@ const comboboxStylesBase = css`
     pointer-events: none;
   }
 
-  #trigger,
+  input#trigger,
   [part~='dialog-input'] {
     flex: 1;
     min-width: 0;
@@ -131,7 +137,7 @@ const comboboxStylesBase = css`
     cursor: text;
   }
 
-  #trigger::placeholder,
+  input#trigger::placeholder,
   [part~='dialog-input']::placeholder {
     color: ${rcToken('--rc-text-disabled')};
   }
