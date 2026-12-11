@@ -1973,3 +1973,35 @@ test('a keyboard selection keeps focus on the trigger without a refocus', async 
 
   expect(focusEvents).toEqual([]);
 });
+
+test('dialog mode announces an option cleared by a tap on the focused listbox', async () => {
+  const screen = render(html`
+    <rc-select popup-mode="dialog">
+      <select aria-label="Fruit" multiple>
+        <option value="apple" selected>Apple</option>
+        <option value="banana">Banana</option>
+      </select>
+    </rc-select>
+  `);
+  const host = await getHost(screen);
+
+  host.openPopup();
+
+  await vi.waitFor(() => {
+    expect(host.renderRoot.querySelector<HTMLDialogElement>('#dialog')?.open).toBe(true);
+  });
+
+  const $listbox = host.renderRoot.querySelector<HTMLElement>('#dialog-listbox')!;
+
+  expect((host.renderRoot as ShadowRoot).activeElement).toBe($listbox);
+
+  await userEvent.click($listbox.querySelector<HTMLElement>('[data-value="apple"]')!);
+
+  await vi.waitFor(() =>
+    expect(host.renderRoot.querySelector('#dialog [data-rc-live-announcer]')?.textContent).toBe(
+      '⁨Apple⁩, not selected',
+    ),
+  );
+
+  expect(host.selectedValues).toEqual(['apple']);
+});

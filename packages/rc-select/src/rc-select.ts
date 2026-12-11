@@ -1337,8 +1337,12 @@ export class RCSelect extends LitElement {
       this._$listbox.setSelectedValues([...next]);
       this.requestUpdate();
 
-      // A focused listbox speaks its own option states; a search field before it doesn't.
-      if ((this.renderRoot as ShadowRoot).activeElement?.getAttribute('role') !== 'listbox') {
+      // A focused listbox speaks its option states to keyboard users, and a search field before it
+      // doesn't. After a tap TalkBack speaks "selected" but not its removal, so announce both.
+      if (
+        pointerActivation ||
+        (this.renderRoot as ShadowRoot).activeElement?.getAttribute('role') !== 'listbox'
+      ) {
         this._announceSelection(activatedValue, selected);
       }
 
@@ -1854,6 +1858,8 @@ export class RCSelect extends LitElement {
         ?multiple=${this.multiple}
         checkmark
         .options=${this._options}
+        @pointerdown=${this._onListboxPointer}
+        @click=${this._onListboxPointer}
         @rc-listbox-change=${this._handleListboxChange}
       ></rc-listbox>
     `;
