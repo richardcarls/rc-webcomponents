@@ -2033,6 +2033,52 @@ export class RCSelect extends LitElement {
     `;
   }
 
+  /** Removes a chip's value when its button is activated, then keeps focus in the control. */
+  private _handleChipRemove(event: Event, value: string, pending: boolean): void {
+    event.stopPropagation();
+
+    const $chip = event.currentTarget as HTMLElement;
+    const $group = $chip.parentElement;
+    const index = $group ? [...$group.children].indexOf($chip) : -1;
+
+    pending ? this._removePendingValue(value) : this._removeValue(value);
+    void this.updateComplete.then(() => this._focusAfterChipRemoval($group, index, pending));
+  }
+
+  /**
+   * Chips render by position, so the removed value's button survives unless it was the last
+   * one. When that button held focus, focus falls to the page and a screen reader follows it.
+   * Focus the chip now at its position, the one before it, or the field the chips belong to.
+   */
+  private _focusAfterChipRemoval($group: Element | null, index: number, pending: boolean): void {
+    const root = this.renderRoot as ShadowRoot;
+    const active = document.activeElement;
+
+    if (!this.isConnected || root.activeElement || (active && active !== document.body)) {
+      return;
+    }
+
+    const $buttons = $group?.isConnected
+      ? [...$group.querySelectorAll<HTMLButtonElement>('rc-chip > button[part~="chip"]')]
+      : [];
+    const $neighbour = $buttons[Math.min(index, $buttons.length - 1)];
+
+    if ($neighbour) {
+      $neighbour.focus();
+
+      return;
+    }
+
+    const $field = pending
+      ? root.querySelector<HTMLElement>('#dialog-input, #dialog-listbox')
+      : this._$trigger;
+
+    // A combobox input opens its list on focus; this focus only returns it.
+    this._refocusingTrigger = true;
+    $field?.focus({ preventScroll: true });
+    this._refocusingTrigger = false;
+  }
+
   /** Renders selected values as removable input chips inside the shared chip-group layout. */
   protected _renderChips(values: Iterable<string> = this._selectedValues, pending = false) {
     const text = this._text;
@@ -2048,10 +2094,7 @@ export class RCSelect extends LitElement {
               variant="input"
               removable
               data-value=${value}
-              @rc-chip-remove=${(event: Event) => {
-                event.stopPropagation();
-                pending ? this._removePendingValue(value) : this._removeValue(value);
-              }}
+              @rc-chip-remove=${(event: Event) => this._handleChipRemove(event, value, pending)}
             >
               <button
                 type="button"
