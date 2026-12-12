@@ -148,7 +148,9 @@ declare module '@rcarls/rc-common' {
  * @fires rc-select-close - When the popup closes.
  *
  * @csspart anchor - The flex container wrapping chips and trigger.
- * @csspart trigger - The combobox trigger element (div).
+ * @csspart trigger - The field box: the combobox trigger in popover mode; in dialog mode, the
+ *   box holding the chips and `trigger-button`. Style focus with `:focus-within`.
+ * @csspart trigger-button - Dialog mode's trigger button, beside any chips in the field.
  * @csspart chips - The chips group container (when multiple).
  * @csspart chip - Individual chip (when multiple).
  * @csspart chip-created - A chip whose option is `created`, alongside `chip`.
@@ -1670,11 +1672,16 @@ export class RCSelect extends LitElement {
 
   /** Text shown in the trigger's value-display area; returns placeholder when chips are active or nothing is selected. */
   protected get _displayLabel(): string {
-    if (this._selectedValues.size === 0) {
+    if (this._effectiveDisplay === 'chips' && this.multiple) {
       return this.placeholder;
     }
 
-    if (this._effectiveDisplay === 'chips' && this.multiple) {
+    return this._valueSummary;
+  }
+
+  /** The selection as text: the placeholder, one label, or "First, +N more". */
+  protected get _valueSummary(): string {
+    if (this._selectedValues.size === 0) {
       return this.placeholder;
     }
 
@@ -2120,10 +2127,80 @@ export class RCSelect extends LitElement {
     `;
   }
 
+  /**
+   * Hidden name parts for a dialog-mode button trigger. A button has no separate value, so
+   * `aria-labelledby` names it with the field label followed by the selection summary.
+   */
+  protected _renderTriggerName() {
+    return html`<span id="trigger-name" hidden>${this._accessibleName}</span
+      ><span id="trigger-value" hidden>${this._valueSummary}</span>`;
+  }
+
+  /** `aria-labelledby` for a dialog-mode button trigger; see `_renderTriggerName`. */
+  protected get _triggerLabelledBy(): string {
+    return this._accessibleName ? 'trigger-name trigger-value' : 'trigger-value';
+  }
+
+  protected _renderToggleIndicator() {
+    return html`
+      <span part="toggle-indicator" aria-hidden="true">
+        <slot name="toggle-indicator">
+          <svg
+            viewBox="-3.8 -5.8 17.6 17.6"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <polyline points="1,1 5,5 9,1" />
+          </svg>
+        </slot>
+      </span>
+    `;
+  }
+
+  /** A click on the dialog-mode field, outside its chips, opens the dialog. */
+  private _handleFieldClick(e: MouseEvent): void {
+    if ((e.target as Element).closest('[part~="chip"]')) {
+      return;
+    }
+
+    this._handleTriggerClick();
+  }
+
   protected _renderAnchor() {
     const showChips =
       this.multiple && this._effectiveDisplay === 'chips' && this._selectedValues.size > 0;
     const dialogMode = this._presentedPopupMode === 'dialog';
+
+    if (dialogMode) {
+      // A modal dialog opener is a button. Chips hold their own remove buttons, which can't
+      // nest in it, so the field box holds both side by side.
+      return html`
+        <div id="anchor" part="anchor">
+          <div id="field" part="trigger" @click=${this._handleFieldClick}>
+            ${showChips ? this._renderChips() : nothing}
+
+            <button
+              id="trigger"
+              part="trigger-button"
+              type="button"
+              ?disabled=${this.disabled}
+              aria-haspopup="dialog"
+              aria-expanded=${this.open ? 'true' : 'false'}
+              aria-controls="dialog"
+              aria-labelledby=${this._triggerLabelledBy}
+              @keydown=${this._handleTriggerKeyDown}
+            >
+              ${this._renderTriggerName()}
+              <span part="value-display">${this._displayLabel}</span>
+              ${this._renderToggleIndicator()}
+            </button>
+          </div>
+        </div>
+      `;
+    }
 
     return html`
       <div id="anchor" part="anchor">
@@ -2132,9 +2209,9 @@ export class RCSelect extends LitElement {
           part="trigger"
           role="combobox"
           tabindex=${this.disabled ? '-1' : '0'}
-          aria-haspopup=${dialogMode ? 'dialog' : 'listbox'}
+          aria-haspopup="listbox"
           aria-expanded=${this.open ? 'true' : 'false'}
-          aria-controls=${dialogMode ? 'dialog' : 'listbox'}
+          aria-controls="listbox"
           aria-disabled=${this.disabled ? 'true' : 'false'}
           aria-required=${this.required ? 'true' : 'false'}
           @click=${this._handleTriggerClick}
@@ -2144,20 +2221,7 @@ export class RCSelect extends LitElement {
 
           <span part="value-display">${this._displayLabel}</span>
 
-          <span part="toggle-indicator" aria-hidden="true">
-            <slot name="toggle-indicator">
-              <svg
-                viewBox="-3.8 -5.8 17.6 17.6"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <polyline points="1,1 5,5 9,1" />
-              </svg>
-            </slot>
-          </span>
+          ${this._renderToggleIndicator()}
         </div>
       </div>
     `;

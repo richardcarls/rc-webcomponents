@@ -2228,3 +2228,36 @@ test('an explicit popover warns once in development; auto does not', async () =>
     warn.mockRestore();
   }
 });
+
+test('dialog mode opens from a button beside the chips, named by label and value', async () => {
+  const screen = render(makeSelect({ popupMode: 'dialog', multiple: true }));
+  const host = await getHost(screen);
+
+  host.display = 'chips';
+  host.value = ['apple', 'banana'];
+  await host.updateComplete;
+
+  const $trigger = getTrigger(host);
+  const $field = host.renderRoot.querySelector<HTMLElement>('[part="trigger"]')!;
+  const root = host.renderRoot as ShadowRoot;
+  const name = ($trigger.getAttribute('aria-labelledby') ?? '')
+    .split(' ')
+    .map((id) => root.getElementById(id)?.textContent?.trim())
+    .join(' ')
+    .replace(/[\u2066-\u2069]/g, '');
+
+  expect($trigger.localName).toBe('button');
+  expect($trigger.getAttribute('part')).toBe('trigger-button');
+  expect($field.contains($trigger)).toBe(true);
+  expect(name).toBe('Fruit Apple, +1 more');
+
+  const $chips = $field.querySelectorAll('[part~="chip"]');
+
+  expect($chips).toHaveLength(2);
+  expect([...$chips].some(($chip) => $trigger.contains($chip))).toBe(false);
+
+  // A click on the field's own padding opens the dialog too.
+  $field.click();
+
+  await vi.waitFor(() => expect(host.open).toBe(true));
+});

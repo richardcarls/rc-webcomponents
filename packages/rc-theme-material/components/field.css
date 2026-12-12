@@ -186,7 +186,7 @@
     > rc-select::part(trigger):hover,
   :where(.rc-theme-material, :host(.rc-theme-material))
     rc-field
-    > rc-select::part(trigger):focus-visible,
+    > rc-select::part(trigger):focus-within,
   :where(.rc-theme-material, :host(.rc-theme-material))
     rc-field
     > rc-select::part(trigger)[aria-expanded='true'] {

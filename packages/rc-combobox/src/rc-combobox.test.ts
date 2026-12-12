@@ -1283,20 +1283,57 @@ for (const popupMode of ['popover', 'dialog'] as const) {
   });
 }
 
-test('dialog mode makes the whole field the focusable combobox', async () => {
+/** The text an `aria-labelledby` list names an element with. */
+function labelledByText($el: Element): string {
+  const root = $el.getRootNode() as ShadowRoot;
+
+  return ($el.getAttribute('aria-labelledby') ?? '')
+    .split(' ')
+    .map((id) => root.getElementById(id)?.textContent?.trim())
+    .join(' ')
+    .replace(/[\u2066-\u2069]/g, '');
+}
+
+test('dialog mode opens from a button named by the label and the value', async () => {
   const screen = render(makeCombobox({ popupMode: 'dialog' }));
   const $host = await getHost(screen);
-  const $trigger = $host.renderRoot.querySelector<HTMLElement>('[role="combobox"]')!;
+  const $trigger = $host.renderRoot.querySelector<HTMLElement>('#trigger')!;
 
-  // Themes style the field through the anchor part, so the control and the field are one box.
-  expect($trigger.id).toBe('trigger');
-  expect($trigger.getAttribute('part')).toBe('anchor');
-  expect($trigger.contains($host.renderRoot.querySelector('#toggle'))).toBe(true);
+  expect($trigger.localName).toBe('button');
+  expect($trigger.getAttribute('aria-haspopup')).toBe('dialog');
+  expect($trigger.closest('[part="anchor"]')).not.toBeNull();
+  expect(labelledByText($trigger)).toBe('Fruit Search...');
+
+  $host.value = 'apple';
+  await $host.updateComplete;
+
+  expect(labelledByText($trigger)).toBe('Fruit Apple');
 
   $trigger.focus();
 
   expect(($host.renderRoot as ShadowRoot).activeElement).toBe($trigger);
 });
+
+test.for(['chips', 'compact'] as const)(
+  'dialog mode keeps chips beside the trigger button with display=%s',
+  async (display) => {
+    const screen = render(makeCombobox({ popupMode: 'dialog', multiple: true }));
+    const $host = await getHost(screen);
+
+    $host.display = display;
+    $host.value = ['apple', 'banana'];
+    await $host.updateComplete;
+
+    const $trigger = $host.renderRoot.querySelector<HTMLElement>('#trigger')!;
+    const $chips = $host.renderRoot
+      .querySelector('[part="anchor"]')!
+      .querySelectorAll('[part~="chip"]');
+
+    expect($chips).toHaveLength(display === 'chips' ? 2 : 0);
+    expect([...$chips].some(($chip) => $trigger.contains($chip))).toBe(false);
+    expect(labelledByText($trigger)).toBe('Fruit Apple, +1 more');
+  },
+);
 
 test('a tapped popover option refocuses the input without reopening the list', async () => {
   const screen = render(makeCombobox());

@@ -45,10 +45,15 @@ const comboboxStylesBase = css`
     min-inline-size: 0;
   }
 
-  /* Dialog mode's value text, which sits where the popover mode's input does. */
+  /* Dialog mode's trigger button, which sits where the popover mode's input does. */
   .dialog-anchor [part='input'] {
+    all: unset;
     flex: 1;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
     min-inline-size: 0;
+    cursor: default;
   }
 
   [part='chips'] {

@@ -14,7 +14,7 @@ const selectStylesBase = css`
     gap: var(--rc-select-gap, ${rcToken('--rc-control-gap')});
   }
 
-  #trigger {
+  [part='trigger'] {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -37,12 +37,24 @@ const selectStylesBase = css`
       border-color ${rcToken('--rc-motion-duration')},
       box-shadow ${rcToken('--rc-motion-duration')};
 
-    /* Keyboard focus indicator */
+    /* Focus ring: the field shows it while the trigger or anything inside it has focus. */
     outline: none;
-    &:focus-visible {
+    &:focus-within {
       outline: ${rcToken('--rc-focus-ring')};
       outline-offset: ${rcToken('--rc-focus-ring-offset')};
     }
+  }
+
+  /* Dialog mode's trigger: an unstyled button filling the field beside any chips. */
+  [part='trigger-button'] {
+    all: unset;
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    align-self: stretch;
+    gap: var(--rc-select-gap, ${rcToken('--rc-control-gap')});
+    min-inline-size: 0;
+    cursor: default;
   }
 
   [part='value-display'] {

@@ -76,8 +76,8 @@ declare module '@rcarls/rc-common' {
  *   The popover dispatches on activation. The dialog stages the option until Done and
  *   discards the draft on dismissal. Call `preventDefault()` to stop insertion.
  *
- * @csspart anchor - Outer container (includes chips + input + toggle). In dialog mode it is
- *   also the focusable combobox.
+ * @csspart anchor - Outer container (includes chips + input + toggle). Style focus with
+ *   `:focus-within`.
  * @csspart chips - The chip group container (multiple mode).
  * @csspart chip - Individual chip (multiple mode).
  * @csspart chip-created - A chip for a new value, alongside `chip`: one the Create action
@@ -85,7 +85,8 @@ declare module '@rcarls/rc-common' {
  * @csspart chip-created-icon - Decorative plus icon before a created chip's label.
  * @csspart chip-label - Text label inside a chip.
  * @csspart chip-remove - Remove button inside a chip.
- * @csspart input - The text input element; in dialog mode, the selected value's text.
+ * @csspart input - The text input element; in dialog mode, the button that opens the dialog
+ *   and shows the selected value's text.
  * @csspart toggle - The chevron toggle button.
  * @csspart listbox - The `<rc-listbox>` popup element.
  * @csspart dialog - Dialog popup surface.
@@ -343,11 +344,6 @@ export class RCCombobox extends RCSelect {
   }
 
   private _handleDialogTriggerKeyDown(e: KeyboardEvent): void {
-    // Chip remove buttons sit inside the trigger; their keys are their own.
-    if (e.target !== e.currentTarget) {
-      return;
-    }
-
     switch (e.key) {
       case ' ':
       case 'Enter':
@@ -742,29 +738,34 @@ export class RCCombobox extends RCSelect {
   }
 
   protected override render() {
-    const showChips = this.multiple && this._selectedValues.size > 0;
     const popupMode = this._presentedPopupMode;
+    // The popover's filter input needs the chips to show the selection; the dialog's
+    // button can summarize it instead, so `display` applies there.
+    const showChips =
+      this.multiple &&
+      this._selectedValues.size > 0 &&
+      (popupMode !== 'dialog' || this._effectiveDisplay === 'chips');
 
     if (popupMode === 'dialog') {
       return html`
-        <!-- The whole field is the control, so focus and screen reader bounds match it. -->
-        <div
-          id="trigger"
-          part="anchor"
-          class="dialog-anchor"
-          role="combobox"
-          tabindex=${this.disabled ? '-1' : '0'}
-          aria-haspopup="dialog"
-          aria-expanded=${this.open ? 'true' : 'false'}
-          aria-controls="dialog"
-          aria-required=${this.required ? 'true' : 'false'}
-          aria-disabled=${this.disabled ? 'true' : 'false'}
-          @click=${this._handleDialogAnchorClick}
-          @keydown=${this._handleDialogTriggerKeyDown}
-        >
+        <!-- A modal dialog opener is a button; chips keep their remove buttons beside it. -->
+        <div part="anchor" class="dialog-anchor" @click=${this._handleDialogAnchorClick}>
           <div class="value">
             ${showChips ? this._renderChips() : nothing}
-            <span part="input">${this._displayLabel}</span>
+
+            <button
+              id="trigger"
+              part="input"
+              type="button"
+              ?disabled=${this.disabled}
+              aria-haspopup="dialog"
+              aria-expanded=${this.open ? 'true' : 'false'}
+              aria-controls="dialog"
+              aria-labelledby=${this._triggerLabelledBy}
+              @keydown=${this._handleDialogTriggerKeyDown}
+            >
+              ${this._renderTriggerName()}${this._displayLabel}
+            </button>
           </div>
 
           <span id="toggle" part="toggle" aria-hidden="true">

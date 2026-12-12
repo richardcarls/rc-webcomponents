@@ -40,7 +40,7 @@
     border-color: color-mix(in srgb, var(--rc-accent, Highlight) 55%, var(--rc-border-color));
   }
 
-  :where(.rc-theme-tailwind, :host(.rc-theme-tailwind)) rc-select::part(trigger):focus-visible,
+  :where(.rc-theme-tailwind, :host(.rc-theme-tailwind)) rc-select::part(trigger):focus-within,
   :where(.rc-theme-tailwind, :host(.rc-theme-tailwind))
     rc-select::part(trigger):is([aria-expanded='true']) {
     outline: var(--rc-focus-ring, 2px solid Highlight);
