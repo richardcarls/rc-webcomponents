@@ -7,6 +7,7 @@ import {
   RCSelect,
   type RCSelectMessages,
   type RCSelectPopupMode,
+  type RCSelectResolvedPopupMode,
 } from '@rcarls/rc-select';
 import type { FilterStrategy, RCListboxChangeEvent } from '@rcarls/rc-listbox';
 
@@ -17,7 +18,8 @@ export interface RCComboboxCreateEvent {
   text: string;
 }
 
-export type RCComboboxPopupMode = RCSelectPopupMode;
+/** `rc-combobox` has no native mode: a native select cannot filter or create options. */
+export type RCComboboxPopupMode = Exclude<RCSelectPopupMode, 'native'>;
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -193,6 +195,35 @@ export class RCCombobox extends RCSelect {
   private _provisionalOptions = new Map<string, { value: string; label: string; created: true }>();
   private _preDialogOptions: typeof this._options | null = null;
 
+  /**
+   * Resolves `auto` to the popover on a fine pointer and to the dialog on a coarse one,
+   * where the full-screen search field leaves room for the keyboard. The editable input
+   * keeps the popover reachable everywhere, so forcing it doesn't warn.
+   */
+  private _warnedNative = false;
+
+  protected override _resolvePopupMode(
+    mode: RCSelectPopupMode,
+    coarse: boolean,
+  ): RCSelectResolvedPopupMode {
+    if (mode === 'native') {
+      if (import.meta.env.DEV && !this._warnedNative) {
+        this._warnedNative = true;
+        console.warn('[rc-combobox] popup-mode="native" is not supported; using "dialog".', this);
+      }
+
+      return 'dialog';
+    }
+
+    if (mode === 'auto') {
+      return coarse ? 'dialog' : 'popover';
+    }
+
+    return mode;
+  }
+
+  protected override _warnExplicitPopover(): void {}
+
   private get _$filterInput(): HTMLInputElement | null {
     if (this._activePopupMode === 'dialog') {
       return this._$dialogInput ?? null;
@@ -263,7 +294,7 @@ export class RCCombobox extends RCSelect {
 
   private _handleInputFocus() {
     if (
-      this.popupMode === 'popover' &&
+      this._resolvedPopupMode === 'popover' &&
       !this.open &&
       !this._closingPopup &&
       !this._refocusingTrigger
@@ -296,7 +327,7 @@ export class RCCombobox extends RCSelect {
     this._$filterInput?.focus();
 
     // Focus opens the list, but an input that already has focus gets no focus event.
-    if (this.popupMode === 'popover' && !this.open && !this._closingPopup) {
+    if (this._resolvedPopupMode === 'popover' && !this.open && !this._closingPopup) {
       this.openPopup();
     }
   }
@@ -712,7 +743,7 @@ export class RCCombobox extends RCSelect {
 
   protected override render() {
     const showChips = this.multiple && this._selectedValues.size > 0;
-    const popupMode = this.open ? this._activePopupMode : this.popupMode;
+    const popupMode = this._presentedPopupMode;
 
     if (popupMode === 'dialog') {
       return html`

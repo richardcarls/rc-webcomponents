@@ -1,11 +1,11 @@
 import { test, expect, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-lit';
-import { html } from 'lit';
+import { html, nothing } from 'lit';
 
 import { registerMessages } from '@rcarls/rc-common';
 import './define.js';
-import type { RCSelect } from './rc-select.js';
+import type { RCSelect, RCSelectPopupMode } from './rc-select.js';
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
 import { expectIconBoxContract } from '../../../test-helpers/icon-slot.js';
 
@@ -13,12 +13,12 @@ function makeSelect(opts?: {
   multiple?: boolean;
   disabled?: boolean;
   placeholder?: string;
-  popupMode?: 'popover' | 'dialog';
+  popupMode?: RCSelectPopupMode;
 }) {
   return html`
     <rc-select
       placeholder=${opts?.placeholder ?? 'Choose...'}
-      popup-mode=${opts?.popupMode ?? 'popover'}
+      popup-mode=${opts?.popupMode ?? nothing}
     >
       <select
         aria-label="Fruit"
@@ -1066,12 +1066,10 @@ test('touch tap selects multiple options and syncs native <select>', async () =>
 });
 
 test('display="auto" resolves to compact on coarse-pointer (touch) devices', async () => {
-  const matchMediaSpy = vi
-    .spyOn(window, 'matchMedia')
-    .mockReturnValue({ matches: true } as unknown as MediaQueryList);
+  const matchMediaSpy = stubPointer(true);
 
   try {
-    const screen = render(makeSelect({ multiple: true }));
+    const screen = render(makeSelect({ multiple: true, popupMode: 'popover' }));
     const host = await getHost(screen);
 
     host.openPopup();
@@ -1098,12 +1096,10 @@ test('display="auto" resolves to compact on coarse-pointer (touch) devices', asy
 });
 
 test('display="auto" resolves to chips on fine-pointer (mouse) devices', async () => {
-  const matchMediaSpy = vi
-    .spyOn(window, 'matchMedia')
-    .mockReturnValue({ matches: false } as unknown as MediaQueryList);
+  const matchMediaSpy = stubPointer(false);
 
   try {
-    const screen = render(makeSelect({ multiple: true }));
+    const screen = render(makeSelect({ multiple: true, popupMode: 'popover' }));
     const host = await getHost(screen);
 
     host.openPopup();
@@ -2095,3 +2091,140 @@ test.for([false, true])(
     expect(host.open).toBe(false);
   },
 );
+
+/** Makes `(pointer: coarse)` match or not; restore with `mockRestore()`. */
+function stubPointer(coarse: boolean) {
+  const matchMedia = window.matchMedia.bind(window);
+
+  return vi.spyOn(window, 'matchMedia').mockImplementation((query: string) =>
+    query === '(pointer: coarse)'
+      ? ({
+          matches: coarse,
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        } as unknown as MediaQueryList)
+      : matchMedia(query),
+  );
+}
+
+test('auto resolves to the popover combobox on a fine pointer', async () => {
+  const pointer = stubPointer(false);
+
+  try {
+    const host = await getHost(render(makeSelect()));
+
+    expect(host.popupMode).toBe('auto');
+    expect(getTrigger(host).getAttribute('role')).toBe('combobox');
+    expect(getTrigger(host).getAttribute('aria-haspopup')).toBe('listbox');
+  } finally {
+    pointer.mockRestore();
+  }
+});
+
+test('auto shows the native select for a single select on a coarse pointer', async () => {
+  const pointer = stubPointer(true);
+
+  try {
+    const screen = render(makeSelect());
+    const host = await getHost(screen);
+    const select = screen.container.querySelector('select')!;
+
+    expect(getTrigger(host)).toBeNull();
+    expect(select.getBoundingClientRect().height).toBeGreaterThan(0);
+    expect(select.disabled).toBe(false);
+
+    host.focus();
+
+    expect(document.activeElement).toBe(select);
+
+    host.openPopup();
+
+    expect(host.open).toBe(false);
+  } finally {
+    pointer.mockRestore();
+  }
+});
+
+test('auto uses the dialog for a multiple select on a coarse pointer', async () => {
+  const pointer = stubPointer(true);
+
+  try {
+    const host = await getHost(render(makeSelect({ multiple: true })));
+
+    expect(getTrigger(host).getAttribute('aria-haspopup')).toBe('dialog');
+  } finally {
+    pointer.mockRestore();
+  }
+});
+
+test('native mode leaves the select in charge and mirrors its changes', async () => {
+  const screen = render(makeSelect({ popupMode: 'native' }));
+  const host = await getHost(screen);
+  const select = screen.container.querySelector('select')!;
+  const onChange = vi.fn();
+
+  host.addEventListener('rc-select-change', onChange);
+
+  const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+
+  select.dispatchEvent(click);
+
+  expect(click.defaultPrevented).toBe(false);
+
+  select.value = 'banana';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  await host.updateComplete;
+
+  expect(host.value).toBe('banana');
+  expect(onChange).toHaveBeenCalledOnce();
+  expect(onChange.mock.calls[0][0].detail.value).toBe('banana');
+});
+
+test('native mode does not guard a multiple select', async () => {
+  const screen = render(makeSelect({ popupMode: 'native', multiple: true }));
+
+  await getHost(screen);
+
+  expect(screen.container.querySelector('select')!.disabled).toBe(false);
+});
+
+test('switching to native mode while closed releases the multiple select guard', async () => {
+  const screen = render(makeSelect({ popupMode: 'dialog', multiple: true }));
+  const host = await getHost(screen);
+  const select = screen.container.querySelector('select')!;
+
+  expect(select.disabled).toBe(true);
+
+  host.popupMode = 'native';
+  await host.updateComplete;
+
+  expect(getTrigger(host)).toBeNull();
+  expect(select.disabled).toBe(false);
+});
+
+test('an explicit popover warns once in development; auto does not', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+  try {
+    await getHost(render(makeSelect()));
+
+    expect(warn).not.toHaveBeenCalledWith(
+      expect.stringContaining('popup-mode="popover"'),
+      expect.anything(),
+    );
+
+    const host = await getHost(render(makeSelect({ popupMode: 'popover' })));
+
+    host.placeholder = 'Pick one';
+    await host.updateComplete;
+
+    const popoverWarnings = warn.mock.calls.filter(([message]) =>
+      String(message).includes('popup-mode="popover"'),
+    );
+
+    expect(popoverWarnings).toHaveLength(1);
+  } finally {
+    warn.mockRestore();
+  }
+});

@@ -126,8 +126,15 @@ const selectStylesBase = css`
   }
 
   /* Hide the default slot — visually suppresses the slotted native <select> */
-  slot:not([name]) {
+  slot:not([name], .native) {
     display: none;
+  }
+
+  /* Native mode: the slotted select is the control, sized like the enhanced field. */
+  slot.native::slotted(select) {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-block-size: var(--rc-select-control-block-size, ${rcToken('--rc-control-block-size')});
   }
 
   /* Listbox popup — positioned by AnchorController via adoptedStyleSheets */

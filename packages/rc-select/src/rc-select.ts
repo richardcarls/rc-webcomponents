@@ -45,7 +45,11 @@ function defineChips(): Promise<unknown> {
 }
 
 export type RCSelectValue = string | string[];
-export type RCSelectPopupMode = 'popover' | 'dialog';
+export type RCSelectPopupMode = 'auto' | 'popover' | 'dialog' | 'native';
+/** A popup mode once `auto` is resolved. */
+export type RCSelectResolvedPopupMode = Exclude<RCSelectPopupMode, 'auto'>;
+/** The popup modes that open an enhanced popup; `native` uses the select's own picker. */
+export type RCSelectOpenPopupMode = Exclude<RCSelectResolvedPopupMode, 'native'>;
 
 export interface RCSelectChangeEvent {
   /** Updated value after the change. */
@@ -172,8 +176,10 @@ declare module '@rcarls/rc-common' {
  * @attr placeholder - Text shown in the trigger when no value is selected.
  * @attr display - Controls how selected values appear in the trigger: `'auto'`,
  *   `'chips'`, or `'compact'`.
- * @attr popup-mode - Presents options in an anchored `popover` (default) or transactional
- *   modal `dialog`.
+ * @attr popup-mode - Presents options in an anchored `popover`, a transactional modal
+ *   `dialog`, or the `native` select and its own picker. `auto` (default) picks `popover` on a
+ *   fine pointer; on a coarse pointer it picks `native` for a single select and `dialog` for
+ *   a multiple one.
  * @attr dialog-cancel-button - Shows or hides the leading cancel action.
  * @attr [has-value] - Present when one or more options are selected. Use with CSS
  *   selectors (e.g. `rc-select[has-value]`) for floating-label wrappers.
@@ -275,9 +281,12 @@ export class RCSelect extends LitElement {
   @property()
   display: 'auto' | 'chips' | 'compact' = 'auto';
 
-  /** Presents options in an anchored popover or transactional modal dialog. */
+  /**
+   * Presents options in an anchored popover, a transactional modal dialog, or the native
+   * select's own picker. `auto` resolves per pointer; see `_resolvePopupMode`.
+   */
   @property({ attribute: 'popup-mode', reflect: true, useDefault: true })
-  popupMode: RCSelectPopupMode = 'popover';
+  popupMode: RCSelectPopupMode = 'auto';
 
   /** Whether the leading dialog cancel action is visible. */
   @property({ attribute: 'dialog-cancel-button', reflect: true, useDefault: true })
@@ -319,7 +328,62 @@ export class RCSelect extends LitElement {
   @state()
   protected _accessibleName = '';
 
-  protected _activePopupMode: RCSelectPopupMode = 'popover';
+  protected _activePopupMode: RCSelectOpenPopupMode = 'popover';
+
+  /** Whether the primary pointer is coarse; resolves `popup-mode="auto"`. */
+  @state()
+  protected _coarsePointer = false;
+
+  private _pointerQuery: MediaQueryList | undefined;
+
+  private readonly _onPointerQueryChange = (e: MediaQueryListEvent): void => {
+    this._coarsePointer = e.matches;
+  };
+
+  private _lastResolvedPopupMode: RCSelectResolvedPopupMode | undefined;
+
+  private _warnedPopover = false;
+
+  /** `popupMode` with `auto` resolved for the current pointer and selection mode. */
+  protected get _resolvedPopupMode(): RCSelectResolvedPopupMode {
+    return this._resolvePopupMode(this.popupMode, this._coarsePointer);
+  }
+
+  /** The mode on screen: the open popup's mode, or the resolved one while closed. */
+  protected get _presentedPopupMode(): RCSelectResolvedPopupMode {
+    return this.open ? this._activePopupMode : this._resolvedPopupMode;
+  }
+
+  /**
+   * Resolves `auto`. A fine pointer gets the anchored popover. A coarse pointer gets the
+   * native select and its OS picker for a single select, and the dialog for a multiple
+   * one, which keeps chips and staged selection.
+   */
+  protected _resolvePopupMode(mode: RCSelectPopupMode, coarse: boolean): RCSelectResolvedPopupMode {
+    if (mode !== 'auto') {
+      return mode;
+    }
+
+    if (!coarse) {
+      return 'popover';
+    }
+
+    return this.multiple ? 'dialog' : 'native';
+  }
+
+  /**
+   * Warns when an author forces the popover. Its select-only combobox trigger is skipped
+   * by TalkBack in Firefox for Android, so touch users should get `auto`, `dialog`, or
+   * `native`.
+   */
+  protected _warnExplicitPopover(): void {
+    console.warn(
+      '[rc-select] popup-mode="popover" uses a select-only combobox trigger, which TalkBack ' +
+        'in Firefox for Android does not reach. Use popup-mode="auto" (the default), ' +
+        '"dialog", or "native" unless every user has a fine pointer.',
+      this,
+    );
+  }
 
   /**
    * Index into the chip button array for roving-tabindex chip navigation.
@@ -455,6 +519,9 @@ export class RCSelect extends LitElement {
 
     document.addEventListener('click', this._onDocClick, { capture: true });
     document.addEventListener('keydown', this._onDocKeyDown, { capture: true });
+    this._pointerQuery = window.matchMedia('(pointer: coarse)');
+    this._coarsePointer = this._pointerQuery.matches;
+    this._pointerQuery.addEventListener('change', this._onPointerQueryChange);
     this._labelClickRoot = this.getRootNode();
     this._labelClickRoot.addEventListener('click', this._onGuardedLabelClick);
 
@@ -478,6 +545,8 @@ export class RCSelect extends LitElement {
 
     this._labelClickRoot?.removeEventListener('click', this._onGuardedLabelClick);
     this._labelClickRoot = undefined;
+    this._pointerQuery?.removeEventListener('change', this._onPointerQueryChange);
+    this._pointerQuery = undefined;
     this._listboxPointerEvent = undefined;
 
     this._mutationObserver?.disconnect();
@@ -514,8 +583,32 @@ export class RCSelect extends LitElement {
       this._syncAccessibleName($select);
     }
 
+    const resolvedPopupMode = this._resolvedPopupMode;
+
+    if (resolvedPopupMode !== this._lastResolvedPopupMode) {
+      const previous = this._lastResolvedPopupMode;
+
+      this._lastResolvedPopupMode = resolvedPopupMode;
+
+      // The native select is the control in native mode, so it can't stay guarded. The
+      // first resolution is left to `_setupSelect`, which reads `disabled` before guarding.
+      if ($select && previous !== undefined) {
+        this._applyPickerGuard($select);
+      }
+    }
+
+    if (
+      import.meta.env.DEV &&
+      changed.has('popupMode') &&
+      this.popupMode === 'popover' &&
+      !this._warnedPopover
+    ) {
+      this._warnedPopover = true;
+      this._warnExplicitPopover();
+    }
+
     // Start loading before the first dialog open or chip render needs it.
-    if (this.popupMode === 'dialog') {
+    if (resolvedPopupMode === 'dialog') {
       void defineDialog();
     }
 
@@ -530,12 +623,19 @@ export class RCSelect extends LitElement {
    * control provider) would be a no-op.
    */
   override focus(options?: FocusOptions): void {
-    this._$trigger?.focus(options);
+    this._$focusTarget?.focus(options);
   }
 
   /** Forwards blur to the trigger; see `focus()`. */
   override blur(): void {
-    this._$trigger?.blur();
+    this._$focusTarget?.blur();
+  }
+
+  /** The trigger, or in native mode the native select itself. */
+  private get _$focusTarget(): HTMLElement | null {
+    return this._presentedPopupMode === 'native'
+      ? (this._$selectRef?.deref() ?? null)
+      : (this._$trigger ?? null);
   }
 
   /** Opens the popup listbox if not already open or disabled. */
@@ -544,7 +644,14 @@ export class RCSelect extends LitElement {
       return;
     }
 
-    this._activePopupMode = this.popupMode;
+    const popupMode = this._resolvedPopupMode;
+
+    // The native select opens its own picker.
+    if (popupMode === 'native') {
+      return;
+    }
+
+    this._activePopupMode = popupMode;
 
     if (this._activePopupMode === 'dialog') {
       this._pendingSelectedValues = new Set(this._selectedValues);
@@ -738,11 +845,26 @@ export class RCSelect extends LitElement {
    * native label would.
    */
   protected _onNativeSelectClick = (e: Event) => {
+    if (this._presentedPopupMode === 'native') {
+      return;
+    }
+
     e.preventDefault();
 
     if (!this.disabled) {
       this.focus();
     }
+  };
+
+  /** In native mode the select is the control, so mirror the user's changes to it. */
+  protected _onNativeSelectChange = (): void => {
+    if (this._presentedPopupMode !== 'native') {
+      return;
+    }
+
+    this._setSelection(this._selectedValuesFromNativeSelect());
+    this._selectionInitialized = true;
+    this._dispatchChange();
   };
 
   /** A guarded native select is disabled, so its label cannot forward a click to it. */
@@ -794,16 +916,18 @@ export class RCSelect extends LitElement {
    * @see https://bugzilla.mozilla.org/show_bug.cgi?id=1475723
    */
   protected _applyPickerGuard($select: HTMLSelectElement): void {
-    if ($select.multiple && !this._pickerGuardActive) {
+    const guard = $select.multiple && this._resolvedPopupMode !== 'native';
+
+    if (guard && !this._pickerGuardActive) {
       this._pickerGuardActive = true;
       this._pickerGuardConsumerDisabled = $select.disabled;
 
       $select.disabled = true;
-    } else if (!$select.multiple && this._pickerGuardActive) {
+    } else if (!guard && this._pickerGuardActive) {
       this._pickerGuardActive = false;
 
       $select.disabled = this._pickerGuardConsumerDisabled;
-    } else if ($select.multiple && !$select.disabled) {
+    } else if (guard && !$select.disabled) {
       // The guard holds `disabled` present, so only the consumer removes it —
       // capture that as enable intent, mirror it on the host, and re-assert the
       // guard. (The reverse — consumer setting disabled while guarded — is a
@@ -996,6 +1120,7 @@ export class RCSelect extends LitElement {
 
     if ($previous) {
       $previous.removeEventListener('click', this._onNativeSelectClick);
+      $previous.removeEventListener('change', this._onNativeSelectChange);
 
       if (this._pickerGuardActive) {
         $previous.disabled = this._pickerGuardConsumerDisabled;
@@ -1012,6 +1137,7 @@ export class RCSelect extends LitElement {
     }
 
     $select.addEventListener('click', this._onNativeSelectClick);
+    $select.addEventListener('change', this._onNativeSelectChange);
 
     // Defer all DOM reads/mutations so this handler is instantaneous when
     // slotchange fires synchronously inside a framework reactive update pass
@@ -1963,7 +2089,11 @@ export class RCSelect extends LitElement {
   }
 
   protected override render() {
-    if ((this.open ? this._activePopupMode : this.popupMode) === 'dialog') {
+    if (this._presentedPopupMode === 'native') {
+      return html`<slot class="native" @slotchange=${this._handleSelectSlotChange}></slot>`;
+    }
+
+    if (this._presentedPopupMode === 'dialog') {
       return html`
         ${this._renderAnchor()} ${this.open ? this._renderDialogPopup() : nothing}
         <slot @slotchange=${this._handleSelectSlotChange}></slot>
@@ -1993,7 +2123,7 @@ export class RCSelect extends LitElement {
   protected _renderAnchor() {
     const showChips =
       this.multiple && this._effectiveDisplay === 'chips' && this._selectedValues.size > 0;
-    const dialogMode = (this.open ? this._activePopupMode : this.popupMode) === 'dialog';
+    const dialogMode = this._presentedPopupMode === 'dialog';
 
     return html`
       <div id="anchor" part="anchor">

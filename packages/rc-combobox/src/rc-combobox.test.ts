@@ -1244,9 +1244,9 @@ test('dialog mode announces a staged option chosen from the search field', async
 
   // Outside the open modal dialog, the region would be inert and never spoken.
   await vi.waitFor(() =>
-    expect(
-      $host.renderRoot.querySelector('#dialog [data-rc-live-announcer]')?.textContent,
-    ).toBe('⁨Banana⁩, selected'),
+    expect($host.renderRoot.querySelector('#dialog [data-rc-live-announcer]')?.textContent).toBe(
+      '⁨Banana⁩, selected',
+    ),
   );
 });
 
@@ -1357,4 +1357,52 @@ test('the popover input box clears its text but stays inside the field', async (
   expect(parseFloat(style.marginBlockStart)).toBeCloseTo(-parseFloat(style.paddingBlockStart), 3);
   expect(input.top).toBeGreaterThan(anchor.top);
   expect(input.bottom).toBeLessThan(anchor.bottom);
+});
+
+test.for([
+  ['auto', 'dialog'],
+  ['native', 'dialog'],
+] as const)('popup-mode=%s resolves to %s on a coarse pointer', async ([mode, expected]) => {
+  const matchMedia = window.matchMedia.bind(window);
+  const pointer = vi.spyOn(window, 'matchMedia').mockImplementation((query: string) =>
+    query === '(pointer: coarse)'
+      ? ({
+          matches: true,
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        } as unknown as MediaQueryList)
+      : matchMedia(query),
+  );
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+  try {
+    const screen = render(makeCombobox({ popupMode: mode as RCComboboxPopupMode }));
+    const $host = screen.container.querySelector('rc-combobox') as RCCombobox;
+
+    await $host.updateComplete;
+
+    const $trigger = $host.renderRoot.querySelector('#trigger')!;
+
+    expect($trigger.getAttribute('aria-haspopup')).toBe(expected);
+
+    expect(warn.mock.calls.some(([message]) => String(message).includes('native'))).toBe(
+      mode === 'native',
+    );
+  } finally {
+    pointer.mockRestore();
+    warn.mockRestore();
+  }
+});
+
+test('an explicit popover does not warn: its editable input stays reachable', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+  try {
+    await getHost(render(makeCombobox({ popupMode: 'popover' })));
+
+    expect(warn.mock.calls.some(([message]) => String(message).includes('popup-mode'))).toBe(false);
+  } finally {
+    warn.mockRestore();
+  }
 });
