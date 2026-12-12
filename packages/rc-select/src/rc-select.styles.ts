@@ -14,6 +14,15 @@ const selectStylesBase = css`
     gap: var(--rc-select-gap, ${rcToken('--rc-control-gap')});
   }
 
+  /* Dialog mode's chipless trigger is a button that is the field; undo what the box doesn't set. */
+  button[part='trigger'] {
+    appearance: none;
+    box-sizing: border-box;
+    inline-size: 100%;
+    margin: 0;
+    text-align: start;
+  }
+
   [part='trigger'] {
     display: flex;
     align-items: center;

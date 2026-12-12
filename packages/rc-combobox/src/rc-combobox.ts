@@ -747,45 +747,61 @@ export class RCCombobox extends RCSelect {
       (popupMode !== 'dialog' || this._effectiveDisplay === 'chips');
 
     if (popupMode === 'dialog') {
-      return html`
-        <!-- A modal dialog opener is a button; chips keep their remove buttons beside it. -->
-        <div part="anchor" class="dialog-anchor" @click=${this._handleDialogAnchorClick}>
-          <div class="value">
-            ${showChips ? this._renderChips() : nothing}
-
-            <button
-              id="trigger"
-              part="input"
-              type="button"
-              ?disabled=${this.disabled}
-              aria-haspopup="dialog"
-              aria-expanded=${this.open ? 'true' : 'false'}
-              aria-controls="dialog"
-              aria-labelledby=${this._triggerLabelledBy}
-              @keydown=${this._handleDialogTriggerKeyDown}
-            >
-              ${this._renderTriggerName()}${this._displayLabel}
-            </button>
-          </div>
-
-          <span id="toggle" part="toggle" aria-hidden="true">
-            <span id="toggle-icon">
-              <slot name="toggle-icon">
-                <svg
-                  viewBox="-3.8 -5.8 17.6 17.6"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <polyline points="1,1 5,5 9,1"></polyline>
-                </svg>
-              </slot>
-            </span>
+      const toggle = html`
+        <span id="toggle" part="toggle" aria-hidden="true">
+          <span id="toggle-icon">
+            <slot name="toggle-icon">
+              <svg
+                viewBox="-3.8 -5.8 17.6 17.6"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <polyline points="1,1 5,5 9,1"></polyline>
+              </svg>
+            </slot>
           </span>
-        </div>
+        </span>
+      `;
+      const opener = (part: string, content: unknown) => html`
+        <button
+          id="trigger"
+          part=${part}
+          class=${part === 'anchor' ? 'dialog-anchor' : ''}
+          type="button"
+          ?disabled=${this.disabled}
+          aria-haspopup="dialog"
+          aria-expanded=${this.open ? 'true' : 'false'}
+          aria-controls="dialog"
+          aria-labelledby=${this._triggerLabelledBy}
+          @click=${part === 'anchor' ? this._handleDialogAnchorClick : nothing}
+          @keydown=${this._handleDialogTriggerKeyDown}
+        >
+          ${this._renderTriggerName()}${content}
+        </button>
+      `;
 
+      return html`
+        ${showChips
+          ? html`
+              <!-- Chips keep their remove buttons beside the opener, which can't hold them. -->
+              <div part="anchor" class="dialog-anchor" @click=${this._handleDialogAnchorClick}>
+                <div class="value">
+                  ${this._renderChips()} ${opener('input', this._displayLabel)}
+                </div>
+                ${toggle}
+              </div>
+            `
+          : html`
+              <!-- With no chips, the opener is the whole field, so outlines cover it. -->
+              ${opener(
+                'anchor',
+                html`<span class="value"><span part="input">${this._displayLabel}</span></span>
+                  ${toggle}`,
+              )}
+            `}
         ${this._renderDialogPopup()}
         <slot @slotchange=${this._handleSelectSlotChange}></slot>
       `;

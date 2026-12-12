@@ -149,7 +149,8 @@ declare module '@rcarls/rc-common' {
  *
  * @csspart anchor - The flex container wrapping chips and trigger.
  * @csspart trigger - The field box: the combobox trigger in popover mode; in dialog mode, the
- *   box holding the chips and `trigger-button`. Style focus with `:focus-within`.
+ *   trigger button, or with chips the box holding them and `trigger-button`. Style focus with
+ *   `:focus-within`.
  * @csspart trigger-button - Dialog mode's trigger button, beside any chips in the field.
  * @csspart chips - The chips group container (when multiple).
  * @csspart chip - Individual chip (when multiple).
@@ -516,6 +517,9 @@ export class RCSelect extends LitElement {
 
   private _labelClickRoot: Node | undefined;
 
+  /** The trigger when it had focus before the current render; see `updated()`. */
+  private _$focusedTrigger: HTMLElement | null = null;
+
   override connectedCallback() {
     super.connectedCallback();
 
@@ -560,6 +564,11 @@ export class RCSelect extends LitElement {
   override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
 
+    const $trigger = this._$trigger ?? null;
+
+    this._$focusedTrigger =
+      $trigger && (this.renderRoot as ShadowRoot).activeElement === $trigger ? $trigger : null;
+
     const $select = this._$selectRef?.deref();
 
     // Name the popup in the first render: naming it once the trigger exists,
@@ -571,6 +580,14 @@ export class RCSelect extends LitElement {
 
   override updated(changed: PropertyValues) {
     super.updated(changed);
+
+    // Chips appearing or going swap a dialog-mode trigger between a whole-field button and a
+    // button beside the chips. Keep focus on the trigger when its element changes.
+    if (this._$focusedTrigger && this._$trigger && this._$trigger !== this._$focusedTrigger) {
+      this._$trigger.focus();
+    }
+
+    this._$focusedTrigger = null;
     this.toggleAttribute('has-value', this._selectedValues.size > 0);
 
     const $select = this._$selectRef?.deref();
@@ -2174,9 +2191,34 @@ export class RCSelect extends LitElement {
       this.multiple && this._effectiveDisplay === 'chips' && this._selectedValues.size > 0;
     const dialogMode = this._presentedPopupMode === 'dialog';
 
+    if (dialogMode && !showChips) {
+      // A modal dialog opener is a button. With no chips, the button is the whole field, so
+      // focus and screen reader outlines cover it.
+      return html`
+        <div id="anchor" part="anchor">
+          <button
+            id="trigger"
+            part="trigger"
+            type="button"
+            ?disabled=${this.disabled}
+            aria-haspopup="dialog"
+            aria-expanded=${this.open ? 'true' : 'false'}
+            aria-controls="dialog"
+            aria-labelledby=${this._triggerLabelledBy}
+            @click=${this._handleTriggerClick}
+            @keydown=${this._handleTriggerKeyDown}
+          >
+            ${this._renderTriggerName()}
+            <span part="value-display">${this._displayLabel}</span>
+            ${this._renderToggleIndicator()}
+          </button>
+        </div>
+      `;
+    }
+
     if (dialogMode) {
-      // A modal dialog opener is a button. Chips hold their own remove buttons, which can't
-      // nest in it, so the field box holds both side by side.
+      // Chips hold their own remove buttons, which can't nest in the opener button, so the
+      // field box holds both side by side.
       return html`
         <div id="anchor" part="anchor">
           <div id="field" part="trigger" @click=${this._handleFieldClick}>

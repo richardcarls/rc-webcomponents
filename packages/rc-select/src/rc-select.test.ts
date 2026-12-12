@@ -2261,3 +2261,26 @@ test('dialog mode opens from a button beside the chips, named by label and value
 
   await vi.waitFor(() => expect(host.open).toBe(true));
 });
+
+test('dialog mode without chips makes the trigger button the whole field', async () => {
+  const screen = render(makeSelect({ popupMode: 'dialog', multiple: true }));
+  const host = await getHost(screen);
+
+  host.display = 'compact';
+  await host.updateComplete;
+
+  const $trigger = getTrigger(host);
+
+  expect($trigger.localName).toBe('button');
+  expect($trigger.getAttribute('part')).toBe('trigger');
+  expect(host.renderRoot.querySelector('[part="trigger-button"]')).toBeNull();
+
+  // Chips appearing move the trigger beside them; focus follows to the new button.
+  $trigger.focus();
+  host.display = 'chips';
+  host.value = ['apple'];
+  await host.updateComplete;
+
+  expect(getTrigger(host).getAttribute('part')).toBe('trigger-button');
+  expect((host.renderRoot as ShadowRoot).activeElement).toBe(getTrigger(host));
+});

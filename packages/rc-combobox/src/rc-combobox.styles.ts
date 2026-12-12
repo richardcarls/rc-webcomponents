@@ -7,6 +7,15 @@ const comboboxStylesBase = css`
     display: inline-block;
   }
 
+  /* Dialog mode's chipless opener is a button that is the field; undo what the box doesn't set. */
+  button[part='anchor'] {
+    appearance: none;
+    box-sizing: border-box;
+    inline-size: 100%;
+    margin: 0;
+    text-align: start;
+  }
+
   [part='anchor'] {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

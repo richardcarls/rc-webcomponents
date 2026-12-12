@@ -145,7 +145,8 @@ test('dialog mode stages selection until Done and restores trigger focus', async
   expect($host.selectedValues).toEqual(['apple']);
   expect(changeHandler).toHaveBeenCalledOnce();
 
-  expect($host.shadowRoot!.activeElement).toBe($trigger);
+  // The first chip moves the trigger beside the chips, so focus follows it to the new button.
+  expect($host.shadowRoot!.activeElement).toBe($host.renderRoot.querySelector('#trigger'));
 });
 
 test('dialog mode draws the cancel icon at 24px inside its 44px target', async () => {

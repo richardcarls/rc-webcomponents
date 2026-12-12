@@ -137,9 +137,10 @@ is staged: Done updates the native select and fires one change event, while clos
 imperative close discards the draft.
 
 The trigger is a button named by the field label and the selection summary, such as
-"Categories Quick meal, +1 more". With `display="chips"`, the chips sit beside the button inside
-the field, each with its own remove button; the `trigger` part is that field and
-`trigger-button` is the button. Style the field's focus with `::part(trigger):focus-within`.
+"Categories Quick meal, +1 more". Without chips, the button is the whole field and carries the
+`trigger` part. With `display="chips"`, the chips sit beside the button inside the field, each
+with its own remove button; the `trigger` part is that field and `trigger-button` is the
+button. Style the field's focus with `::part(trigger):focus-within`.
 
 ```html
 <rc-select popup-mode="dialog" multiple placeholder="Choose categories">
