@@ -56,8 +56,10 @@ and the no-JavaScript fallback, and its label names the text input.
 
 The text input has `role="combobox"` and `aria-autocomplete="list"`, and filters an `rc-listbox`
 popup. Focus stays in the input, which tracks the active option with `aria-activedescendant`.
-In `popup-mode="dialog"`, a trigger opens a modal that holds the filter input instead; Enter,
-Space, or Down Arrow on the trigger opens it.
+In `popup-mode="dialog"`, a button named by the field label and the selection summary opens a
+modal that holds the filter input instead; Enter, Space, or Down Arrow on it opens the dialog.
+The default `popup-mode="auto"` uses the popover on a fine pointer and the dialog on a coarse
+one. `rc-combobox` has no `native` mode.
 
 | Key        | Action                                                                                     |
 | ---------- | ------------------------------------------------------------------------------------------ |
@@ -282,6 +284,10 @@ changes.
   </select>
 </rc-combobox>
 ```
+
+In dialog mode the combobox honors `display`: `auto` shows the compact summary on touch
+devices, and `chips` keeps removable chips beside the button. The popover always shows chips,
+since its filter input can't summarize the selection.
 
 Applications can switch `popupMode` from viewport state. The mode is latched while a popup is
 open so a resize does not replace an active interaction.
