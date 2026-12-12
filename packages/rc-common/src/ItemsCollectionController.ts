@@ -92,6 +92,16 @@ export class ItemsCollectionController implements ReactiveController {
   private static readonly _CANCELED_TAP_CLICK_WINDOW = 500;
 
   /**
+   * Time (in ms) after a pointer event during which a `click` belongs to that
+   * pointer gesture. Later clicks with no pointer events, as Firefox for
+   * Android sends for a TalkBack double-tap, are activations.
+   */
+  private static readonly _POINTER_CLICK_WINDOW = 1000;
+
+  /** `timeStamp` of the last `pointerdown`, `pointerup`, or `pointercancel` on the host. */
+  private _lastPointerAt = Number.NEGATIVE_INFINITY;
+
+  /**
    * Touch the browser canceled before it moved past the tap threshold.
    * Firefox Android fires `pointercancel` instead of `pointerup` as soon as
    * its scroller claims a touch, even for a stationary tap, yet still follows
@@ -124,6 +134,7 @@ export class ItemsCollectionController implements ReactiveController {
     this._host.addEventListener('pointercancel', this._onPointerCancel);
     this._host.addEventListener('touchmove', this._onTouchMove, { passive: true });
     this._host.addEventListener('touchend', this._onTouchEnd, { passive: true });
+    this._host.addEventListener('mousedown', this._onMouseDown);
     this._host.addEventListener('click', this._onClick);
 
     if (!this._optionsInitialized) {
@@ -138,6 +149,7 @@ export class ItemsCollectionController implements ReactiveController {
     this._host.removeEventListener('pointercancel', this._onPointerCancel);
     this._host.removeEventListener('touchmove', this._onTouchMove);
     this._host.removeEventListener('touchend', this._onTouchEnd);
+    this._host.removeEventListener('mousedown', this._onMouseDown);
     this._host.removeEventListener('click', this._onClick);
     this._pendingTouchActivation = null;
     this._canceledTouch = null;
@@ -574,6 +586,7 @@ export class ItemsCollectionController implements ReactiveController {
     const li = this._resolveOptionLi(pointerEvent.target as Element | null);
 
     this._canceledTouch = null;
+    this._lastPointerAt = e.timeStamp;
 
     if (!li) {
       return;
@@ -633,6 +646,8 @@ export class ItemsCollectionController implements ReactiveController {
     const pending = this._pendingTouchActivation;
     const pointerEvent = e as PointerEvent;
 
+    this._lastPointerAt = e.timeStamp;
+
     if (!pending || pointerEvent.pointerId !== pending.pointerId) {
       return;
     }
@@ -645,6 +660,8 @@ export class ItemsCollectionController implements ReactiveController {
     const pointerEvent = e as PointerEvent;
 
     const pending = this._pendingTouchActivation;
+
+    this._lastPointerAt = e.timeStamp;
 
     if (pending?.pointerId === pointerEvent.pointerId) {
       // Still within the tap threshold: wait for the browser's `click` to
@@ -684,17 +701,34 @@ export class ItemsCollectionController implements ReactiveController {
     }
   };
 
+  /**
+   * Keeps focus on the control that owns a list that can't take focus itself, such as a popup
+   * whose trigger holds focus. An option isn't focusable, so a `mousedown` on it would move focus
+   * to the page. Firefox for Android sends one, with no pointer events, for a TalkBack double-tap,
+   * and TalkBack follows focus out of the list. A focusable list keeps its default and takes focus.
+   */
+  private _onMouseDown = (e: Event): void => {
+    if (!this._host.hasAttribute('tabindex') && this._resolveOptionLi(e.target as Element | null)) {
+      e.preventDefault();
+    }
+  };
+
   private _onClick = (e: Event): void => {
     const canceled = this._canceledTouch;
 
     this._canceledTouch = null;
 
     const li = this._resolveOptionLi(e.target as Element | null);
+    // A click that ends a pointer gesture was already handled, or rejected, by that gesture.
+    const followsPointer =
+      e.timeStamp - this._lastPointerAt <= ItemsCollectionController._POINTER_CLICK_WINDOW;
 
     // Assistive technology can activate an option with a click alone.
     if (
       li &&
-      ((e as MouseEvent).detail === 0 || (canceled?.li === li && e.timeStamp <= canceled.expiresAt))
+      ((e as MouseEvent).detail === 0 ||
+        !followsPointer ||
+        (canceled?.li === li && e.timeStamp <= canceled.expiresAt))
     ) {
       this._activateLi(li, e);
     }

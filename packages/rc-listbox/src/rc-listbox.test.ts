@@ -108,6 +108,41 @@ test('activates options on a click without pointer events', async () => {
   expect(handler).toHaveBeenCalledOnce();
 });
 
+test('activates an option on a lone mouse click, as Firefox sends for a TalkBack double-tap', async () => {
+  const screen = render(html`<rc-listbox aria-label="Fruit"></rc-listbox>`);
+  const $listbox = (await screen.getByRole('listbox').element()) as RCListbox;
+
+  $listbox.options = OPTIONS;
+
+  const $banana = (await screen.getByRole('option', { name: 'Banana' }).element()) as HTMLElement;
+  const mouse = (type: string) =>
+    new MouseEvent(type, { bubbles: true, cancelable: true, composed: true, detail: 1 });
+
+  const mousedown = mouse('mousedown');
+
+  $banana.dispatchEvent(mousedown);
+  $banana.dispatchEvent(mouse('mouseup'));
+  $banana.dispatchEvent(mouse('click'));
+
+  // Canceling mousedown keeps focus on the control that owns the list.
+  expect(mousedown.defaultPrevented).toBe(true);
+  expect($listbox.selectedValues).toEqual(['banana']);
+});
+
+test('a focusable listbox keeps the default mousedown on an option, so it takes focus', async () => {
+  const screen = render(html`<rc-listbox aria-label="Fruit" tabindex="0"></rc-listbox>`);
+  const $listbox = (await screen.getByRole('listbox').element()) as RCListbox;
+
+  $listbox.options = OPTIONS;
+
+  const $banana = (await screen.getByRole('option', { name: 'Banana' }).element()) as HTMLElement;
+  const mousedown = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail: 1 });
+
+  $banana.dispatchEvent(mousedown);
+
+  expect(mousedown.defaultPrevented).toBe(false);
+});
+
 test('options setter replaces pre-rendered DOM', async () => {
   const screen = render(html`
     <rc-listbox aria-label="Fruit">
