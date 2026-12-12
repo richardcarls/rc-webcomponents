@@ -2284,3 +2284,25 @@ test('dialog mode without chips makes the trigger button the whole field', async
   expect(getTrigger(host).getAttribute('part')).toBe('trigger-button');
   expect((host.renderRoot as ShadowRoot).activeElement).toBe(getTrigger(host));
 });
+
+test('dialog mode: removing the focused last field chip keeps focus in the control', async () => {
+  const screen = render(makeSelect({ popupMode: 'dialog', multiple: true }));
+  const host = await getHost(screen);
+
+  host.display = 'chips';
+  host.value = ['apple', 'banana'];
+  await host.updateComplete;
+
+  const field = host.renderRoot.querySelector<HTMLElement>('#field')!;
+  const chipButtons = () => [...field.querySelectorAll<HTMLButtonElement>('button[part~="chip"]')];
+
+  chipButtons()[1].focus();
+  chipButtons()[1].click();
+
+  await vi.waitFor(() => {
+    expect((host.renderRoot as ShadowRoot).activeElement).toBe(chipButtons()[0]);
+  });
+
+  expect(host.selectedValues).toEqual(['apple']);
+  expect(host.open).toBe(false);
+});

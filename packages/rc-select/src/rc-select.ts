@@ -1521,7 +1521,7 @@ export class RCSelect extends LitElement {
       }
 
       this._pendingSelectedValues = next;
-      this._$listbox.setSelectedValues([...next]);
+      this._$listbox?.setSelectedValues([...next]);
       this.requestUpdate();
 
       // A focused listbox speaks its option states to keyboard users, and a search field before it
@@ -1560,7 +1560,7 @@ export class RCSelect extends LitElement {
 
     this._selectionInitialized = true;
     this._syncNativeSelect(true);
-    this._$listbox.setSelectedValues(this.selectedValues);
+    this._$listbox?.setSelectedValues(this.selectedValues);
 
     if (this.multiple && this.open) {
       // Focus stays on the trigger, and TalkBack doesn't speak a state change on the
@@ -1591,7 +1591,7 @@ export class RCSelect extends LitElement {
     this._announceSelection(value, false);
 
     this._selectedValues = next;
-    this._$listbox.setSelectedValues([...next]);
+    this._$listbox?.setSelectedValues([...next]);
     this._selectionInitialized = true;
 
     this._syncNativeSelect(true);
