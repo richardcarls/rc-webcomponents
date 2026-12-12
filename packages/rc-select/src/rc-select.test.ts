@@ -795,6 +795,51 @@ test('multiple: chip remove button click removes the value', async () => {
   );
 });
 
+test('multiple: removing the focused last chip by click keeps focus in the control', async () => {
+  const screen = render(makeSelect({ multiple: true }));
+  const host = await getHost(screen);
+
+  host.openPopup();
+  await host.updateComplete;
+
+  const $listbox = host.renderRoot.querySelector('rc-listbox')!;
+
+  for (const value of ['apple', 'banana']) {
+    $listbox
+      .querySelector<HTMLElement>(`[data-value="${value}"]`)!
+      .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+
+    await host.updateComplete;
+  }
+
+  host.closePopup();
+  await host.updateComplete;
+
+  const root = host.renderRoot as ShadowRoot;
+  const chipButtons = () => [...root.querySelectorAll<HTMLElement>('button[part~="chip"]')];
+
+  const clickFocused = async ($button: HTMLElement) => {
+    $button.focus();
+    $button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    await host.updateComplete;
+  };
+
+  expect(chipButtons()).toHaveLength(2);
+
+  // The last chip's button goes away, so focus moves to the chip before it.
+  await clickFocused(chipButtons()[1]);
+
+  expect(host.selectedValues).toEqual(['apple']);
+  expect(root.activeElement).toBe(chipButtons()[0]);
+
+  // With no chips left, focus returns to the trigger, which stays closed.
+  await clickFocused(chipButtons()[0]);
+
+  expect(host.selectedValues).toEqual([]);
+  expect(root.activeElement).toBe(getTrigger(host));
+  expect(host.open).toBe(false);
+});
+
 test('display="compact" shows summary text instead of chips', async () => {
   const screen = render(html`
     <rc-select display="compact" placeholder="Choose...">

@@ -294,6 +294,11 @@ export class RCCombobox extends RCSelect {
     }
 
     this._$filterInput?.focus();
+
+    // Focus opens the list, but an input that already has focus gets no focus event.
+    if (this.popupMode === 'popover' && !this.open && !this._closingPopup) {
+      this.openPopup();
+    }
   }
 
   private _handleDialogAnchorClick(e: MouseEvent): void {

@@ -1324,6 +1324,26 @@ test('a tapped popover option refocuses the input without reopening the list', a
   expect($host.open).toBe(false);
 });
 
+test('a click on the focused input opens the closed popover list', async () => {
+  const screen = render(makeCombobox());
+  const $host = await getHost(screen);
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#trigger')!;
+
+  $input.focus();
+  await $host.updateComplete;
+  $host.closePopup();
+  await $host.updateComplete;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect($host.open).toBe(false);
+  expect(($host.renderRoot as ShadowRoot).activeElement).toBe($input);
+
+  await userEvent.click($input);
+  await $host.updateComplete;
+
+  expect($host.open).toBe(true);
+});
+
 test('the popover input box clears its text but stays inside the field', async () => {
   const screen = render(makeCombobox());
   const $host = await getHost(screen);
