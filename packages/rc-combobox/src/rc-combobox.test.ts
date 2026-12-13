@@ -1288,6 +1288,33 @@ for (const popupMode of ['popover', 'dialog'] as const) {
  * A button's name from its content: its text outside `hidden` and `aria-hidden` subtrees.
  * Dialog openers carry no `aria-label` or `aria-labelledby`, which would replace it.
  */
+test('a combobox starts empty and submits nothing without a marked option', async () => {
+  const screen = render(html`
+    <form>
+      <rc-combobox>
+        <select aria-label="Fruit" name="fruit">
+          <option value="apple">Apple</option>
+          <option value="banana">Banana</option>
+        </select>
+      </rc-combobox>
+    </form>
+  `);
+  const host = screen.container.querySelector('rc-combobox')!;
+  const $form = screen.container.querySelector('form')!;
+
+  await host.updateComplete;
+  await new Promise((r) => setTimeout(r, 0));
+
+  expect(host.value).toBe('');
+  expect(new FormData($form).getAll('fruit')).toEqual([]);
+
+  $form.reset();
+  await new Promise((r) => setTimeout(r, 0));
+
+  expect(host.value).toBe('');
+  expect(new FormData($form).getAll('fruit')).toEqual([]);
+});
+
 function contentName($el: Element): string {
   expect($el.hasAttribute('aria-label')).toBe(false);
   expect($el.hasAttribute('aria-labelledby')).toBe(false);

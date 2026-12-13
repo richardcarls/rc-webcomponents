@@ -1074,7 +1074,9 @@ export class RCSelect extends LitElement {
 
   /** Adopts native values after an uncanceled form reset without dispatching change events. */
   protected _adoptResetSelection(): void {
-    const selectedValues = this._selectedValuesFromNativeSelect();
+    // A reset restores the browser's fallback choice along with the authored selection.
+    const discardFallback = !this._holdsImplicitSelection && this._hasImplicitNativeSelection();
+    const selectedValues = discardFallback ? [] : this._selectedValuesFromNativeSelect();
     const oldValue = this._value;
 
     if (this._value !== undefined) {
@@ -1082,7 +1084,12 @@ export class RCSelect extends LitElement {
     }
 
     this._selectionInitialized = true;
-    this._setSelection(selectedValues);
+
+    if (discardFallback) {
+      this._applySelection([]);
+    } else {
+      this._setSelection(selectedValues);
+    }
 
     if (this.open && this._activePopupMode === 'dialog') {
       this._discardDialogSelection();
@@ -1273,7 +1280,7 @@ export class RCSelect extends LitElement {
 
     this._selectionInitialized = true;
 
-    if (!initialized && this._hasImplicitNativeSelection()) {
+    if (!initialized && !this._holdsImplicitSelection && this._hasImplicitNativeSelection()) {
       // Nothing is marked selected, so the browser's fallback choice isn't a selection.
       this._applySelection([]);
 
@@ -1282,6 +1289,15 @@ export class RCSelect extends LitElement {
 
     // Keep pre-upgrade choices and preserve individual flags when options share a value.
     this._setSelection(this._selectedValuesFromNativeSelect());
+  }
+
+  /**
+   * Whether the browser's fallback choice counts as the selection. A single select holds it,
+   * as a native select does: a consumer who wants an empty start adds an `<option value="">`.
+   * A multiple select discards it, since only a select made `multiple` late keeps one.
+   */
+  protected get _holdsImplicitSelection(): boolean {
+    return !this.multiple;
   }
 
   /**
@@ -1631,8 +1647,14 @@ export class RCSelect extends LitElement {
       return;
     }
 
-    for (const $option of $select.options) {
-      $option.selected = this._selectedValues.has($option.value);
+    if (!this.multiple && this._selectedValues.size === 0) {
+      // Clearing every option's flag makes a single select fall back to its first option.
+      // Selecting by value, as `value = ''` does, picks an empty option or none at all.
+      $select.value = '';
+    } else {
+      for (const $option of $select.options) {
+        $option.selected = this._selectedValues.has($option.value);
+      }
     }
 
     if (fromUser) {

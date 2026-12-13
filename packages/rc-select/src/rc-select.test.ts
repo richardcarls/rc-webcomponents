@@ -1213,17 +1213,19 @@ test.each(['', 'multiple'])(
 );
 
 test.each([
-  ['single', false, ''],
-  ['single, chosen before upgrade', false, 'b'],
-  ['made multiple after its options', true, ''],
-  ['made multiple after its options, chosen before upgrade', true, 'b'],
+  ['single', false, '', ['a']],
+  ['single, chosen before upgrade', false, 'b', ['b']],
+  ['made multiple after its options', true, '', []],
+  ['made multiple after its options, chosen before upgrade', true, 'b', ['b']],
 ])(
-  "enhancement ignores the browser's fallback choice when no option is marked (%s)",
-  async (_name, multiple, chosen) => {
+  "enhancement keeps a single select's fallback choice, as a native select does (%s)",
+  async (_name, multiple, chosen, expected) => {
+    const $form = document.createElement('form');
     const $host = document.createElement('rc-select');
     const $select = document.createElement('select');
 
     $select.ariaLabel = 'Choice';
+    $select.name = 'choice';
     $select.append(new Option('A', 'a'), new Option('B', 'b'));
     // A select made multiple after its options were added keeps the implicit choice.
     $select.multiple = multiple;
@@ -1233,23 +1235,47 @@ test.each([
     }
 
     $host.append($select);
-    document.body.append($host);
+    $form.append($host);
+    document.body.append($form);
 
     try {
       await $host.updateComplete;
-
-      const expected = chosen ? [chosen] : [];
-
       await vi.waitFor(() => expect($host.selectedValues).toEqual(expected));
+      expect(Array.from($select.selectedOptions, ($option) => $option.value)).toEqual(expected);
 
-      if (multiple) {
-        expect(Array.from($select.selectedOptions, ($option) => $option.value)).toEqual(expected);
+      if (!multiple) {
+        expect(new FormData($form).getAll('choice')).toEqual(expected);
       }
     } finally {
-      $host.remove();
+      $form.remove();
     }
   },
 );
+
+test('clearing a single select without an empty option leaves no native selection', async () => {
+  const $form = document.createElement('form');
+  const $host = document.createElement('rc-select');
+  const $select = document.createElement('select');
+
+  $select.ariaLabel = 'Choice';
+  $select.name = 'choice';
+  $select.append(new Option('A', 'a'), new Option('B', 'b'));
+  $host.append($select);
+  $form.append($host);
+  document.body.append($form);
+
+  try {
+    await $host.updateComplete;
+    await vi.waitFor(() => expect($host.value).toBe('a'));
+
+    $host.value = '';
+
+    expect($select.selectedIndex).toBe(-1);
+    expect(new FormData($form).getAll('choice')).toEqual([]);
+  } finally {
+    $form.remove();
+  }
+});
 
 test('picker guard: serializes eligible native options without disturbing same-name controls', async () => {
   const screen = render(html`

@@ -84,9 +84,10 @@ add a fallback at the consumption site.
 ### JavaScript and type imports
 
 - Keep native selects and ranges in the markup. Give a select an explicitly
-  selected option or set `defaultValue` for an initial choice. A browser's
-  implicit first-option choice can be ignored on upgrade. Check submitted
-  values and reset behavior. For ranges, read the value after native clamping
+  selected option or set `defaultValue` for an initial choice. A single
+  `rc-select` keeps the browser's implicit first option, as a native select
+  does; put an `<option value="">` first to start empty. A multiple select
+  and `rc-combobox` start empty. Check submitted values and reset behavior. For ranges, read the value after native clamping
   and stepping.
 - Import element, option, value, and event types from the component packages
   or aggregate component subpaths. The generated React and Solid JSX

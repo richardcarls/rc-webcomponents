@@ -60,9 +60,10 @@ Add `multiple` to the native select for multiple selection.
 <SelectFormDemo />
 
 Change the roles, then show the form data. The component preserves the native selection when it
-upgrades unless you supply an initial value. With no option marked `selected`, it starts with
-nothing selected, so the browser's fallback first option isn't adopted. Mark reset defaults with
-`<option selected>`. An uncanceled reset silently restores the native defaults. The application
+upgrades unless you supply an initial value. With no option marked `selected`, a single select
+keeps the browser's fallback first option, as a native select does. To start empty and show the
+placeholder, put an `<option value="">` first. A multiple select and `rc-combobox` start empty.
+Mark reset defaults with `<option selected>`. An uncanceled reset silently restores the native defaults. The application
 can reassert an application-owned value after reset.
 
 ```html

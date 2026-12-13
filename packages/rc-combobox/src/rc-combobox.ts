@@ -628,6 +628,11 @@ export class RCCombobox extends RCSelect {
     this._syncInputToSelection();
   }
 
+  /** A combobox starts empty, like a text input, so the browser's fallback isn't a choice. */
+  protected override get _holdsImplicitSelection(): boolean {
+    return false;
+  }
+
   protected override _applySelectionFromCurrentSource(): void {
     super._applySelectionFromCurrentSource();
 
