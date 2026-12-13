@@ -66,6 +66,16 @@ const selectStylesBase = css`
     cursor: default;
   }
 
+  /* The field label that starts a dialog opener's accessible name; see _renderTriggerName. */
+  .trigger-name {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   [part='value-display'] {
     flex: 1;
     overflow: hidden;

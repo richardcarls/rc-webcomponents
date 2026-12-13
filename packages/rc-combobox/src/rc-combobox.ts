@@ -775,7 +775,6 @@ export class RCCombobox extends RCSelect {
           aria-haspopup="dialog"
           aria-expanded=${this.open ? 'true' : 'false'}
           aria-controls="dialog"
-          aria-labelledby=${this._triggerLabelledBy}
           @click=${part === 'anchor' ? this._handleDialogAnchorClick : nothing}
           @keydown=${this._handleDialogTriggerKeyDown}
         >
@@ -789,7 +788,10 @@ export class RCCombobox extends RCSelect {
               <!-- Chips keep their remove buttons beside the opener, which can't hold them. -->
               <div part="anchor" class="dialog-anchor" @click=${this._handleDialogAnchorClick}>
                 <div class="value">
-                  ${this._renderChips()} ${opener('input', this._displayLabel)}
+                  ${this._renderChips()} ${opener(
+                    'input',
+                    html`<span aria-hidden=${this._triggerTextHidden}>${this._displayLabel}</span>`,
+                  )}
                 </div>
                 ${toggle}
               </div>
@@ -798,7 +800,11 @@ export class RCCombobox extends RCSelect {
               <!-- With no chips, the opener is the whole field, so outlines cover it. -->
               ${opener(
                 'anchor',
-                html`<span class="value"><span part="input">${this._displayLabel}</span></span>
+                html`<span class="value"
+                    ><span part="input" aria-hidden=${this._triggerTextHidden}
+                      >${this._displayLabel}</span
+                    ></span
+                  >
                   ${toggle}`,
               )}
             `}

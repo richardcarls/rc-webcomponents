@@ -1284,15 +1284,30 @@ for (const popupMode of ['popover', 'dialog'] as const) {
   });
 }
 
-/** The text an `aria-labelledby` list names an element with. */
-function labelledByText($el: Element): string {
-  const root = $el.getRootNode() as ShadowRoot;
+/**
+ * A button's name from its content: its text outside `hidden` and `aria-hidden` subtrees.
+ * Dialog openers carry no `aria-label` or `aria-labelledby`, which would replace it.
+ */
+function contentName($el: Element): string {
+  expect($el.hasAttribute('aria-label')).toBe(false);
+  expect($el.hasAttribute('aria-labelledby')).toBe(false);
 
-  return ($el.getAttribute('aria-labelledby') ?? '')
-    .split(' ')
-    .map((id) => root.getElementById(id)?.textContent?.trim())
-    .join(' ')
-    .replace(/[\u2066-\u2069]/g, '');
+  const parts: string[] = [];
+  const walker = document.createTreeWalker($el, NodeFilter.SHOW_TEXT);
+
+  while (walker.nextNode()) {
+    const $parent = walker.currentNode.parentElement;
+
+    if (!$parent?.closest('[hidden], [aria-hidden="true"]')) {
+      parts.push(walker.currentNode.textContent ?? '');
+    }
+  }
+
+  return parts
+    .join('')
+    .replace(/[\u2066-\u2069]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 test('dialog mode opens from a button named by the label and the value', async () => {
@@ -1303,12 +1318,12 @@ test('dialog mode opens from a button named by the label and the value', async (
   expect($trigger.localName).toBe('button');
   expect($trigger.getAttribute('aria-haspopup')).toBe('dialog');
   expect($trigger.closest('[part="anchor"]')).not.toBeNull();
-  expect(labelledByText($trigger)).toBe('Fruit Search...');
+  expect(contentName($trigger)).toBe('Fruit, Search...');
 
   $host.value = 'apple';
   await $host.updateComplete;
 
-  expect(labelledByText($trigger)).toBe('Fruit Apple');
+  expect(contentName($trigger)).toBe('Fruit, Apple');
 
   $trigger.focus();
 
@@ -1332,7 +1347,7 @@ test.for(['chips', 'compact'] as const)(
 
     expect($chips).toHaveLength(display === 'chips' ? 2 : 0);
     expect([...$chips].some(($chip) => $trigger.contains($chip))).toBe(false);
-    expect(labelledByText($trigger)).toBe('Fruit Apple, +1 more');
+    expect(contentName($trigger)).toBe('Fruit, Apple, +1 more');
   },
 );
 

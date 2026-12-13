@@ -54,6 +54,16 @@ const comboboxStylesBase = css`
     min-inline-size: 0;
   }
 
+  /* The field label that starts a dialog opener's accessible name; see _renderTriggerName. */
+  .trigger-name {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   /* Dialog mode's trigger button, which sits where the popover mode's input does. */
   .dialog-anchor [part='input'] {
     all: unset;

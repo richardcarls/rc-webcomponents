@@ -1744,7 +1744,8 @@ test('trigger copies external labels, follows replacement selects, and preserves
   host.popupMode = 'dialog';
   await host.updateComplete;
 
-  expect(getTrigger(host).getAttribute('aria-label')).toBe('Lunch');
+  // The dialog opener button is named by its content instead.
+  expect(contentName(getTrigger(host))).toMatch(/^Lunch,/);
 
   host.popupMode = 'popover';
   await host.updateComplete;
@@ -2275,17 +2276,11 @@ test('dialog mode opens from a button beside the chips, named by label and value
 
   const $trigger = getTrigger(host);
   const $field = host.renderRoot.querySelector<HTMLElement>('[part="trigger"]')!;
-  const root = host.renderRoot as ShadowRoot;
-  const name = ($trigger.getAttribute('aria-labelledby') ?? '')
-    .split(' ')
-    .map((id) => root.getElementById(id)?.textContent?.trim())
-    .join(' ')
-    .replace(/[\u2066-\u2069]/g, '');
 
   expect($trigger.localName).toBe('button');
   expect($trigger.getAttribute('part')).toBe('trigger-button');
   expect($field.contains($trigger)).toBe(true);
-  expect(name).toBe('Fruit Apple, +1 more');
+  expect(contentName($trigger)).toBe('Fruit, Apple, +1 more');
 
   const $chips = $field.querySelectorAll('[part~="chip"]');
 
@@ -2303,6 +2298,7 @@ test('dialog mode without chips makes the trigger button the whole field', async
   const host = await getHost(screen);
 
   host.display = 'compact';
+  host.value = ['apple'];
   await host.updateComplete;
 
   const $trigger = getTrigger(host);
@@ -2310,6 +2306,7 @@ test('dialog mode without chips makes the trigger button the whole field', async
   expect($trigger.localName).toBe('button');
   expect($trigger.getAttribute('part')).toBe('trigger');
   expect(host.renderRoot.querySelector('[part="trigger-button"]')).toBeNull();
+  expect(contentName($trigger)).toBe('Fruit, Apple');
 
   // Chips appearing move the trigger beside them; focus follows to the new button.
   $trigger.focus();
@@ -2342,3 +2339,29 @@ test('dialog mode: removing the focused last field chip keeps focus in the contr
   expect(host.selectedValues).toEqual(['apple']);
   expect(host.open).toBe(false);
 });
+
+/**
+ * A button's name from its content: its text outside `hidden` and `aria-hidden` subtrees.
+ * Dialog openers carry no `aria-label` or `aria-labelledby`, which would replace it.
+ */
+function contentName($el: Element): string {
+  expect($el.hasAttribute('aria-label')).toBe(false);
+  expect($el.hasAttribute('aria-labelledby')).toBe(false);
+
+  const parts: string[] = [];
+  const walker = document.createTreeWalker($el, NodeFilter.SHOW_TEXT);
+
+  while (walker.nextNode()) {
+    const $parent = walker.currentNode.parentElement;
+
+    if (!$parent?.closest('[hidden], [aria-hidden="true"]')) {
+      parts.push(walker.currentNode.textContent ?? '');
+    }
+  }
+
+  return parts
+    .join('')
+    .replace(/[\u2066-\u2069]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}

@@ -1451,7 +1451,10 @@ export class RCSelect extends LitElement {
       this._triggerFallback = name === undefined ? triggerLabel : undefined;
       this._$triggerLabels.set($trigger, triggerLabel);
 
-      if (currentLabel !== triggerLabel) {
+      // A dialog-mode opener button is named by its content; see `_renderTriggerName`.
+      if ($trigger.localName === 'button') {
+        $trigger.removeAttribute('aria-label');
+      } else if (currentLabel !== triggerLabel) {
         $trigger.setAttribute('aria-label', triggerLabel);
       }
     }
@@ -2140,17 +2143,37 @@ export class RCSelect extends LitElement {
   }
 
   /**
-   * Hidden name parts for a dialog-mode button trigger. A button has no separate value, so
-   * `aria-labelledby` names it with the field label followed by the selection summary.
+   * The visually hidden start of a dialog-mode opener button. A button has no separate value,
+   * so its content names it: this field label, then the visible selection summary. Chrome on
+   * Android reads a button's text after an `aria-labelledby` name, repeating the value, so
+   * the name doesn't come from `aria-labelledby`. When the visible text isn't the summary
+   * (the placeholder beside chips), the summary is hidden here and the visible text is not.
+   * A locale list separator follows the label, so TalkBack pauses before the value.
    */
   protected _renderTriggerName() {
-    return html`<span id="trigger-name" hidden>${this._accessibleName}</span
-      ><span id="trigger-value" hidden>${this._valueSummary}</span>`;
+    const label = this._accessibleName;
+    const summary = this._triggerShowsSummary ? '' : this._valueSummary;
+
+    if (!label) {
+      return summary ? html`<span class="trigger-name">${summary}</span>` : nothing;
+    }
+
+    const separator =
+      new Intl.ListFormat(this._messages.locale, { type: 'unit', style: 'short' })
+        .formatToParts(['a', 'b'])
+        .find((part) => part.type === 'literal')?.value ?? ', ';
+
+    return html`<span class="trigger-name">${label}${separator}${summary}</span>`;
   }
 
-  /** `aria-labelledby` for a dialog-mode button trigger; see `_renderTriggerName`. */
-  protected get _triggerLabelledBy(): string {
-    return this._accessibleName ? 'trigger-name trigger-value' : 'trigger-value';
+  /** Whether a dialog-mode opener's visible text is the selection summary that names it. */
+  protected get _triggerShowsSummary(): boolean {
+    return this._displayLabel === this._valueSummary;
+  }
+
+  /** `aria-hidden` for visible opener text that isn't part of its name. */
+  protected get _triggerTextHidden(): 'true' | typeof nothing {
+    return this._triggerShowsSummary ? nothing : 'true';
   }
 
   protected _renderToggleIndicator() {
@@ -2199,12 +2222,13 @@ export class RCSelect extends LitElement {
             aria-haspopup="dialog"
             aria-expanded=${this.open ? 'true' : 'false'}
             aria-controls="dialog"
-            aria-labelledby=${this._triggerLabelledBy}
             @click=${this._handleTriggerClick}
             @keydown=${this._handleTriggerKeyDown}
           >
             ${this._renderTriggerName()}
-            <span part="value-display">${this._displayLabel}</span>
+            <span part="value-display" aria-hidden=${this._triggerTextHidden}
+              >${this._displayLabel}</span
+            >
             ${this._renderToggleIndicator()}
           </button>
         </div>
@@ -2227,11 +2251,12 @@ export class RCSelect extends LitElement {
               aria-haspopup="dialog"
               aria-expanded=${this.open ? 'true' : 'false'}
               aria-controls="dialog"
-              aria-labelledby=${this._triggerLabelledBy}
               @keydown=${this._handleTriggerKeyDown}
             >
               ${this._renderTriggerName()}
-              <span part="value-display">${this._displayLabel}</span>
+              <span part="value-display" aria-hidden=${this._triggerTextHidden}
+                >${this._displayLabel}</span
+              >
               ${this._renderToggleIndicator()}
             </button>
           </div>
