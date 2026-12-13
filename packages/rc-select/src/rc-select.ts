@@ -710,7 +710,7 @@ export class RCSelect extends LitElement {
           return;
         }
 
-        this._$listbox?.setSelectedValues(this._dialogSelectedValues);
+        this._showListboxSelection(this._dialogSelectedValues);
         $dialogHost.showModal();
         this._focusDialogContent();
         this.dispatchEvent(new CustomEvent('rc-select-open', { bubbles: true, composed: true }));
@@ -721,7 +721,7 @@ export class RCSelect extends LitElement {
 
     this.open = true;
     // A listbox rendered after a switch out of native mode has never seen the selection.
-    this._$listbox?.setSelectedValues(this.selectedValues);
+    this._showListboxSelection(this.selectedValues);
     this._popoverCtrl.sync(true);
     this._anchorCtrl.update();
 
@@ -840,12 +840,44 @@ export class RCSelect extends LitElement {
     this._syncNativeSelect(fromUser);
   }
 
+  /**
+   * Whether an authored `<option value="">` is listed as a choice, as the native picker lists
+   * it. Choosing it clears the value. A multiple select lists none and never selects one.
+   */
+  protected get _offersEmptyOption(): boolean {
+    return !this.multiple;
+  }
+
+  /** Marks `values` selected in the listbox, or the empty option while a single select has none. */
+  protected _showListboxSelection(values: string[]): void {
+    this._$listbox?.setSelectedValues(
+      values.length === 0 && this._offersEmptyOption ? [''] : values,
+    );
+  }
+
+  /** Clears empty-value options a multiple select can't list, so the form doesn't submit them. */
+  private _dropEmptyMultipleSelection(): void {
+    const $select = this._$selectRef?.deref();
+
+    if (!$select?.multiple) {
+      return;
+    }
+
+    for (const $option of Array.from($select.selectedOptions)) {
+      if (!$option.value) {
+        $option.selected = false;
+      }
+    }
+  }
+
   /** Updates presentation from a value list without changing native option flags. */
   private _setSelection(values: string[]): void {
-    const selectedValues = this.multiple ? values : values.slice(0, 1);
+    // An empty value is no selection; a listed empty option shows it.
+    const nonEmpty = values.filter((value) => value !== '');
+    const selectedValues = this.multiple ? nonEmpty : nonEmpty.slice(0, 1);
 
     this._selectedValues = new Set(selectedValues);
-    this._$listbox?.setSelectedValues(selectedValues);
+    this._showListboxSelection(selectedValues);
 
     if (this.open && this._activePopupMode === 'dialog' && this._pendingSelectedValues) {
       this._pendingSelectedValues = new Set(selectedValues);
@@ -902,6 +934,7 @@ export class RCSelect extends LitElement {
     }
 
     this._setSelection(this._selectedValuesFromNativeSelect());
+    this._dropEmptyMultipleSelection();
     this._selectionInitialized = true;
     this._dispatchChange();
   };
@@ -1089,6 +1122,7 @@ export class RCSelect extends LitElement {
       this._applySelection([]);
     } else {
       this._setSelection(selectedValues);
+      this._dropEmptyMultipleSelection();
     }
 
     if (this.open && this._activePopupMode === 'dialog') {
@@ -1289,6 +1323,7 @@ export class RCSelect extends LitElement {
 
     // Keep pre-upgrade choices and preserve individual flags when options share a value.
     this._setSelection(this._selectedValuesFromNativeSelect());
+    this._dropEmptyMultipleSelection();
   }
 
   /**
@@ -1329,7 +1364,9 @@ export class RCSelect extends LitElement {
 
   /** Writes `_options` and pushes the list to `_$listbox` when it is mounted. */
   protected _syncOptions(options: ListboxOption[]): void {
-    this._options = [...options];
+    this._options = this._offersEmptyOption
+      ? [...options]
+      : options.filter((option) => option.kind === 'action' || option.value !== '');
 
     if (this._$listbox) {
       this._$listbox.options = this._options;
@@ -1348,9 +1385,10 @@ export class RCSelect extends LitElement {
   }
 
   /**
-   * Maps non-empty native `<option>` nodes to `ListboxOption` objects.
+   * Maps native `<option>` nodes to `ListboxOption` objects, as the native picker lists them.
    *
-   * Options with empty `value` are skipped (placeholder guard).
+   * Hidden options are skipped, and so is an empty-value option without text, which would be a
+   * nameless row. `_syncOptions` drops empty-value options where they aren't offered.
    */
   protected _optionsFromSelect($select: HTMLSelectElement): ListboxOption[] {
     const options: ListboxOption[] = [];
@@ -1363,7 +1401,7 @@ export class RCSelect extends LitElement {
     );
 
     for (const $option of $select.options) {
-      if (!$option.value) {
+      if ($option.hidden || (!$option.value && !$option.text.trim())) {
         continue;
       }
 
@@ -1386,9 +1424,7 @@ export class RCSelect extends LitElement {
       return this.selectedValues;
     }
 
-    const values = Array.from($select.selectedOptions).map(($opt) => $opt.value);
-
-    return this.multiple ? values : values.filter(Boolean);
+    return Array.from($select.selectedOptions, ($opt) => $opt.value).filter(Boolean);
   }
 
   /**
@@ -1540,7 +1576,7 @@ export class RCSelect extends LitElement {
     const { optionValue, value, selected } = detail;
     const activatedValue = optionValue ?? (Array.isArray(value) ? value.at(-1) : value);
 
-    if (!activatedValue) {
+    if (activatedValue === undefined) {
       return;
     }
 
@@ -1554,13 +1590,14 @@ export class RCSelect extends LitElement {
       } else {
         next.clear();
 
-        if (selected) {
+        // Choosing the empty option leaves nothing selected.
+        if (selected && activatedValue) {
           next.add(activatedValue);
         }
       }
 
       this._pendingSelectedValues = next;
-      this._$listbox?.setSelectedValues([...next]);
+      this._showListboxSelection([...next]);
       this.requestUpdate();
 
       // TalkBack in Chrome doesn't speak a state change on the active descendant, even in a
@@ -1581,9 +1618,10 @@ export class RCSelect extends LitElement {
 
       this._selectedValues = next;
     } else {
-      this._selectedValues = selected ? new Set([activatedValue]) : new Set();
+      this._selectedValues = selected && activatedValue ? new Set([activatedValue]) : new Set();
 
-      if (selected) {
+      // The listbox toggles off a chosen option chosen again, but the empty option stays chosen.
+      if (selected || !activatedValue) {
         this.closePopup();
 
         if (pointerActivation) {
@@ -1594,7 +1632,7 @@ export class RCSelect extends LitElement {
 
     this._selectionInitialized = true;
     this._syncNativeSelect(true);
-    this._$listbox?.setSelectedValues(this.selectedValues);
+    this._showListboxSelection(this.selectedValues);
 
     if (this.multiple && this.open) {
       // Focus stays on the trigger, and TalkBack doesn't speak a state change on the
@@ -1625,7 +1663,7 @@ export class RCSelect extends LitElement {
     this._announceSelection(value, false);
 
     this._selectedValues = next;
-    this._$listbox?.setSelectedValues([...next]);
+    this._showListboxSelection([...next]);
     this._selectionInitialized = true;
 
     this._syncNativeSelect(true);
@@ -1736,10 +1774,11 @@ export class RCSelect extends LitElement {
     return this._valueSummary;
   }
 
-  /** The selection as text: the placeholder, one label, or "First, +N more". */
+  /** The selection as text: the empty option or placeholder, one label, or "First, +N more". */
   protected get _valueSummary(): string {
     if (this._selectedValues.size === 0) {
-      return this.placeholder;
+      // The native select shows its empty option's text, even a hidden one.
+      return (this._offersEmptyOption && this._labelFor('').trim()) || this.placeholder;
     }
 
     if (this._selectedValues.size === 1) {
@@ -2038,7 +2077,7 @@ export class RCSelect extends LitElement {
 
   protected _discardDialogSelection(): void {
     this._pendingSelectedValues = null;
-    this._$listbox?.setSelectedValues(this.selectedValues);
+    this._showListboxSelection(this.selectedValues);
   }
 
   protected _finishDialogClose(returnFocus: boolean): void {
@@ -2075,7 +2114,7 @@ export class RCSelect extends LitElement {
 
     next.delete(value);
     this._pendingSelectedValues = next;
-    this._$listbox?.setSelectedValues([...next]);
+    this._showListboxSelection([...next]);
     this.requestUpdate();
   }
 

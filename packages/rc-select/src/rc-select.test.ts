@@ -199,7 +199,7 @@ test('popup is initially closed', async () => {
   expect(host.open).toBe(false);
 });
 
-test('slotted <select> options appear in listbox', async () => {
+test('slotted <select> options appear in listbox, the empty option first', async () => {
   const screen = render(makeSelect());
   const host = await getHost(screen);
 
@@ -210,11 +210,105 @@ test('slotted <select> options appear in listbox', async () => {
   const $listbox = host.renderRoot.querySelector('rc-listbox')!;
   const $options = $listbox.querySelectorAll('[role="option"]');
 
-  // 3 real options (placeholder skipped)
-  expect($options).toHaveLength(3);
-  expect($options[0].textContent).toContain('Apple');
-  expect($options[1].textContent).toContain('Banana');
-  expect($options[2].textContent).toContain('Cherry');
+  expect($options).toHaveLength(4);
+  expect($options[0].textContent).toContain('Choose...');
+  expect($options[0].getAttribute('aria-selected')).toBe('true');
+  expect($options[1].textContent).toContain('Apple');
+  expect($options[2].textContent).toContain('Banana');
+  expect($options[3].textContent).toContain('Cherry');
+});
+
+test('choosing the empty option clears a single select and closes the popup', async () => {
+  const screen = render(makeSelect());
+  const host = await getHost(screen);
+  const $select = screen.container.querySelector('select')!;
+  const changeHandler = vi.fn();
+
+  host.value = 'banana';
+  host.addEventListener('rc-select-change', changeHandler);
+  host.openPopup();
+  await host.updateComplete;
+
+  host.renderRoot
+    .querySelector<HTMLElement>('rc-listbox [data-value=""]')!
+    .dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+
+  await host.updateComplete;
+
+  expect(host.open).toBe(false);
+  expect(host.value).toBe('');
+  expect(host.selectedValues).toEqual([]);
+  expect($select.selectedIndex).toBe(0);
+  expect(changeHandler.mock.calls[0][0].detail.value).toBe('');
+  expect(getTrigger(host).textContent).toContain('Choose...');
+
+  // Choosing it again keeps it chosen.
+  host.openPopup();
+  await host.updateComplete;
+
+  host.renderRoot
+    .querySelector<HTMLElement>('rc-listbox [data-value=""]')!
+    .dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+
+  await host.updateComplete;
+
+  expect(host.open).toBe(false);
+
+  expect(
+    host.renderRoot.querySelector('rc-listbox [data-value=""]')!.getAttribute('aria-selected'),
+  ).toBe('true');
+});
+
+test('a single select lists no hidden option and no blank empty option', async () => {
+  const screen = render(html`
+    <rc-select placeholder="Pick">
+      <select aria-label="Fruit">
+        <option value=""></option>
+        <option value="apple">Apple</option>
+        <option value="banana" hidden>Banana</option>
+      </select>
+    </rc-select>
+  `);
+  const host = await getHost(screen);
+
+  host.openPopup();
+  await host.updateComplete;
+
+  const labels = Array.from(
+    host.renderRoot.querySelectorAll('rc-listbox [role="option"]'),
+    ($option) => $option.textContent?.replace('✓', '').trim(),
+  );
+
+  expect(labels).toEqual(['Apple']);
+  expect(getTrigger(host).textContent).toContain('Pick');
+});
+
+test('a multiple select lists no empty option and drops its selection', async () => {
+  const screen = render(html`
+    <form>
+      <rc-select popup-mode="popover">
+        <select aria-label="Fruit" name="fruit" multiple>
+          <option value="" selected>None</option>
+          <option value="apple" selected>Apple</option>
+        </select>
+      </rc-select>
+    </form>
+  `);
+  const host = await getHost(screen);
+  const $form = screen.container.querySelector('form')!;
+
+  host.openPopup();
+  await host.updateComplete;
+
+  expect(host.selectedValues).toEqual(['apple']);
+  expect(host.renderRoot.querySelector('rc-listbox [data-value=""]')).toBeNull();
+  expect(new FormData($form).getAll('fruit')).toEqual(['apple']);
+
+  $form.reset();
+  await new Promise((r) => setTimeout(r, 0));
+
+  expect(host.selectedValues).toEqual(['apple']);
+  expect(new FormData($form).getAll('fruit')).toEqual(['apple']);
 });
 
 test('shared item tokens flow into the internal listbox option rows', async () => {
@@ -344,7 +438,11 @@ test('Enter selects active option, closes popup, fires rc-select-change', async 
   host.openPopup();
   await host.updateComplete;
 
-  // Navigate to first item
+  // Navigate past the empty option to the first fruit
+  $trigger.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+  );
+
   $trigger.dispatchEvent(
     new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
   );
@@ -896,8 +994,8 @@ test('adding <option> to slotted <select> updates listbox', async () => {
   const $listbox = host.renderRoot.querySelector('rc-listbox')!;
   const $opts = $listbox.querySelectorAll('[role="option"]');
 
-  // apple, banana, cherry, date
-  expect($opts).toHaveLength(4);
+  // Choose..., apple, banana, cherry, date
+  expect($opts).toHaveLength(5);
 });
 
 test('adding <option> preserves current selection', async () => {
@@ -1298,20 +1396,22 @@ test('picker guard: serializes eligible native options without disturbing same-n
   const host = await getHost(screen);
   const $form = screen.container.querySelector('form')!;
 
-  expect(new FormData($form).getAll('tags')).toEqual(['outside', '', 'same', 'last']);
-  expect(host.selectedValues).toEqual(['', 'same', 'disabled', 'group', 'last']);
+  // A multiple select can't list the empty option, so it drops that selection.
+  expect(new FormData($form).getAll('tags')).toEqual(['outside', 'same', 'last']);
+  expect(host.selectedValues).toEqual(['same', 'disabled', 'group', 'last']);
 
   host.querySelectorAll<HTMLOptionElement>('option[value="same"]')[1]!.selected = true;
-  expect(new FormData($form).getAll('tags')).toEqual(['outside', '', 'same', 'same', 'last']);
+  expect(new FormData($form).getAll('tags')).toEqual(['outside', 'same', 'same', 'last']);
 
   $form.reset();
+  // The reset restores the authored empty option until the component adopts the result.
   expect(new FormData($form).getAll('tags')).toEqual(['outside', '', 'same', 'last']);
 
   await vi.waitFor(() =>
-    expect(host.selectedValues).toEqual(['', 'same', 'disabled', 'group', 'last']),
+    expect(new FormData($form).getAll('tags')).toEqual(['outside', 'same', 'last']),
   );
 
-  expect(new FormData($form).getAll('tags')).toEqual(['outside', '', 'same', 'last']);
+  expect(host.selectedValues).toEqual(['same', 'disabled', 'group', 'last']);
 });
 
 test('picker guard: honors direct disabled and disabled-fieldset eligibility', async () => {
@@ -2279,7 +2379,13 @@ test('switching from native to popover mode fills the new listbox', async () => 
 
   const listbox = host.renderRoot.querySelector<RCListbox>('#listbox')!;
 
-  expect(listbox.options.map((option) => option.label)).toEqual(['Apple', 'Banana', 'Cherry']);
+  expect(listbox.options.map((option) => option.label)).toEqual([
+    'Choose...',
+    'Apple',
+    'Banana',
+    'Cherry',
+  ]);
+
   expect(listbox.selectedValues).toEqual(['banana']);
 });
 

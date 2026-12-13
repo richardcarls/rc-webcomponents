@@ -86,8 +86,11 @@ add a fallback at the consumption site.
 - Keep native selects and ranges in the markup. Give a select an explicitly
   selected option or set `defaultValue` for an initial choice. A single
   `rc-select` keeps the browser's implicit first option, as a native select
-  does; put an `<option value="">` first to start empty. A multiple select
-  and `rc-combobox` start empty. Check submitted values and reset behavior. For ranges, read the value after native clamping
+  does; put an `<option value="">` first to start empty. A single select
+  now lists that option as a choice; mark it `hidden` to keep the old
+  placeholder-only behavior. A multiple select and `rc-combobox` start empty,
+  and a multiple select drops a selected empty option. Check submitted
+  values and reset behavior. For ranges, read the value after native clamping
   and stepping.
 - Import element, option, value, and event types from the component packages
   or aggregate component subpaths. The generated React and Solid JSX

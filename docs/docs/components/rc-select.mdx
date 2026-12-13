@@ -61,10 +61,21 @@ Add `multiple` to the native select for multiple selection.
 
 Change the roles, then show the form data. The component preserves the native selection when it
 upgrades unless you supply an initial value. With no option marked `selected`, a single select
-keeps the browser's fallback first option, as a native select does. To start empty and show the
-placeholder, put an `<option value="">` first. A multiple select and `rc-combobox` start empty.
-Mark reset defaults with `<option selected>`. An uncanceled reset silently restores the native defaults. The application
+keeps the browser's fallback first option, as a native select does. Mark reset defaults with
+`<option selected>`. An uncanceled reset silently restores the native defaults. The application
 can reassert an application-owned value after reset.
+
+### Empty option
+
+A single select lists an `<option value="">` as a choice, as the native picker does, so users
+can clear the value with its text, such as "None". Choosing it sets `value` to `''`, and the
+trigger shows the option's text. Put it first to start empty. Mark it `disabled` to show it
+without letting users choose it, for example with `required`. Mark it `hidden` to keep it out of
+the list; the trigger still shows its text. An empty option without text isn't listed, and the
+trigger shows `placeholder` instead.
+
+A multiple select and `rc-combobox` don't list an empty option. A multiple select also drops one
+marked `selected`, so the form doesn't submit a value users can't see.
 
 ```html
 <form>
