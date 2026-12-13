@@ -67,8 +67,8 @@ one. `rc-combobox` has no `native` mode.
 | Up Arrow   | Moves to the previous match while the popup is open.                                       |
 | Home, End  | Moves to the first or last match while the popup is open.                                  |
 | Enter      | Selects the active match, or the first match when none is active.                          |
-| Escape     | Closes the popup and restores the selected label.                                         |
-| Tab        | Commits the first typed match if present, closes the popover, and moves focus on.         |
+| Escape     | Closes the popup and restores the selected label.                                          |
+| Tab        | Commits the first typed match if present, closes the popover, and moves focus on.          |
 | Backspace  | In a multiple combobox with an empty filter, moves focus to the last chip's remove button. |
 
 In a multiple combobox, Left Arrow with the caret at the start of the input also moves to the
@@ -291,6 +291,66 @@ since its filter input can't summarize the selection.
 
 Applications can switch `popupMode` from viewport state. The mode is latched while a popup is
 open so a resize does not replace an active interaction.
+
+### Chips outside the field
+
+To render the selection yourself, for example as a list below the field, set
+`popup-mode="dialog"` and `display="compact"` so the field shows only the summary. The popover
+always shows its own chips, so this recipe needs dialog mode. Render your chips from
+`selectedValues` and the option labels. Redraw them on `rc-select-change` and after every
+`value` write, since programmatic writes don't fire the event. Keep each remove control a
+native button outside the combobox, and move focus to a neighbor or the field when its chip
+goes away.
+
+```html
+<label for="categories">Categories</label>
+<rc-combobox id="categories" popup-mode="dialog" display="compact" placeholder="Add categories…">
+  <select name="categories" multiple>
+    <option value="quick">Quick meal</option>
+    <option value="vegetarian">Vegetarian</option>
+    <option value="spicy">Spicy</option>
+  </select>
+</rc-combobox>
+<ul id="category-chips" aria-label="Selected categories"></ul>
+```
+
+```js
+const $combobox = document.querySelector('#categories');
+const $chips = document.querySelector('#category-chips');
+
+function labelFor(value) {
+  const $options = $combobox.querySelector('select').options;
+  return Array.from($options).find(($option) => $option.value === value)?.text ?? value;
+}
+
+function renderChips() {
+  $chips.replaceChildren(
+    ...$combobox.selectedValues.map((value, index) => {
+      const $item = document.createElement('li');
+      const $remove = document.createElement('button');
+      $remove.type = 'button';
+      $remove.textContent = `Remove ${labelFor(value)}`;
+      $remove.addEventListener('click', () => {
+        $combobox.value = $combobox.selectedValues.filter((selected) => selected !== value);
+        renderChips();
+        const $next =
+          $chips.querySelectorAll('button')[Math.min(index, $chips.children.length - 1)];
+        ($next ?? $combobox).focus();
+      });
+      $item.append($remove);
+      return $item;
+    }),
+  );
+}
+
+$combobox.addEventListener('rc-select-change', renderChips);
+customElements.whenDefined('rc-combobox').then(renderChips);
+```
+
+The same recipe works for a multiple `rc-select` in any popup mode, since its `display`
+applies everywhere. Removing a chip this way is a programmatic
+write, so it changes the form value without firing `rc-select-change`; notify your own state
+from the click handler.
 
 ## Controlled vs Uncontrolled
 
