@@ -7,6 +7,7 @@ import {
   RCSelect,
   type RCSelectMessages,
   type RCSelectPopupMode,
+  type RCSelectResolvedPopupMode,
 } from '@rcarls/rc-select';
 import type { FilterStrategy, RCListboxChangeEvent } from '@rcarls/rc-listbox';
 
@@ -17,7 +18,8 @@ export interface RCComboboxCreateEvent {
   text: string;
 }
 
-export type RCComboboxPopupMode = RCSelectPopupMode;
+/** `rc-combobox` has no native mode: a native select cannot filter or create options. */
+export type RCComboboxPopupMode = Exclude<RCSelectPopupMode, 'native'>;
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -74,8 +76,8 @@ declare module '@rcarls/rc-common' {
  *   The popover dispatches on activation. The dialog stages the option until Done and
  *   discards the draft on dismissal. Call `preventDefault()` to stop insertion.
  *
- * @csspart anchor - Outer container (includes chips + input + toggle). In dialog mode it is
- *   also the focusable combobox.
+ * @csspart anchor - Outer container (includes chips + input + toggle). Style focus with
+ *   `:focus-within`.
  * @csspart chips - The chip group container (multiple mode).
  * @csspart chip - Individual chip (multiple mode).
  * @csspart chip-created - A chip for a new value, alongside `chip`: one the Create action
@@ -83,7 +85,8 @@ declare module '@rcarls/rc-common' {
  * @csspart chip-created-icon - Decorative plus icon before a created chip's label.
  * @csspart chip-label - Text label inside a chip.
  * @csspart chip-remove - Remove button inside a chip.
- * @csspart input - The text input element; in dialog mode, the selected value's text.
+ * @csspart input - The text input element; in dialog mode, the button that opens the dialog
+ *   and shows the selected value's text.
  * @csspart toggle - The chevron toggle button.
  * @csspart listbox - The `<rc-listbox>` popup element.
  * @csspart dialog - Dialog popup surface.
@@ -193,6 +196,35 @@ export class RCCombobox extends RCSelect {
   private _provisionalOptions = new Map<string, { value: string; label: string; created: true }>();
   private _preDialogOptions: typeof this._options | null = null;
 
+  /**
+   * Resolves `auto` to the popover on a fine pointer and to the dialog on a coarse one,
+   * where the full-screen search field leaves room for the keyboard. The editable input
+   * keeps the popover reachable everywhere, so forcing it doesn't warn.
+   */
+  private _warnedNative = false;
+
+  protected override _resolvePopupMode(
+    mode: RCSelectPopupMode,
+    coarse: boolean,
+  ): RCSelectResolvedPopupMode {
+    if (mode === 'native') {
+      if (import.meta.env.DEV && !this._warnedNative) {
+        this._warnedNative = true;
+        console.warn('[rc-combobox] popup-mode="native" is not supported; using "dialog".', this);
+      }
+
+      return 'dialog';
+    }
+
+    if (mode === 'auto') {
+      return coarse ? 'dialog' : 'popover';
+    }
+
+    return mode;
+  }
+
+  protected override _warnExplicitPopover(): void {}
+
   private get _$filterInput(): HTMLInputElement | null {
     if (this._activePopupMode === 'dialog') {
       return this._$dialogInput ?? null;
@@ -263,7 +295,7 @@ export class RCCombobox extends RCSelect {
 
   private _handleInputFocus() {
     if (
-      this.popupMode === 'popover' &&
+      this._resolvedPopupMode === 'popover' &&
       !this.open &&
       !this._closingPopup &&
       !this._refocusingTrigger
@@ -296,7 +328,7 @@ export class RCCombobox extends RCSelect {
     this._$filterInput?.focus();
 
     // Focus opens the list, but an input that already has focus gets no focus event.
-    if (this.popupMode === 'popover' && !this.open && !this._closingPopup) {
+    if (this._resolvedPopupMode === 'popover' && !this.open && !this._closingPopup) {
       this.openPopup();
     }
   }
@@ -312,11 +344,6 @@ export class RCCombobox extends RCSelect {
   }
 
   private _handleDialogTriggerKeyDown(e: KeyboardEvent): void {
-    // Chip remove buttons sit inside the trigger; their keys are their own.
-    if (e.target !== e.currentTarget) {
-      return;
-    }
-
     switch (e.key) {
       case ' ':
       case 'Enter':
@@ -601,6 +628,16 @@ export class RCCombobox extends RCSelect {
     this._syncInputToSelection();
   }
 
+  /** A combobox clears by deleting its text, so it lists no empty-value option. */
+  protected override get _offersEmptyOption(): boolean {
+    return false;
+  }
+
+  /** A combobox starts empty, like a text input, so the browser's fallback isn't a choice. */
+  protected override get _holdsImplicitSelection(): boolean {
+    return false;
+  }
+
   protected override _applySelectionFromCurrentSource(): void {
     super._applySelectionFromCurrentSource();
 
@@ -711,49 +748,78 @@ export class RCCombobox extends RCSelect {
   }
 
   protected override render() {
-    const showChips = this.multiple && this._selectedValues.size > 0;
-    const popupMode = this.open ? this._activePopupMode : this.popupMode;
+    const popupMode = this._presentedPopupMode;
+    // The popover's filter input needs the chips to show the selection; the dialog's
+    // button can summarize it instead, so `display` applies there.
+    const showChips =
+      this.multiple &&
+      this._selectedValues.size > 0 &&
+      (popupMode !== 'dialog' || this._effectiveDisplay === 'chips');
 
     if (popupMode === 'dialog') {
-      return html`
-        <!-- The whole field is the control, so focus and screen reader bounds match it. -->
-        <div
+      const toggle = html`
+        <span id="toggle" part="toggle" aria-hidden="true">
+          <span id="toggle-icon">
+            <slot name="toggle-icon">
+              <svg
+                viewBox="-3.8 -5.8 17.6 17.6"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <polyline points="1,1 5,5 9,1"></polyline>
+              </svg>
+            </slot>
+          </span>
+        </span>
+      `;
+      const opener = (part: string, content: unknown) => html`
+        <button
           id="trigger"
-          part="anchor"
-          class="dialog-anchor"
-          role="combobox"
-          tabindex=${this.disabled ? '-1' : '0'}
+          part=${part}
+          class=${part === 'anchor' ? 'dialog-anchor' : ''}
+          type="button"
+          ?disabled=${this.disabled}
           aria-haspopup="dialog"
           aria-expanded=${this.open ? 'true' : 'false'}
           aria-controls="dialog"
-          aria-required=${this.required ? 'true' : 'false'}
-          aria-disabled=${this.disabled ? 'true' : 'false'}
-          @click=${this._handleDialogAnchorClick}
+          @click=${part === 'anchor' ? this._handleDialogAnchorClick : nothing}
           @keydown=${this._handleDialogTriggerKeyDown}
         >
-          <div class="value">
-            ${showChips ? this._renderChips() : nothing}
-            <span part="input">${this._displayLabel}</span>
-          </div>
+          ${this._renderTriggerName()}${content}
+        </button>
+      `;
 
-          <span id="toggle" part="toggle" aria-hidden="true">
-            <span id="toggle-icon">
-              <slot name="toggle-icon">
-                <svg
-                  viewBox="-3.8 -5.8 17.6 17.6"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <polyline points="1,1 5,5 9,1"></polyline>
-                </svg>
-              </slot>
-            </span>
-          </span>
-        </div>
-
+      return html`
+        ${showChips
+          ? html`
+              <!-- Chips keep their remove buttons beside the opener, which can't hold them.
+                The opener holds the toggle, so it keeps a tap target when the text is empty. -->
+              <div part="anchor" class="dialog-anchor" @click=${this._handleDialogAnchorClick}>
+                <div class="value">
+                  ${this._renderChips()} ${opener(
+                    'input',
+                    html`<span class="opener-text" aria-hidden=${this._triggerTextHidden}
+                        >${this._displayLabel}</span
+                      >${toggle}`,
+                  )}
+                </div>
+              </div>
+            `
+          : html`
+              <!-- With no chips, the opener is the whole field, so outlines cover it. -->
+              ${opener(
+                'anchor',
+                html`<span class="value"
+                    ><span part="input" aria-hidden=${this._triggerTextHidden}
+                      >${this._displayLabel}</span
+                    ></span
+                  >
+                  ${toggle}`,
+              )}
+            `}
         ${this._renderDialogPopup()}
         <slot @slotchange=${this._handleSelectSlotChange}></slot>
       `;

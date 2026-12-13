@@ -60,10 +60,22 @@ Add `multiple` to the native select for multiple selection.
 <SelectFormDemo />
 
 Change the roles, then show the form data. The component preserves the native selection when it
-upgrades unless you supply an initial value. With no option marked `selected`, it starts with
-nothing selected, so the browser's fallback first option isn't adopted. Mark reset defaults with
+upgrades unless you supply an initial value. With no option marked `selected`, a single select
+keeps the browser's fallback first option, as a native select does. Mark reset defaults with
 `<option selected>`. An uncanceled reset silently restores the native defaults. The application
 can reassert an application-owned value after reset.
+
+### Empty option
+
+A single select lists an `<option value="">` as a choice, as the native picker does, so users
+can clear the value with its text, such as "None". Choosing it sets `value` to `''`, and the
+trigger shows the option's text. Put it first to start empty. Mark it `disabled` to show it
+without letting users choose it, for example with `required`. Mark it `hidden` to keep it out of
+the list; the trigger still shows its text. An empty option without text isn't listed, and the
+trigger shows `placeholder` instead.
+
+A multiple select and `rc-combobox` don't list an empty option. A multiple select also drops one
+marked `selected`, so the form doesn't submit a value users can't see.
 
 ```html
 <form>
@@ -83,8 +95,10 @@ can reassert an application-owned value after reset.
 
 ## Accessibility
 
-The trigger has `role="combobox"` and `aria-haspopup="listbox"`, and the popup is an
-`rc-listbox` with `role="listbox"`. Focus stays on the trigger, which tracks the active option
+In popover mode the trigger is a select-only combobox, following the
+[APG pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/):
+it has `role="combobox"` and `aria-haspopup="listbox"`, and the popup is an `rc-listbox` with
+`role="listbox"`. Focus stays on the trigger, which tracks the active option
 with `aria-activedescendant`. The trigger takes its accessible name from the select's label or
 `aria-label` unless it has a label of its own.
 
@@ -103,12 +117,42 @@ Arrow in right-to-left text). The same arrows move between chips, moving past th
 returns to the trigger, Escape returns to the trigger, and Delete, Backspace, Enter, or Space
 removes the focused chip.
 
-## Dialog popup
+## Popup modes
 
-Set `popup-mode="dialog"` for constrained viewports. The component-managed fullscreen dialog
+`popup-mode` chooses how options are presented. The default, `auto`, picks per pointer:
+
+| Mode      | Presents                                                  | `auto` picks it for                   |
+| --------- | --------------------------------------------------------- | ------------------------------------- |
+| `popover` | An anchored listbox from a select-only combobox trigger   | A fine pointer                        |
+| `native`  | The slotted select itself, with the platform's own picker | A single select on a coarse pointer   |
+| `dialog`  | A fullscreen dialog from a button trigger                 | A multiple select on a coarse pointer |
+
+`auto` follows `(pointer: coarse)` and re-resolves while the popup is closed. It never checks
+the browser.
+
+TalkBack in Firefox for Android skips a select-only combobox: only the value text is
+reachable, with no name, role, or state
+([bug 1572595](https://bugzilla.mozilla.org/show_bug.cgi?id=1572595)). Touch devices therefore
+get the native picker or a dialog opened by a `<button aria-haspopup="dialog">`, which TalkBack
+in Firefox reads with its name, value, and state. An explicit `popup-mode="popover"` logs a development
+warning; keep it only where every user has a fine pointer.
+
+In `native` mode the select is visible and in charge: `focus()` targets it, its changes update
+`value` and fire `rc-select-change`, and a multiple select keeps its own picker. Style it through
+the select itself or the theme's native layer.
+
+### Dialog
+
+The component-managed fullscreen dialog
 provides a leading close action, title, selected chips, option list, and Done action. Selection
 is staged: Done updates the native select and fires one change event, while close, Escape, or an
 imperative close discards the draft.
+
+The trigger is a button named by the field label and the selection summary, such as
+"Categories Quick meal, +1 more". Without chips, the button is the whole field and carries the
+`trigger` part. With `display="chips"`, the chips sit beside the button inside the field, each
+with its own remove button; the `trigger` part is that field and `trigger-button` is the
+button. Style the field's focus with `::part(trigger):focus-within`.
 
 ```html
 <rc-select popup-mode="dialog" multiple placeholder="Choose categories">

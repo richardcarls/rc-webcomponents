@@ -1,11 +1,12 @@
 import { test, expect, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-lit';
-import { html } from 'lit';
+import { html, nothing } from 'lit';
 
 import { registerMessages } from '@rcarls/rc-common';
 import './define.js';
-import type { RCSelect } from './rc-select.js';
+import type { RCListbox } from '@rcarls/rc-listbox';
+import type { RCSelect, RCSelectPopupMode } from './rc-select.js';
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
 import { expectIconBoxContract } from '../../../test-helpers/icon-slot.js';
 
@@ -13,12 +14,12 @@ function makeSelect(opts?: {
   multiple?: boolean;
   disabled?: boolean;
   placeholder?: string;
-  popupMode?: 'popover' | 'dialog';
+  popupMode?: RCSelectPopupMode;
 }) {
   return html`
     <rc-select
       placeholder=${opts?.placeholder ?? 'Choose...'}
-      popup-mode=${opts?.popupMode ?? 'popover'}
+      popup-mode=${opts?.popupMode ?? nothing}
     >
       <select
         aria-label="Fruit"
@@ -198,7 +199,7 @@ test('popup is initially closed', async () => {
   expect(host.open).toBe(false);
 });
 
-test('slotted <select> options appear in listbox', async () => {
+test('slotted <select> options appear in listbox, the empty option first', async () => {
   const screen = render(makeSelect());
   const host = await getHost(screen);
 
@@ -209,11 +210,105 @@ test('slotted <select> options appear in listbox', async () => {
   const $listbox = host.renderRoot.querySelector('rc-listbox')!;
   const $options = $listbox.querySelectorAll('[role="option"]');
 
-  // 3 real options (placeholder skipped)
-  expect($options).toHaveLength(3);
-  expect($options[0].textContent).toContain('Apple');
-  expect($options[1].textContent).toContain('Banana');
-  expect($options[2].textContent).toContain('Cherry');
+  expect($options).toHaveLength(4);
+  expect($options[0].textContent).toContain('Choose...');
+  expect($options[0].getAttribute('aria-selected')).toBe('true');
+  expect($options[1].textContent).toContain('Apple');
+  expect($options[2].textContent).toContain('Banana');
+  expect($options[3].textContent).toContain('Cherry');
+});
+
+test('choosing the empty option clears a single select and closes the popup', async () => {
+  const screen = render(makeSelect());
+  const host = await getHost(screen);
+  const $select = screen.container.querySelector('select')!;
+  const changeHandler = vi.fn();
+
+  host.value = 'banana';
+  host.addEventListener('rc-select-change', changeHandler);
+  host.openPopup();
+  await host.updateComplete;
+
+  host.renderRoot
+    .querySelector<HTMLElement>('rc-listbox [data-value=""]')!
+    .dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+
+  await host.updateComplete;
+
+  expect(host.open).toBe(false);
+  expect(host.value).toBe('');
+  expect(host.selectedValues).toEqual([]);
+  expect($select.selectedIndex).toBe(0);
+  expect(changeHandler.mock.calls[0][0].detail.value).toBe('');
+  expect(getTrigger(host).textContent).toContain('Choose...');
+
+  // Choosing it again keeps it chosen.
+  host.openPopup();
+  await host.updateComplete;
+
+  host.renderRoot
+    .querySelector<HTMLElement>('rc-listbox [data-value=""]')!
+    .dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+
+  await host.updateComplete;
+
+  expect(host.open).toBe(false);
+
+  expect(
+    host.renderRoot.querySelector('rc-listbox [data-value=""]')!.getAttribute('aria-selected'),
+  ).toBe('true');
+});
+
+test('a single select lists no hidden option and no blank empty option', async () => {
+  const screen = render(html`
+    <rc-select placeholder="Pick">
+      <select aria-label="Fruit">
+        <option value=""></option>
+        <option value="apple">Apple</option>
+        <option value="banana" hidden>Banana</option>
+      </select>
+    </rc-select>
+  `);
+  const host = await getHost(screen);
+
+  host.openPopup();
+  await host.updateComplete;
+
+  const labels = Array.from(
+    host.renderRoot.querySelectorAll('rc-listbox [role="option"]'),
+    ($option) => $option.textContent?.replace('✓', '').trim(),
+  );
+
+  expect(labels).toEqual(['Apple']);
+  expect(getTrigger(host).textContent).toContain('Pick');
+});
+
+test('a multiple select lists no empty option and drops its selection', async () => {
+  const screen = render(html`
+    <form>
+      <rc-select popup-mode="popover">
+        <select aria-label="Fruit" name="fruit" multiple>
+          <option value="" selected>None</option>
+          <option value="apple" selected>Apple</option>
+        </select>
+      </rc-select>
+    </form>
+  `);
+  const host = await getHost(screen);
+  const $form = screen.container.querySelector('form')!;
+
+  host.openPopup();
+  await host.updateComplete;
+
+  expect(host.selectedValues).toEqual(['apple']);
+  expect(host.renderRoot.querySelector('rc-listbox [data-value=""]')).toBeNull();
+  expect(new FormData($form).getAll('fruit')).toEqual(['apple']);
+
+  $form.reset();
+  await new Promise((r) => setTimeout(r, 0));
+
+  expect(host.selectedValues).toEqual(['apple']);
+  expect(new FormData($form).getAll('fruit')).toEqual(['apple']);
 });
 
 test('shared item tokens flow into the internal listbox option rows', async () => {
@@ -343,7 +438,11 @@ test('Enter selects active option, closes popup, fires rc-select-change', async 
   host.openPopup();
   await host.updateComplete;
 
-  // Navigate to first item
+  // Navigate past the empty option to the first fruit
+  $trigger.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+  );
+
   $trigger.dispatchEvent(
     new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
   );
@@ -895,8 +994,8 @@ test('adding <option> to slotted <select> updates listbox', async () => {
   const $listbox = host.renderRoot.querySelector('rc-listbox')!;
   const $opts = $listbox.querySelectorAll('[role="option"]');
 
-  // apple, banana, cherry, date
-  expect($opts).toHaveLength(4);
+  // Choose..., apple, banana, cherry, date
+  expect($opts).toHaveLength(5);
 });
 
 test('adding <option> preserves current selection', async () => {
@@ -1066,12 +1165,10 @@ test('touch tap selects multiple options and syncs native <select>', async () =>
 });
 
 test('display="auto" resolves to compact on coarse-pointer (touch) devices', async () => {
-  const matchMediaSpy = vi
-    .spyOn(window, 'matchMedia')
-    .mockReturnValue({ matches: true } as unknown as MediaQueryList);
+  const matchMediaSpy = stubPointer(true);
 
   try {
-    const screen = render(makeSelect({ multiple: true }));
+    const screen = render(makeSelect({ multiple: true, popupMode: 'popover' }));
     const host = await getHost(screen);
 
     host.openPopup();
@@ -1098,12 +1195,10 @@ test('display="auto" resolves to compact on coarse-pointer (touch) devices', asy
 });
 
 test('display="auto" resolves to chips on fine-pointer (mouse) devices', async () => {
-  const matchMediaSpy = vi
-    .spyOn(window, 'matchMedia')
-    .mockReturnValue({ matches: false } as unknown as MediaQueryList);
+  const matchMediaSpy = stubPointer(false);
 
   try {
-    const screen = render(makeSelect({ multiple: true }));
+    const screen = render(makeSelect({ multiple: true, popupMode: 'popover' }));
     const host = await getHost(screen);
 
     host.openPopup();
@@ -1216,17 +1311,19 @@ test.each(['', 'multiple'])(
 );
 
 test.each([
-  ['single', false, ''],
-  ['single, chosen before upgrade', false, 'b'],
-  ['made multiple after its options', true, ''],
-  ['made multiple after its options, chosen before upgrade', true, 'b'],
+  ['single', false, '', ['a']],
+  ['single, chosen before upgrade', false, 'b', ['b']],
+  ['made multiple after its options', true, '', []],
+  ['made multiple after its options, chosen before upgrade', true, 'b', ['b']],
 ])(
-  "enhancement ignores the browser's fallback choice when no option is marked (%s)",
-  async (_name, multiple, chosen) => {
+  "enhancement keeps a single select's fallback choice, as a native select does (%s)",
+  async (_name, multiple, chosen, expected) => {
+    const $form = document.createElement('form');
     const $host = document.createElement('rc-select');
     const $select = document.createElement('select');
 
     $select.ariaLabel = 'Choice';
+    $select.name = 'choice';
     $select.append(new Option('A', 'a'), new Option('B', 'b'));
     // A select made multiple after its options were added keeps the implicit choice.
     $select.multiple = multiple;
@@ -1236,23 +1333,47 @@ test.each([
     }
 
     $host.append($select);
-    document.body.append($host);
+    $form.append($host);
+    document.body.append($form);
 
     try {
       await $host.updateComplete;
-
-      const expected = chosen ? [chosen] : [];
-
       await vi.waitFor(() => expect($host.selectedValues).toEqual(expected));
+      expect(Array.from($select.selectedOptions, ($option) => $option.value)).toEqual(expected);
 
-      if (multiple) {
-        expect(Array.from($select.selectedOptions, ($option) => $option.value)).toEqual(expected);
+      if (!multiple) {
+        expect(new FormData($form).getAll('choice')).toEqual(expected);
       }
     } finally {
-      $host.remove();
+      $form.remove();
     }
   },
 );
+
+test('clearing a single select without an empty option leaves no native selection', async () => {
+  const $form = document.createElement('form');
+  const $host = document.createElement('rc-select');
+  const $select = document.createElement('select');
+
+  $select.ariaLabel = 'Choice';
+  $select.name = 'choice';
+  $select.append(new Option('A', 'a'), new Option('B', 'b'));
+  $host.append($select);
+  $form.append($host);
+  document.body.append($form);
+
+  try {
+    await $host.updateComplete;
+    await vi.waitFor(() => expect($host.value).toBe('a'));
+
+    $host.value = '';
+
+    expect($select.selectedIndex).toBe(-1);
+    expect(new FormData($form).getAll('choice')).toEqual([]);
+  } finally {
+    $form.remove();
+  }
+});
 
 test('picker guard: serializes eligible native options without disturbing same-name controls', async () => {
   const screen = render(html`
@@ -1275,20 +1396,22 @@ test('picker guard: serializes eligible native options without disturbing same-n
   const host = await getHost(screen);
   const $form = screen.container.querySelector('form')!;
 
-  expect(new FormData($form).getAll('tags')).toEqual(['outside', '', 'same', 'last']);
-  expect(host.selectedValues).toEqual(['', 'same', 'disabled', 'group', 'last']);
+  // A multiple select can't list the empty option, so it drops that selection.
+  expect(new FormData($form).getAll('tags')).toEqual(['outside', 'same', 'last']);
+  expect(host.selectedValues).toEqual(['same', 'disabled', 'group', 'last']);
 
   host.querySelectorAll<HTMLOptionElement>('option[value="same"]')[1]!.selected = true;
-  expect(new FormData($form).getAll('tags')).toEqual(['outside', '', 'same', 'same', 'last']);
+  expect(new FormData($form).getAll('tags')).toEqual(['outside', 'same', 'same', 'last']);
 
   $form.reset();
+  // The reset restores the authored empty option until the component adopts the result.
   expect(new FormData($form).getAll('tags')).toEqual(['outside', '', 'same', 'last']);
 
   await vi.waitFor(() =>
-    expect(host.selectedValues).toEqual(['', 'same', 'disabled', 'group', 'last']),
+    expect(new FormData($form).getAll('tags')).toEqual(['outside', 'same', 'last']),
   );
 
-  expect(new FormData($form).getAll('tags')).toEqual(['outside', '', 'same', 'last']);
+  expect(host.selectedValues).toEqual(['same', 'disabled', 'group', 'last']);
 });
 
 test('picker guard: honors direct disabled and disabled-fieldset eligibility', async () => {
@@ -1748,7 +1871,8 @@ test('trigger copies external labels, follows replacement selects, and preserves
   host.popupMode = 'dialog';
   await host.updateComplete;
 
-  expect(getTrigger(host).getAttribute('aria-label')).toBe('Lunch');
+  // The dialog opener button is named by its content instead.
+  expect(contentName(getTrigger(host))).toMatch(/^Lunch,/);
 
   host.popupMode = 'popover';
   await host.updateComplete;
@@ -2072,6 +2196,42 @@ test('dialog mode announces an option cleared by a tap on the focused listbox', 
   expect(host.selectedValues).toEqual(['apple']);
 });
 
+test('dialog mode announces an option Space toggles on the focused listbox', async () => {
+  const screen = render(html`
+    <rc-select popup-mode="dialog">
+      <select aria-label="Fruit" multiple>
+        <option value="apple" selected>Apple</option>
+        <option value="banana">Banana</option>
+      </select>
+    </rc-select>
+  `);
+  const host = await getHost(screen);
+
+  host.openPopup();
+
+  await vi.waitFor(() => {
+    expect(host.renderRoot.querySelector<HTMLDialogElement>('#dialog')?.open).toBe(true);
+  });
+
+  const $listbox = host.renderRoot.querySelector<HTMLElement>('#dialog-listbox')!;
+  const status = () => host.renderRoot.querySelector('#dialog [data-rc-live-announcer]');
+
+  expect((host.renderRoot as ShadowRoot).activeElement).toBe($listbox);
+
+  // Opening activates the selected Apple; ArrowDown moves to Banana.
+  await userEvent.keyboard('{ArrowDown}');
+
+  await vi.waitFor(() => {
+    const $active = $listbox.querySelector(`#${$listbox.getAttribute('aria-activedescendant')}`);
+
+    expect($active?.getAttribute('data-value')).toBe('banana');
+  });
+
+  await userEvent.keyboard(' ');
+
+  await vi.waitFor(() => expect(status()?.textContent).toBe('⁨Banana⁩, selected'));
+});
+
 test.for([false, true])(
   'activating the native label focuses the trigger with multiple=%s',
   async (multiple) => {
@@ -2095,3 +2255,410 @@ test.for([false, true])(
     expect(host.open).toBe(false);
   },
 );
+
+/** Makes `(pointer: coarse)` match or not; restore with `mockRestore()`. */
+function stubPointer(coarse: boolean) {
+  const matchMedia = window.matchMedia.bind(window);
+
+  return vi.spyOn(window, 'matchMedia').mockImplementation((query: string) =>
+    query === '(pointer: coarse)'
+      ? ({
+          matches: coarse,
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        } as unknown as MediaQueryList)
+      : matchMedia(query),
+  );
+}
+
+test('auto resolves to the popover combobox on a fine pointer', async () => {
+  const pointer = stubPointer(false);
+
+  try {
+    const host = await getHost(render(makeSelect()));
+
+    expect(host.popupMode).toBe('auto');
+    expect(getTrigger(host).getAttribute('role')).toBe('combobox');
+    expect(getTrigger(host).getAttribute('aria-haspopup')).toBe('listbox');
+  } finally {
+    pointer.mockRestore();
+  }
+});
+
+test('auto shows the native select for a single select on a coarse pointer', async () => {
+  const pointer = stubPointer(true);
+
+  try {
+    const screen = render(makeSelect());
+    const host = await getHost(screen);
+    const select = screen.container.querySelector('select')!;
+
+    expect(getTrigger(host)).toBeNull();
+    expect(select.getBoundingClientRect().height).toBeGreaterThan(0);
+    expect(select.disabled).toBe(false);
+
+    host.focus();
+
+    expect(document.activeElement).toBe(select);
+
+    host.openPopup();
+
+    expect(host.open).toBe(false);
+  } finally {
+    pointer.mockRestore();
+  }
+});
+
+test('auto uses the dialog for a multiple select on a coarse pointer', async () => {
+  const pointer = stubPointer(true);
+
+  try {
+    const host = await getHost(render(makeSelect({ multiple: true })));
+
+    expect(getTrigger(host).getAttribute('aria-haspopup')).toBe('dialog');
+  } finally {
+    pointer.mockRestore();
+  }
+});
+
+test('native mode leaves the select in charge and mirrors its changes', async () => {
+  const screen = render(makeSelect({ popupMode: 'native' }));
+  const host = await getHost(screen);
+  const select = screen.container.querySelector('select')!;
+  const onChange = vi.fn();
+
+  host.addEventListener('rc-select-change', onChange);
+
+  const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+
+  select.dispatchEvent(click);
+
+  expect(click.defaultPrevented).toBe(false);
+
+  select.value = 'banana';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  await host.updateComplete;
+
+  expect(host.value).toBe('banana');
+  expect(onChange).toHaveBeenCalledOnce();
+  expect(onChange.mock.calls[0][0].detail.value).toBe('banana');
+});
+
+test('native mode does not guard a multiple select', async () => {
+  const screen = render(makeSelect({ popupMode: 'native', multiple: true }));
+
+  await getHost(screen);
+
+  expect(screen.container.querySelector('select')!.disabled).toBe(false);
+});
+
+test('switching to native mode while closed releases the multiple select guard', async () => {
+  const screen = render(makeSelect({ popupMode: 'dialog', multiple: true }));
+  const host = await getHost(screen);
+  const select = screen.container.querySelector('select')!;
+
+  expect(select.disabled).toBe(true);
+
+  host.popupMode = 'native';
+  await host.updateComplete;
+
+  expect(getTrigger(host)).toBeNull();
+  expect(select.disabled).toBe(false);
+});
+
+test('switching from native to popover mode fills the new listbox', async () => {
+  const screen = render(makeSelect({ popupMode: 'native' }));
+  const host = await getHost(screen);
+
+  host.value = 'banana';
+  host.popupMode = 'popover';
+  await host.updateComplete;
+  host.openPopup();
+  await host.updateComplete;
+
+  const listbox = host.renderRoot.querySelector<RCListbox>('#listbox')!;
+
+  expect(listbox.options.map((option) => option.label)).toEqual([
+    'Choose...',
+    'Apple',
+    'Banana',
+    'Cherry',
+  ]);
+
+  expect(listbox.selectedValues).toEqual(['banana']);
+});
+
+test('choosing the selected option again keeps it in popover mode', async () => {
+  const screen = render(makeSelect({ popupMode: 'popover' }));
+  const host = await getHost(screen);
+  const $select = screen.container.querySelector('select')!;
+  const changeHandler = vi.fn();
+  const nativeChange = vi.fn();
+
+  host.value = 'apple';
+  host.addEventListener('rc-select-change', changeHandler);
+  $select.addEventListener('change', nativeChange);
+  host.openPopup();
+  await host.updateComplete;
+
+  host.renderRoot
+    .querySelector<HTMLElement>('rc-listbox [data-value="apple"]')!
+    .dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+
+  await host.updateComplete;
+
+  expect(host.open).toBe(false);
+  expect(host.value).toBe('apple');
+  expect($select.value).toBe('apple');
+  expect(changeHandler).not.toHaveBeenCalled();
+  expect(nativeChange).not.toHaveBeenCalled();
+});
+
+test('choosing the selected option again keeps it in dialog mode', async () => {
+  const screen = render(makeSelect({ popupMode: 'dialog' }));
+  const host = await getHost(screen);
+  const changeHandler = vi.fn();
+
+  host.value = 'apple';
+  host.addEventListener('rc-select-change', changeHandler);
+  host.openPopup();
+
+  await vi.waitFor(() => {
+    expect(host.renderRoot.querySelector<HTMLDialogElement>('#dialog')?.open).toBe(true);
+  });
+
+  host.renderRoot
+    .querySelector<HTMLElement>('#dialog-listbox [data-value="apple"]')!
+    .dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+
+  await host.updateComplete;
+
+  host.renderRoot.querySelector<HTMLButtonElement>('[part~="dialog-confirm"]')!.click();
+  await host.updateComplete;
+
+  expect(host.value).toBe('apple');
+  expect(changeHandler).not.toHaveBeenCalled();
+});
+
+test('choosing the selected empty option again emits no change', async () => {
+  const screen = render(makeSelect({ popupMode: 'popover' }));
+  const host = await getHost(screen);
+  const $select = screen.container.querySelector('select')!;
+  const changeHandler = vi.fn();
+  const nativeInput = vi.fn();
+  const nativeChange = vi.fn();
+
+  host.addEventListener('rc-select-change', changeHandler);
+  $select.addEventListener('input', nativeInput);
+  $select.addEventListener('change', nativeChange);
+  host.openPopup();
+  await host.updateComplete;
+
+  host.renderRoot
+    .querySelector<HTMLElement>('rc-listbox [data-value=""]')!
+    .dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+
+  await host.updateComplete;
+
+  expect(host.open).toBe(false);
+  expect(host.value).toBe('');
+  expect(changeHandler).not.toHaveBeenCalled();
+  expect(nativeInput).not.toHaveBeenCalled();
+  expect(nativeChange).not.toHaveBeenCalled();
+});
+
+test('switching a guarded multiple select to native mode keeps focus on the control', async () => {
+  const screen = render(makeSelect({ popupMode: 'dialog', multiple: true }));
+  const host = await getHost(screen);
+  const select = screen.container.querySelector('select')!;
+
+  expect(select.disabled).toBe(true);
+
+  getTrigger(host).focus();
+  host.popupMode = 'native';
+  await host.updateComplete;
+
+  expect(select.disabled).toBe(false);
+  expect(document.activeElement).toBe(select);
+});
+
+test('switching into and out of native mode keeps focus on the control', async () => {
+  const screen = render(makeSelect({ popupMode: 'popover' }));
+  const host = await getHost(screen);
+  const select = screen.container.querySelector('select')!;
+
+  getTrigger(host).focus();
+  host.popupMode = 'native';
+  await host.updateComplete;
+
+  expect(document.activeElement).toBe(select);
+
+  host.popupMode = 'popover';
+  await host.updateComplete;
+
+  expect((host.renderRoot as ShadowRoot).activeElement).toBe(getTrigger(host));
+});
+
+test('native mode applies the host disabled state to the select', async () => {
+  const screen = render(makeSelect({ popupMode: 'native' }));
+  const host = await getHost(screen);
+  const select = screen.container.querySelector('select')!;
+
+  host.disabled = true;
+  await host.updateComplete;
+
+  expect(select.disabled).toBe(true);
+
+  host.disabled = false;
+  await host.updateComplete;
+
+  expect(select.disabled).toBe(false);
+});
+
+test('native mode keeps a select disabled by its author', async () => {
+  const screen = render(makeSelect({ popupMode: 'native', disabled: true }));
+  const host = await getHost(screen);
+
+  expect(host.disabled).toBe(true);
+  expect(screen.container.querySelector('select')!.disabled).toBe(true);
+});
+
+test('an unlabeled dialog opener with no text falls back to a generic name', async () => {
+  const screen = render(html`
+    <rc-select popup-mode="dialog">
+      <select multiple>
+        <option value="apple">Apple</option>
+      </select>
+    </rc-select>
+  `);
+  const host = await getHost(screen);
+
+  expect(contentName(getTrigger(host))).toBe('Options');
+});
+
+test('an explicit popover warns once in development; auto does not', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+  try {
+    await getHost(render(makeSelect()));
+
+    expect(warn).not.toHaveBeenCalledWith(
+      expect.stringContaining('popup-mode="popover"'),
+      expect.anything(),
+    );
+
+    const host = await getHost(render(makeSelect({ popupMode: 'popover' })));
+
+    host.placeholder = 'Pick one';
+    await host.updateComplete;
+
+    const popoverWarnings = warn.mock.calls.filter(([message]) =>
+      String(message).includes('popup-mode="popover"'),
+    );
+
+    expect(popoverWarnings).toHaveLength(1);
+  } finally {
+    warn.mockRestore();
+  }
+});
+
+test('dialog mode opens from a button beside the chips, named by label and value', async () => {
+  const screen = render(makeSelect({ popupMode: 'dialog', multiple: true }));
+  const host = await getHost(screen);
+
+  host.display = 'chips';
+  host.value = ['apple', 'banana'];
+  await host.updateComplete;
+
+  const $trigger = getTrigger(host);
+  const $field = host.renderRoot.querySelector<HTMLElement>('[part="trigger"]')!;
+
+  expect($trigger.localName).toBe('button');
+  expect($trigger.getAttribute('part')).toBe('trigger-button');
+  expect($field.contains($trigger)).toBe(true);
+  expect(contentName($trigger)).toBe('Fruit, Apple, +1 more');
+
+  const $chips = $field.querySelectorAll('[part~="chip"]');
+
+  expect($chips).toHaveLength(2);
+  expect([...$chips].some(($chip) => $trigger.contains($chip))).toBe(false);
+
+  // A click on the field's own padding opens the dialog too.
+  $field.click();
+
+  await vi.waitFor(() => expect(host.open).toBe(true));
+});
+
+test('dialog mode without chips makes the trigger button the whole field', async () => {
+  const screen = render(makeSelect({ popupMode: 'dialog', multiple: true }));
+  const host = await getHost(screen);
+
+  host.display = 'compact';
+  host.value = ['apple'];
+  await host.updateComplete;
+
+  const $trigger = getTrigger(host);
+
+  expect($trigger.localName).toBe('button');
+  expect($trigger.getAttribute('part')).toBe('trigger');
+  expect(host.renderRoot.querySelector('[part="trigger-button"]')).toBeNull();
+  expect(contentName($trigger)).toBe('Fruit, Apple');
+
+  // Chips appearing move the trigger beside them; focus follows to the new button.
+  $trigger.focus();
+  host.display = 'chips';
+  host.value = ['apple'];
+  await host.updateComplete;
+
+  expect(getTrigger(host).getAttribute('part')).toBe('trigger-button');
+  expect((host.renderRoot as ShadowRoot).activeElement).toBe(getTrigger(host));
+});
+
+test('dialog mode: removing the focused last field chip keeps focus in the control', async () => {
+  const screen = render(makeSelect({ popupMode: 'dialog', multiple: true }));
+  const host = await getHost(screen);
+
+  host.display = 'chips';
+  host.value = ['apple', 'banana'];
+  await host.updateComplete;
+
+  const field = host.renderRoot.querySelector<HTMLElement>('#field')!;
+  const chipButtons = () => [...field.querySelectorAll<HTMLButtonElement>('button[part~="chip"]')];
+
+  chipButtons()[1].focus();
+  chipButtons()[1].click();
+
+  await vi.waitFor(() => {
+    expect((host.renderRoot as ShadowRoot).activeElement).toBe(chipButtons()[0]);
+  });
+
+  expect(host.selectedValues).toEqual(['apple']);
+  expect(host.open).toBe(false);
+});
+
+/**
+ * A button's name from its content: its text outside `hidden` and `aria-hidden` subtrees.
+ * Dialog openers carry no `aria-label` or `aria-labelledby`, which would replace it.
+ */
+function contentName($el: Element): string {
+  expect($el.hasAttribute('aria-label')).toBe(false);
+  expect($el.hasAttribute('aria-labelledby')).toBe(false);
+
+  const parts: string[] = [];
+  const walker = document.createTreeWalker($el, NodeFilter.SHOW_TEXT);
+
+  while (walker.nextNode()) {
+    const $parent = walker.currentNode.parentElement;
+
+    if (!$parent?.closest('[hidden], [aria-hidden="true"]')) {
+      parts.push(walker.currentNode.textContent ?? '');
+    }
+  }
+
+  return parts
+    .join('')
+    .replace(/[\u2066-\u2069]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}

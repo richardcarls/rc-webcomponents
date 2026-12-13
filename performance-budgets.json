@@ -24,13 +24,13 @@
       "lazyChunks": 1
     },
     "select": {
-      "initialRaw": 133078,
-      "initialGzip": 34930,
-      "initialBrotli": 30432,
-      "totalRaw": 227941,
-      "totalGzip": 58625,
-      "totalBrotli": 51177,
-      "largestLazyGzip": 8639,
+      "initialRaw": 142357,
+      "initialGzip": 37176,
+      "initialBrotli": 32362,
+      "totalRaw": 237220,
+      "totalGzip": 60877,
+      "totalBrotli": 53112,
+      "largestLazyGzip": 8644,
       "initialChunks": 2,
       "lazyChunks": 4
     },
@@ -220,11 +220,11 @@
       "lazyChunks": 1
     },
     "select": {
-      "initialGzip": 36677,
-      "initialBrotli": 31954,
-      "totalGzip": 61557,
-      "totalBrotli": 53736,
-      "largestLazyGzip": 9663,
+      "initialGzip": 39035,
+      "initialBrotli": 33981,
+      "totalGzip": 63921,
+      "totalBrotli": 55768,
+      "largestLazyGzip": 9668,
       "initialChunks": 2,
       "lazyChunks": 4
     },

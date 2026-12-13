@@ -84,8 +84,12 @@ add a fallback at the consumption site.
 ### JavaScript and type imports
 
 - Keep native selects and ranges in the markup. Give a select an explicitly
-  selected option or set `defaultValue` for an initial choice. A browser's
-  implicit first-option choice can be ignored on upgrade. Check submitted
+  selected option or set `defaultValue` for an initial choice. A single
+  `rc-select` keeps the browser's implicit first option, as a native select
+  does; put an `<option value="">` first to start empty. A single select
+  now lists that option as a choice; mark it `hidden` to keep the old
+  placeholder-only behavior. A multiple select and `rc-combobox` start empty,
+  and a multiple select drops a selected empty option. Check submitted
   values and reset behavior. For ranges, read the value after native clamping
   and stepping.
 - Import element, option, value, and event types from the component packages
@@ -99,6 +103,18 @@ add a fallback at the consumption site.
 - Construct `LiveAnnouncer` with the component host. To choose a mount
   explicitly, pass `{ root: () => $root }` as the second argument. The
   default resolves the open dialog, popover, or current document body.
+
+### Selection popup modes
+
+`rc-select` and `rc-combobox` default to `popup-mode="auto"`. A fine pointer keeps the
+popover; a coarse pointer gets the native select for a single `rc-select`, and the dialog for a
+multiple `rc-select` and for `rc-combobox`. Set `popup-mode="popover"` to keep the old touch
+behavior. `rc-select` warns about it in development, because TalkBack in Firefox for Android
+skips its trigger.
+
+Dialog mode opens from a button. Replace `rc-select::part(trigger):focus-visible` with
+`::part(trigger):focus-within`; the new `trigger-button` part is the button. In
+`rc-combobox`, the dialog-mode `input` part is the button, and `display` now applies there.
 
 ## 0.7 styling migration
 

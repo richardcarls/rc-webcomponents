@@ -25,11 +25,11 @@
     </main>
 
     <script type="module">
-      const modes = ['popover', 'dialog'];
+      const modes = ['auto', 'popover', 'dialog'];
       const kinds = ['select', 'combobox'];
       const params = new URLSearchParams(location.search);
       const kind = kinds.includes(params.get('kind')) ? params.get('kind') : 'select';
-      const mode = modes.includes(params.get('mode')) ? params.get('mode') : 'popover';
+      const mode = modes.includes(params.get('mode')) ? params.get('mode') : 'auto';
       const multiple = params.get('multiple') === 'true';
       const caseName = (kind, mode, multiple) =>
         `${kind === 'select' ? 'Select' : 'Combobox'}, ${mode}, ${multiple ? 'multiple' : 'single'}`;

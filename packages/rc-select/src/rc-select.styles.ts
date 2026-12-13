@@ -14,7 +14,16 @@ const selectStylesBase = css`
     gap: var(--rc-select-gap, ${rcToken('--rc-control-gap')});
   }
 
-  #trigger {
+  /* Dialog mode's chipless trigger is a button that is the field; undo what the box doesn't set. */
+  button[part='trigger'] {
+    appearance: none;
+    box-sizing: border-box;
+    inline-size: 100%;
+    margin: 0;
+    text-align: start;
+  }
+
+  [part='trigger'] {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -37,12 +46,34 @@ const selectStylesBase = css`
       border-color ${rcToken('--rc-motion-duration')},
       box-shadow ${rcToken('--rc-motion-duration')};
 
-    /* Keyboard focus indicator */
+    /* Focus ring: the field shows it while the trigger or anything inside it has focus. */
     outline: none;
-    &:focus-visible {
+    &:focus-within {
       outline: ${rcToken('--rc-focus-ring')};
       outline-offset: ${rcToken('--rc-focus-ring-offset')};
     }
+  }
+
+  /* Dialog mode's trigger: an unstyled button filling the field beside any chips. */
+  [part='trigger-button'] {
+    all: unset;
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    align-self: stretch;
+    gap: var(--rc-select-gap, ${rcToken('--rc-control-gap')});
+    min-inline-size: 0;
+    cursor: default;
+  }
+
+  /* The field label that starts a dialog opener's accessible name; see _renderTriggerName. */
+  .trigger-name {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   [part='value-display'] {
@@ -126,8 +157,15 @@ const selectStylesBase = css`
   }
 
   /* Hide the default slot — visually suppresses the slotted native <select> */
-  slot:not([name]) {
+  slot:not([name], .native) {
     display: none;
+  }
+
+  /* Native mode: the slotted select is the control, sized like the enhanced field. */
+  slot.native::slotted(select) {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-block-size: var(--rc-select-control-block-size, ${rcToken('--rc-control-block-size')});
   }
 
   /* Listbox popup — positioned by AnchorController via adoptedStyleSheets */

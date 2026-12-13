@@ -7,6 +7,15 @@ const comboboxStylesBase = css`
     display: inline-block;
   }
 
+  /* Dialog mode's chipless opener is a button that is the field; undo what the box doesn't set. */
+  button[part='anchor'] {
+    appearance: none;
+    box-sizing: border-box;
+    inline-size: 100%;
+    margin: 0;
+    text-align: start;
+  }
+
   [part='anchor'] {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -45,10 +54,43 @@ const comboboxStylesBase = css`
     min-inline-size: 0;
   }
 
-  /* Dialog mode's value text, which sits where the popover mode's input does. */
+  /* The field label that starts a dialog opener's accessible name; see _renderTriggerName. */
+  .trigger-name {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Dialog mode's trigger button, which sits where the popover mode's input does. */
   .dialog-anchor [part='input'] {
+    all: unset;
+    flex: 1;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    min-inline-size: 0;
+    cursor: default;
+  }
+
+  /* Beside chips, the opener holds the toggle and keeps at least its width. */
+  div.dialog-anchor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  div.dialog-anchor [part='input'] {
+    gap: var(--rc-combobox-gap, ${rcToken('--rc-control-gap')});
+    min-inline-size: auto;
+  }
+
+  .opener-text {
     flex: 1;
     min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   [part='chips'] {

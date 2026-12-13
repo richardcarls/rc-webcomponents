@@ -145,7 +145,8 @@ test('dialog mode stages selection until Done and restores trigger focus', async
   expect($host.selectedValues).toEqual(['apple']);
   expect(changeHandler).toHaveBeenCalledOnce();
 
-  expect($host.shadowRoot!.activeElement).toBe($trigger);
+  // The first chip moves the trigger beside the chips, so focus follows it to the new button.
+  expect($host.shadowRoot!.activeElement).toBe($host.renderRoot.querySelector('#trigger'));
 });
 
 test('dialog mode draws the cancel icon at 24px inside its 44px target', async () => {
@@ -1244,9 +1245,9 @@ test('dialog mode announces a staged option chosen from the search field', async
 
   // Outside the open modal dialog, the region would be inert and never spoken.
   await vi.waitFor(() =>
-    expect(
-      $host.renderRoot.querySelector('#dialog [data-rc-live-announcer]')?.textContent,
-    ).toBe('⁨Banana⁩, selected'),
+    expect($host.renderRoot.querySelector('#dialog [data-rc-live-announcer]')?.textContent).toBe(
+      '⁨Banana⁩, selected',
+    ),
   );
 });
 
@@ -1283,20 +1284,108 @@ for (const popupMode of ['popover', 'dialog'] as const) {
   });
 }
 
-test('dialog mode makes the whole field the focusable combobox', async () => {
+/**
+ * A button's name from its content: its text outside `hidden` and `aria-hidden` subtrees.
+ * Dialog openers carry no `aria-label` or `aria-labelledby`, which would replace it.
+ */
+test('a combobox starts empty and submits nothing without a marked option', async () => {
+  const screen = render(html`
+    <form>
+      <rc-combobox>
+        <select aria-label="Fruit" name="fruit">
+          <option value="apple">Apple</option>
+          <option value="banana">Banana</option>
+        </select>
+      </rc-combobox>
+    </form>
+  `);
+  const host = screen.container.querySelector('rc-combobox')!;
+  const $form = screen.container.querySelector('form')!;
+
+  await host.updateComplete;
+  await new Promise((r) => setTimeout(r, 0));
+
+  expect(host.value).toBe('');
+  expect(new FormData($form).getAll('fruit')).toEqual([]);
+
+  $form.reset();
+  await new Promise((r) => setTimeout(r, 0));
+
+  expect(host.value).toBe('');
+  expect(new FormData($form).getAll('fruit')).toEqual([]);
+});
+
+function contentName($el: Element): string {
+  expect($el.hasAttribute('aria-label')).toBe(false);
+  expect($el.hasAttribute('aria-labelledby')).toBe(false);
+
+  const parts: string[] = [];
+  const walker = document.createTreeWalker($el, NodeFilter.SHOW_TEXT);
+
+  while (walker.nextNode()) {
+    const $parent = walker.currentNode.parentElement;
+
+    if (!$parent?.closest('[hidden], [aria-hidden="true"]')) {
+      parts.push(walker.currentNode.textContent ?? '');
+    }
+  }
+
+  return parts
+    .join('')
+    .replace(/[\u2066-\u2069]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+test('dialog mode opens from a button named by the label and the value', async () => {
   const screen = render(makeCombobox({ popupMode: 'dialog' }));
   const $host = await getHost(screen);
-  const $trigger = $host.renderRoot.querySelector<HTMLElement>('[role="combobox"]')!;
+  const $trigger = $host.renderRoot.querySelector<HTMLElement>('#trigger')!;
 
-  // Themes style the field through the anchor part, so the control and the field are one box.
-  expect($trigger.id).toBe('trigger');
-  expect($trigger.getAttribute('part')).toBe('anchor');
-  expect($trigger.contains($host.renderRoot.querySelector('#toggle'))).toBe(true);
+  expect($trigger.localName).toBe('button');
+  expect($trigger.getAttribute('aria-haspopup')).toBe('dialog');
+  expect($trigger.closest('[part="anchor"]')).not.toBeNull();
+  expect(contentName($trigger)).toBe('Fruit, Search...');
+
+  $host.value = 'apple';
+  await $host.updateComplete;
+
+  expect(contentName($trigger)).toBe('Fruit, Apple');
 
   $trigger.focus();
 
   expect(($host.renderRoot as ShadowRoot).activeElement).toBe($trigger);
 });
+
+test.for(['chips', 'compact'] as const)(
+  'dialog mode keeps chips beside the trigger button with display=%s',
+  async (display) => {
+    const screen = render(makeCombobox({ popupMode: 'dialog', multiple: true }));
+    const $host = await getHost(screen);
+
+    $host.display = display;
+    $host.value = ['apple', 'banana'];
+    await $host.updateComplete;
+
+    const $trigger = $host.renderRoot.querySelector<HTMLElement>('#trigger')!;
+    const $chips = $host.renderRoot
+      .querySelector('[part="anchor"]')!
+      .querySelectorAll('[part~="chip"]');
+
+    expect($chips).toHaveLength(display === 'chips' ? 2 : 0);
+    expect([...$chips].some(($chip) => $trigger.contains($chip))).toBe(false);
+    expect(contentName($trigger)).toBe('Fruit, Apple, +1 more');
+
+    // The opener keeps the toggle, so it stays a tap target with no visible text.
+    const $toggle = $trigger.querySelector<HTMLElement>('#toggle')!;
+
+    expect($toggle).not.toBeNull();
+
+    expect($trigger.getBoundingClientRect().width).toBeGreaterThanOrEqual(
+      $toggle.getBoundingClientRect().width,
+    );
+  },
+);
 
 test('a tapped popover option refocuses the input without reopening the list', async () => {
   const screen = render(makeCombobox());
@@ -1357,4 +1446,52 @@ test('the popover input box clears its text but stays inside the field', async (
   expect(parseFloat(style.marginBlockStart)).toBeCloseTo(-parseFloat(style.paddingBlockStart), 3);
   expect(input.top).toBeGreaterThan(anchor.top);
   expect(input.bottom).toBeLessThan(anchor.bottom);
+});
+
+test.for([
+  ['auto', 'dialog'],
+  ['native', 'dialog'],
+] as const)('popup-mode=%s resolves to %s on a coarse pointer', async ([mode, expected]) => {
+  const matchMedia = window.matchMedia.bind(window);
+  const pointer = vi.spyOn(window, 'matchMedia').mockImplementation((query: string) =>
+    query === '(pointer: coarse)'
+      ? ({
+          matches: true,
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        } as unknown as MediaQueryList)
+      : matchMedia(query),
+  );
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+  try {
+    const screen = render(makeCombobox({ popupMode: mode as RCComboboxPopupMode }));
+    const $host = screen.container.querySelector('rc-combobox') as RCCombobox;
+
+    await $host.updateComplete;
+
+    const $trigger = $host.renderRoot.querySelector('#trigger')!;
+
+    expect($trigger.getAttribute('aria-haspopup')).toBe(expected);
+
+    expect(warn.mock.calls.some(([message]) => String(message).includes('native'))).toBe(
+      mode === 'native',
+    );
+  } finally {
+    pointer.mockRestore();
+    warn.mockRestore();
+  }
+});
+
+test('an explicit popover does not warn: its editable input stays reachable', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+  try {
+    await getHost(render(makeCombobox({ popupMode: 'popover' })));
+
+    expect(warn.mock.calls.some(([message]) => String(message).includes('popup-mode'))).toBe(false);
+  } finally {
+    warn.mockRestore();
+  }
 });
