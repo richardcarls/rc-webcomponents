@@ -2389,6 +2389,100 @@ test('switching from native to popover mode fills the new listbox', async () => 
   expect(listbox.selectedValues).toEqual(['banana']);
 });
 
+test('choosing the selected option again keeps it in popover mode', async () => {
+  const screen = render(makeSelect({ popupMode: 'popover' }));
+  const host = await getHost(screen);
+  const $select = screen.container.querySelector('select')!;
+  const changeHandler = vi.fn();
+  const nativeChange = vi.fn();
+
+  host.value = 'apple';
+  host.addEventListener('rc-select-change', changeHandler);
+  $select.addEventListener('change', nativeChange);
+  host.openPopup();
+  await host.updateComplete;
+
+  host.renderRoot
+    .querySelector<HTMLElement>('rc-listbox [data-value="apple"]')!
+    .dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+
+  await host.updateComplete;
+
+  expect(host.open).toBe(false);
+  expect(host.value).toBe('apple');
+  expect($select.value).toBe('apple');
+  expect(changeHandler).not.toHaveBeenCalled();
+  expect(nativeChange).not.toHaveBeenCalled();
+});
+
+test('choosing the selected option again keeps it in dialog mode', async () => {
+  const screen = render(makeSelect({ popupMode: 'dialog' }));
+  const host = await getHost(screen);
+  const changeHandler = vi.fn();
+
+  host.value = 'apple';
+  host.addEventListener('rc-select-change', changeHandler);
+  host.openPopup();
+
+  await vi.waitFor(() => {
+    expect(host.renderRoot.querySelector<HTMLDialogElement>('#dialog')?.open).toBe(true);
+  });
+
+  host.renderRoot
+    .querySelector<HTMLElement>('#dialog-listbox [data-value="apple"]')!
+    .dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+
+  await host.updateComplete;
+
+  host.renderRoot.querySelector<HTMLButtonElement>('[part~="dialog-confirm"]')!.click();
+  await host.updateComplete;
+
+  expect(host.value).toBe('apple');
+  expect(changeHandler).not.toHaveBeenCalled();
+});
+
+test('choosing the selected empty option again emits no change', async () => {
+  const screen = render(makeSelect({ popupMode: 'popover' }));
+  const host = await getHost(screen);
+  const $select = screen.container.querySelector('select')!;
+  const changeHandler = vi.fn();
+  const nativeInput = vi.fn();
+  const nativeChange = vi.fn();
+
+  host.addEventListener('rc-select-change', changeHandler);
+  $select.addEventListener('input', nativeInput);
+  $select.addEventListener('change', nativeChange);
+  host.openPopup();
+  await host.updateComplete;
+
+  host.renderRoot
+    .querySelector<HTMLElement>('rc-listbox [data-value=""]')!
+    .dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+
+  await host.updateComplete;
+
+  expect(host.open).toBe(false);
+  expect(host.value).toBe('');
+  expect(changeHandler).not.toHaveBeenCalled();
+  expect(nativeInput).not.toHaveBeenCalled();
+  expect(nativeChange).not.toHaveBeenCalled();
+});
+
+test('switching a guarded multiple select to native mode keeps focus on the control', async () => {
+  const screen = render(makeSelect({ popupMode: 'dialog', multiple: true }));
+  const host = await getHost(screen);
+  const select = screen.container.querySelector('select')!;
+
+  expect(select.disabled).toBe(true);
+
+  getTrigger(host).focus();
+  host.popupMode = 'native';
+  await host.updateComplete;
+
+  expect(select.disabled).toBe(false);
+  expect(document.activeElement).toBe(select);
+});
+
 test('switching into and out of native mode keeps focus on the control', async () => {
   const screen = render(makeSelect({ popupMode: 'popover' }));
   const host = await getHost(screen);

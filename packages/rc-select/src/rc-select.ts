@@ -585,16 +585,6 @@ export class RCSelect extends LitElement {
   override updated(changed: PropertyValues) {
     super.updated(changed);
 
-    // Chips appearing or going swap a dialog-mode trigger between a whole-field button and a
-    // button beside the chips, and a switch into or out of native mode swaps the trigger and
-    // the native select. Keep focus on the control when its element changes.
-    const $focusTarget = this._$focusTarget;
-
-    if (this._$focusedControl && $focusTarget && $focusTarget !== this._$focusedControl) {
-      $focusTarget.focus();
-    }
-
-    this._$focusedControl = null;
     this.toggleAttribute('has-value', this._selectedValues.size > 0);
 
     const $select = this._$selectRef?.deref();
@@ -633,6 +623,18 @@ export class RCSelect extends LitElement {
     ) {
       $select.disabled = this.disabled;
     }
+
+    // Chips appearing or going swap a dialog-mode trigger between a whole-field button and a
+    // button beside the chips, and a switch into or out of native mode swaps the trigger and
+    // the native select. Keep focus on the control when its element changes, once the picker
+    // guard has released a select that takes focus.
+    const $focusTarget = this._$focusTarget;
+
+    if (this._$focusedControl && $focusTarget && $focusTarget !== this._$focusedControl) {
+      $focusTarget.focus();
+    }
+
+    this._$focusedControl = null;
 
     if (
       import.meta.env.DEV &&
@@ -1582,6 +1584,11 @@ export class RCSelect extends LitElement {
 
     e.stopPropagation();
 
+    // The listbox toggles off an option chosen again, but a single select keeps every pick, as
+    // the native picker does. Choosing the empty option leaves nothing selected.
+    const chosen = selected || !this.multiple;
+    const singleSelection = activatedValue ? [activatedValue] : [];
+
     if (this.open && this._activePopupMode === 'dialog') {
       const next = new Set(this._pendingSelectedValues ?? this._selectedValues);
 
@@ -1589,11 +1596,7 @@ export class RCSelect extends LitElement {
         selected ? next.add(activatedValue) : next.delete(activatedValue);
       } else {
         next.clear();
-
-        // Choosing the empty option leaves nothing selected.
-        if (selected && activatedValue) {
-          next.add(activatedValue);
-        }
+        singleSelection.forEach((choice) => next.add(choice));
       }
 
       this._pendingSelectedValues = next;
@@ -1602,7 +1605,7 @@ export class RCSelect extends LitElement {
 
       // TalkBack in Chrome doesn't speak a state change on the active descendant, even in a
       // focused listbox, nor an option's removal after a tap, so announce every change.
-      this._announceSelection(activatedValue, selected);
+      this._announceSelection(activatedValue, chosen);
 
       return;
     }
@@ -1618,15 +1621,20 @@ export class RCSelect extends LitElement {
 
       this._selectedValues = next;
     } else {
-      this._selectedValues = selected && activatedValue ? new Set([activatedValue]) : new Set();
+      const unchanged = this.selectedValues.join() === singleSelection.join();
 
-      // The listbox toggles off a chosen option chosen again, but the empty option stays chosen.
-      if (selected || !activatedValue) {
-        this.closePopup();
+      this._selectedValues = new Set(singleSelection);
+      this.closePopup();
 
-        if (pointerActivation) {
-          this._refocusTrigger();
-        }
+      if (pointerActivation) {
+        this._refocusTrigger();
+      }
+
+      // Like a native select, choosing the current option again changes nothing.
+      if (unchanged) {
+        this._showListboxSelection(this.selectedValues);
+
+        return;
       }
     }
 
