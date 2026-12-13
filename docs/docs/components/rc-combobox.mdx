@@ -361,6 +361,12 @@ from the click handler.
 initial selection. `defaultValue` accepts a string or an array of strings and is a JavaScript
 property. Listen to `rc-select-change` to observe changes.
 
+Without a marked option, a single combobox starts empty and clears its native select, so the
+form submits nothing. Markup can't express that state, so a DOM morph (Turbo, htmx with
+idiomorph) re-applies the browser's fallback first option. If a page morphs, add an
+`<option value="">` first: the combobox doesn't list it, and an empty selection then stays
+empty across the morph.
+
 ```html
 <!-- initial selection via native attribute -->
 <rc-combobox>

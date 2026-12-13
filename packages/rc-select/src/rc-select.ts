@@ -1,4 +1,4 @@
-import { LitElement, html, nothing, type PropertyValues } from 'lit';
+import { LitElement, html, isServer, nothing, type PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 
 import {
@@ -8,6 +8,7 @@ import {
   DEFAULT_INTERACTIVE_SELECTOR,
   FormResetController,
   LiveAnnouncer,
+  HydrationController,
   MessagesController,
   PopoverController,
   inlineArrowKeys,
@@ -406,6 +407,9 @@ export class RCSelect extends LitElement {
 
   /** WeakRef to the slotted `<select>`. Refreshed on every `slotchange`; `null` when absent. */
   protected _$selectRef: WeakRef<HTMLSelectElement> | null = null;
+
+  /** Holds the first update over a server-rendered shadow root to the server's view. */
+  protected readonly _hydration = new HydrationController(this);
 
   protected readonly _selectController = new NativeChildController<HTMLSelectElement>(this, {
     selector: ':scope > select',
@@ -1192,6 +1196,18 @@ export class RCSelect extends LitElement {
   }
 
   protected _setupSelect($select: HTMLSelectElement | null) {
+    if (this._hydration.serverView) {
+      // Hydration adopts the server markup as rendered from no select; read the
+      // select after that first update so its state renders as a change.
+      void this.updateComplete.then(() => {
+        if (this._selectController.child === $select) {
+          this._setupSelect($select);
+        }
+      });
+
+      return;
+    }
+
     // Disconnect synchronously so the old observer stops immediately.
     this._mutationObserver?.disconnect();
     this._mutationObserver = null;
@@ -1748,7 +1764,8 @@ export class RCSelect extends LitElement {
       return 'compact';
     }
 
-    return window.matchMedia('(pointer: coarse)').matches ? 'compact' : 'chips';
+    // A server has no pointer; render chips, as a fine pointer would.
+    return !isServer && window.matchMedia('(pointer: coarse)').matches ? 'compact' : 'chips';
   }
 
   /** Whether the option for `value` is marked `created`. */
