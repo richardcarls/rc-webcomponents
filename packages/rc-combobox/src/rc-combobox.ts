@@ -785,15 +785,17 @@ export class RCCombobox extends RCSelect {
       return html`
         ${showChips
           ? html`
-              <!-- Chips keep their remove buttons beside the opener, which can't hold them. -->
+              <!-- Chips keep their remove buttons beside the opener, which can't hold them.
+                The opener holds the toggle, so it keeps a tap target when the text is empty. -->
               <div part="anchor" class="dialog-anchor" @click=${this._handleDialogAnchorClick}>
                 <div class="value">
                   ${this._renderChips()} ${opener(
                     'input',
-                    html`<span aria-hidden=${this._triggerTextHidden}>${this._displayLabel}</span>`,
+                    html`<span class="opener-text" aria-hidden=${this._triggerTextHidden}
+                        >${this._displayLabel}</span
+                      >${toggle}`,
                   )}
                 </div>
-                ${toggle}
               </div>
             `
           : html`

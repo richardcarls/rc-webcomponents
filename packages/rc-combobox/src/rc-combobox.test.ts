@@ -1348,6 +1348,15 @@ test.for(['chips', 'compact'] as const)(
     expect($chips).toHaveLength(display === 'chips' ? 2 : 0);
     expect([...$chips].some(($chip) => $trigger.contains($chip))).toBe(false);
     expect(contentName($trigger)).toBe('Fruit, Apple, +1 more');
+
+    // The opener keeps the toggle, so it stays a tap target with no visible text.
+    const $toggle = $trigger.querySelector<HTMLElement>('#toggle')!;
+
+    expect($toggle).not.toBeNull();
+
+    expect($trigger.getBoundingClientRect().width).toBeGreaterThanOrEqual(
+      $toggle.getBoundingClientRect().width,
+    );
   },
 );
 

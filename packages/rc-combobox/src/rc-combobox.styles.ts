@@ -75,6 +75,24 @@ const comboboxStylesBase = css`
     cursor: default;
   }
 
+  /* Beside chips, the opener holds the toggle and keeps at least its width. */
+  div.dialog-anchor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  div.dialog-anchor [part='input'] {
+    gap: var(--rc-combobox-gap, ${rcToken('--rc-control-gap')});
+    min-inline-size: auto;
+  }
+
+  .opener-text {
+    flex: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   [part='chips'] {
     flex: 0 1 auto;
     max-inline-size: 100%;
