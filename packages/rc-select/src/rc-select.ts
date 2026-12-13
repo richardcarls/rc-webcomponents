@@ -517,8 +517,8 @@ export class RCSelect extends LitElement {
 
   private _labelClickRoot: Node | undefined;
 
-  /** The trigger when it had focus before the current render; see `updated()`. */
-  private _$focusedTrigger: HTMLElement | null = null;
+  /** The trigger or native select when it had focus before the current render; see `updated()`. */
+  private _$focusedControl: HTMLElement | null = null;
 
   override connectedCallback() {
     super.connectedCallback();
@@ -565,11 +565,15 @@ export class RCSelect extends LitElement {
     super.willUpdate(changed);
 
     const $trigger = this._$trigger ?? null;
-
-    this._$focusedTrigger =
-      $trigger && (this.renderRoot as ShadowRoot).activeElement === $trigger ? $trigger : null;
-
     const $select = this._$selectRef?.deref();
+
+    this._$focusedControl = null;
+
+    if ($trigger && (this.renderRoot as ShadowRoot).activeElement === $trigger) {
+      this._$focusedControl = $trigger;
+    } else if ($select?.matches(':focus')) {
+      this._$focusedControl = $select;
+    }
 
     // Name the popup in the first render: naming it once the trigger exists,
     // in updated(), would schedule a second render.
@@ -582,12 +586,15 @@ export class RCSelect extends LitElement {
     super.updated(changed);
 
     // Chips appearing or going swap a dialog-mode trigger between a whole-field button and a
-    // button beside the chips. Keep focus on the trigger when its element changes.
-    if (this._$focusedTrigger && this._$trigger && this._$trigger !== this._$focusedTrigger) {
-      this._$trigger.focus();
+    // button beside the chips, and a switch into or out of native mode swaps the trigger and
+    // the native select. Keep focus on the control when its element changes.
+    const $focusTarget = this._$focusTarget;
+
+    if (this._$focusedControl && $focusTarget && $focusTarget !== this._$focusedControl) {
+      $focusTarget.focus();
     }
 
-    this._$focusedTrigger = null;
+    this._$focusedControl = null;
     this.toggleAttribute('has-value', this._selectedValues.size > 0);
 
     const $select = this._$selectRef?.deref();
@@ -614,6 +621,17 @@ export class RCSelect extends LitElement {
       if ($select && previous !== undefined) {
         this._applyPickerGuard($select);
       }
+    }
+
+    // In native mode the select is the control, so `disabled` on the host must reach it. Wait
+    // for `_setupSelect` to read the select's own state before writing it back.
+    if (
+      $select &&
+      this._mutationObserver &&
+      resolvedPopupMode === 'native' &&
+      $select.disabled !== this.disabled
+    ) {
+      $select.disabled = this.disabled;
     }
 
     if (
@@ -702,6 +720,8 @@ export class RCSelect extends LitElement {
     }
 
     this.open = true;
+    // A listbox rendered after a switch out of native mode has never seen the selection.
+    this._$listbox?.setSelectedValues(this.selectedValues);
     this._popoverCtrl.sync(true);
     this._anchorCtrl.update();
 
@@ -2132,6 +2152,7 @@ export class RCSelect extends LitElement {
         popover="manual"
         ?multiple=${this.multiple}
         checkmark
+        .options=${this._options}
         @pointerdown=${this._onListboxPointer}
         @pointerup=${this._onListboxPointer}
         @click=${this._onListboxPointer}
@@ -2155,7 +2176,10 @@ export class RCSelect extends LitElement {
     const summary = this._triggerShowsSummary ? '' : this._valueSummary;
 
     if (!label) {
-      return summary ? html`<span class="trigger-name">${summary}</span>` : nothing;
+      // With no label and no visible text, fall back to the name the trigger used to get.
+      const name = summary || (this._displayLabel ? '' : this._text.options);
+
+      return name ? html`<span class="trigger-name">${name}</span>` : nothing;
     }
 
     const separator =

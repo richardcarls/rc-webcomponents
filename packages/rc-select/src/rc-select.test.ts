@@ -5,6 +5,7 @@ import { html, nothing } from 'lit';
 
 import { registerMessages } from '@rcarls/rc-common';
 import './define.js';
+import type { RCListbox } from '@rcarls/rc-listbox';
 import type { RCSelect, RCSelectPopupMode } from './rc-select.js';
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
 import { expectIconBoxContract } from '../../../test-helpers/icon-slot.js';
@@ -2238,6 +2239,76 @@ test('switching to native mode while closed releases the multiple select guard',
 
   expect(getTrigger(host)).toBeNull();
   expect(select.disabled).toBe(false);
+});
+
+test('switching from native to popover mode fills the new listbox', async () => {
+  const screen = render(makeSelect({ popupMode: 'native' }));
+  const host = await getHost(screen);
+
+  host.value = 'banana';
+  host.popupMode = 'popover';
+  await host.updateComplete;
+  host.openPopup();
+  await host.updateComplete;
+
+  const listbox = host.renderRoot.querySelector<RCListbox>('#listbox')!;
+
+  expect(listbox.options.map((option) => option.label)).toEqual(['Apple', 'Banana', 'Cherry']);
+  expect(listbox.selectedValues).toEqual(['banana']);
+});
+
+test('switching into and out of native mode keeps focus on the control', async () => {
+  const screen = render(makeSelect({ popupMode: 'popover' }));
+  const host = await getHost(screen);
+  const select = screen.container.querySelector('select')!;
+
+  getTrigger(host).focus();
+  host.popupMode = 'native';
+  await host.updateComplete;
+
+  expect(document.activeElement).toBe(select);
+
+  host.popupMode = 'popover';
+  await host.updateComplete;
+
+  expect((host.renderRoot as ShadowRoot).activeElement).toBe(getTrigger(host));
+});
+
+test('native mode applies the host disabled state to the select', async () => {
+  const screen = render(makeSelect({ popupMode: 'native' }));
+  const host = await getHost(screen);
+  const select = screen.container.querySelector('select')!;
+
+  host.disabled = true;
+  await host.updateComplete;
+
+  expect(select.disabled).toBe(true);
+
+  host.disabled = false;
+  await host.updateComplete;
+
+  expect(select.disabled).toBe(false);
+});
+
+test('native mode keeps a select disabled by its author', async () => {
+  const screen = render(makeSelect({ popupMode: 'native', disabled: true }));
+  const host = await getHost(screen);
+
+  expect(host.disabled).toBe(true);
+  expect(screen.container.querySelector('select')!.disabled).toBe(true);
+});
+
+test('an unlabeled dialog opener with no text falls back to a generic name', async () => {
+  const screen = render(html`
+    <rc-select popup-mode="dialog">
+      <select multiple>
+        <option value="apple">Apple</option>
+      </select>
+    </rc-select>
+  `);
+  const host = await getHost(screen);
+
+  expect(contentName(getTrigger(host))).toBe('Options');
 });
 
 test('an explicit popover warns once in development; auto does not', async () => {
