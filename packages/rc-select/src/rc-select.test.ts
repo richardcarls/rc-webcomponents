@@ -2068,6 +2068,42 @@ test('dialog mode announces an option cleared by a tap on the focused listbox', 
   expect(host.selectedValues).toEqual(['apple']);
 });
 
+test('dialog mode announces an option Space toggles on the focused listbox', async () => {
+  const screen = render(html`
+    <rc-select popup-mode="dialog">
+      <select aria-label="Fruit" multiple>
+        <option value="apple" selected>Apple</option>
+        <option value="banana">Banana</option>
+      </select>
+    </rc-select>
+  `);
+  const host = await getHost(screen);
+
+  host.openPopup();
+
+  await vi.waitFor(() => {
+    expect(host.renderRoot.querySelector<HTMLDialogElement>('#dialog')?.open).toBe(true);
+  });
+
+  const $listbox = host.renderRoot.querySelector<HTMLElement>('#dialog-listbox')!;
+  const status = () => host.renderRoot.querySelector('#dialog [data-rc-live-announcer]');
+
+  expect((host.renderRoot as ShadowRoot).activeElement).toBe($listbox);
+
+  // Opening activates the selected Apple; ArrowDown moves to Banana.
+  await userEvent.keyboard('{ArrowDown}');
+
+  await vi.waitFor(() => {
+    const $active = $listbox.querySelector(`#${$listbox.getAttribute('aria-activedescendant')}`);
+
+    expect($active?.getAttribute('data-value')).toBe('banana');
+  });
+
+  await userEvent.keyboard(' ');
+
+  await vi.waitFor(() => expect(status()?.textContent).toBe('⁨Banana⁩, selected'));
+});
+
 test.for([false, true])(
   'activating the native label focuses the trigger with multiple=%s',
   async (multiple) => {

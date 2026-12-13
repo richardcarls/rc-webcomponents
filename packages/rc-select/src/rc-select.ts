@@ -1524,14 +1524,9 @@ export class RCSelect extends LitElement {
       this._$listbox?.setSelectedValues([...next]);
       this.requestUpdate();
 
-      // A focused listbox speaks its option states to keyboard users, and a search field before it
-      // doesn't. After a tap TalkBack speaks "selected" but not its removal, so announce both.
-      if (
-        pointerActivation ||
-        (this.renderRoot as ShadowRoot).activeElement?.getAttribute('role') !== 'listbox'
-      ) {
-        this._announceSelection(activatedValue, selected);
-      }
+      // TalkBack in Chrome doesn't speak a state change on the active descendant, even in a
+      // focused listbox, nor an option's removal after a tap, so announce every change.
+      this._announceSelection(activatedValue, selected);
 
       return;
     }
