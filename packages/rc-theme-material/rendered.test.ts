@@ -587,6 +587,94 @@ test('dialog-mode combobox fills the current visual viewport', async () => {
   $dialog.close();
 });
 
+test('a dialog chosen by auto mode on a touch device gets the themed header', async () => {
+  const matchMedia = window.matchMedia.bind(window);
+  const pointer = vi.spyOn(window, 'matchMedia').mockImplementation((query: string) =>
+    query === '(pointer: coarse)'
+      ? ({
+          matches: true,
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        } as unknown as MediaQueryList)
+      : matchMedia(query),
+  );
+  const scope = document.createElement('div');
+
+  scope.className = 'rc-theme-material';
+
+  scope.innerHTML = `
+    <rc-field>
+      <label slot="label">Categories</label>
+      <rc-combobox multiple>
+        <select aria-label="Categories" multiple>
+          <option value="quick">Quick meal</option>
+          <option value="vegetarian">Vegetarian</option>
+        </select>
+      </rc-combobox>
+    </rc-field>
+  `;
+
+  try {
+    document.body.append(scope);
+    await settle(scope);
+
+    const $combobox = scope.querySelector<HTMLElement & { openPopup(): void }>('rc-combobox')!;
+
+    expect(($combobox as HTMLElement & { popupMode: string }).popupMode).toBe('auto');
+
+    $combobox.openPopup();
+    await settle($combobox);
+
+    const $dialog = $combobox.shadowRoot!.querySelector<HTMLDialogElement>('[part~="dialog"]')!;
+    const $confirm = $dialog.querySelector<HTMLButtonElement>('[part~="dialog-confirm"]')!;
+    const $title = $dialog.querySelector<HTMLElement>('[part~="dialog-title"]')!;
+
+    expect($dialog.open).toBe(true);
+    expect(getComputedStyle($confirm).borderStyle).toBe('none');
+    expect(getComputedStyle($confirm).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle($title).fontSize).toBe('24px');
+
+    $dialog.close();
+  } finally {
+    pointer.mockRestore();
+  }
+});
+
+test('a native-mode select takes the field box like the enhanced trigger', async () => {
+  const scope = document.createElement('div');
+  const field = (mode: string) => `
+    <rc-field>
+      <label slot="label">Measure</label>
+      <rc-select popup-mode="${mode}">
+        <select>
+          <option value="tsp">teaspoon</option>
+          <option value="tbsp">tablespoon</option>
+        </select>
+      </rc-select>
+    </rc-field>
+  `;
+
+  scope.className = 'rc-theme-material';
+  scope.innerHTML = field('native') + field('popover');
+  document.body.append(scope);
+  await settle(scope);
+
+  const [$native, $enhanced] = scope.querySelectorAll('rc-select');
+  const native = getComputedStyle($native.querySelector('select')!);
+  const trigger = getComputedStyle($enhanced.shadowRoot!.querySelector('[part~="trigger"]')!);
+
+  for (const property of [
+    'border-top-style',
+    'background-color',
+    'padding-inline-start',
+    'font-size',
+    'color',
+  ]) {
+    expect(native.getPropertyValue(property), property).toBe(trigger.getPropertyValue(property));
+  }
+});
+
 test('standalone fullscreen dialog uses the Material visual viewport surface', async () => {
   const scope = document.createElement('div');
 
