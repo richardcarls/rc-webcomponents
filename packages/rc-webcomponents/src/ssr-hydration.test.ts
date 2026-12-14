@@ -61,18 +61,33 @@ async function loadPage(
   pkg: string,
   markup: string,
   html: string,
+  coarse = false,
 ): Promise<PageResult> {
   const define = moduleUrl(`packages/rc-webcomponents/dist/${pkg}/define.js`);
 
   $frame = document.createElement('iframe');
 
   $frame.srcdoc = `<!doctype html><html lang="en"><body>${html}<script type="module">
+    // Vitest rewrites import() in served modules to call its runner, which this page
+    // lacks; pass through, as an unrewritten page would. The dialog popup loads this way.
+    window.__vitest_browser_runner__ ??= {
+      wrapModule: (load) => load(),
+      wrapDynamicImport: (load) => load(),
+    };
     const errors = [];
     const report = (message) => errors.push(String(message));
     addEventListener('error', (event) => report(event.message));
     addEventListener('unhandledrejection', (event) => report(event.reason));
     const consoleError = console.error;
     console.error = (...args) => { report(args.join(' ')); consoleError(...args); };
+    if (${coarse}) {
+      // A touch device: the server cannot see the pointer, the client can.
+      const matchMedia = window.matchMedia.bind(window);
+      window.matchMedia = (query) =>
+        query === '(pointer: coarse)'
+          ? { matches: true, media: query, addEventListener() {}, removeEventListener() {} }
+          : matchMedia(query);
+    }
     const host = document.querySelector('${tag}');
     const shadow = host.shadowRoot;
     const definedBeforeScript = host.matches(':defined');
@@ -106,6 +121,14 @@ async function loadPage(
       root ? [...root.childNodes].map(serialize).join('').replace(/\\s+/g, ' ').trim() : '';
     const settle = async (element) => {
       await element.updateComplete;
+      // Popups define their elements lazily; let them upgrade before comparing.
+      const undefinedTags = new Set(
+        [...(element.shadowRoot?.querySelectorAll(':not(:defined)') ?? [])].map((node) => node.localName),
+      );
+      await Promise.race([
+        Promise.all([...undefinedTags].map((tag) => customElements.whenDefined(tag))),
+        new Promise((resolve) => setTimeout(resolve, 2000)),
+      ]);
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       await element.updateComplete;
     };
@@ -156,14 +179,26 @@ test('every element has a server-render hydration fixture', () => {
   expect(tags.filter((tag) => !covered.has(tag))).toEqual([]);
 });
 
-for (const { tag, pkg, markup, pending } of fixtures) {
+// Packages whose rendering reads `(pointer: coarse)` also hydrate on a touch device.
+const POINTER_PACKAGES = new Set(['rc-select', 'rc-combobox']);
+
+const runs = fixtures.flatMap((fixture) =>
+  POINTER_PACKAGES.has(fixture.pkg)
+    ? [
+        { ...fixture, coarse: false },
+        { ...fixture, coarse: true },
+      ]
+    : [{ ...fixture, coarse: false }],
+);
+
+for (const { tag, pkg, markup, pending, coarse } of runs) {
   const run = pending ? test.fails : test;
 
   run(
-    `${tag} hydrates its server-rendered markup${pending ? ` (pending: ${pending})` : ''}`,
+    `${tag} hydrates its server-rendered markup${coarse ? ' on a coarse pointer' : ''}${pending ? ` (pending: ${pending})` : ''}`,
     async () => {
       const html = await commands.renderOnServer(markup);
-      const page = await loadPage(tag, pkg, markup, html);
+      const page = await loadPage(tag, pkg, markup, html, coarse);
 
       expect(page.definedBeforeScript).toBe(false);
       expect(page.errors).toEqual([]);

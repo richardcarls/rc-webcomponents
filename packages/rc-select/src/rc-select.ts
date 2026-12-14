@@ -1,4 +1,4 @@
-import { LitElement, html, isServer, nothing, type PropertyValues } from 'lit';
+import { LitElement, html, nothing, type PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 
 import {
@@ -350,7 +350,12 @@ export class RCSelect extends LitElement {
 
   /** `popupMode` with `auto` resolved for the current pointer and selection mode. */
   protected get _resolvedPopupMode(): RCSelectResolvedPopupMode {
-    return this._resolvePopupMode(this.popupMode, this._coarsePointer);
+    // Hydration keeps the server's markup, rendered without a pointer; resolve as it did,
+    // then re-resolve in the update that follows.
+    return this._resolvePopupMode(
+      this.popupMode,
+      !this._hydration.serverView && this._coarsePointer,
+    );
   }
 
   /** The mode on screen: the open popup's mode, or the resolved one while closed. */
@@ -1764,8 +1769,11 @@ export class RCSelect extends LitElement {
       return 'compact';
     }
 
-    // A server has no pointer; render chips, as a fine pointer would.
-    return !isServer && window.matchMedia('(pointer: coarse)').matches ? 'compact' : 'chips';
+    // A server has no pointer and renders chips, as a fine pointer would; hydration keeps
+    // that markup until the update that follows.
+    return !this._hydration.serverView && window.matchMedia('(pointer: coarse)').matches
+      ? 'compact'
+      : 'chips';
   }
 
   /** Whether the option for `value` is marked `created`. */
