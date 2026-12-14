@@ -926,6 +926,7 @@ export class RCField extends LitElement {
     if ($provider && $origin.closest("label[slot='label']")) {
       event.preventDefault();
       $provider.focus();
+      this._showSelectPicker($control);
 
       return;
     }
@@ -935,6 +936,29 @@ export class RCField extends LitElement {
     }
 
     ($provider ?? $control).focus();
+    this._showSelectPicker($control);
+  }
+
+  /**
+   * Focus alone leaves a native select closed, so a tap on the field's label or padding
+   * opens its picker, as a tap on the select would. A select an enhancing provider hides
+   * is skipped.
+   */
+  private _showSelectPicker($control: RCFieldControl): void {
+    if (
+      !($control instanceof HTMLSelectElement) ||
+      $control.disabled ||
+      !$control.checkVisibility() ||
+      typeof $control.showPicker !== 'function'
+    ) {
+      return;
+    }
+
+    try {
+      $control.showPicker();
+    } catch {
+      // Without transient user activation, or where the browser refuses, focus remains.
+    }
   }
 
   private _slotClass(hasContent: boolean): string {

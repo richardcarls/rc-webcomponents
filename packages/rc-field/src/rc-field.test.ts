@@ -120,6 +120,45 @@ test('removes nested native select chrome so the field surface owns it', async (
   expect(styles.boxShadow).toBe('none');
 });
 
+test('a tap on the field surface opens a native select picker', async () => {
+  const $field = await fieldFixture(html`
+    <rc-field data-testid="field">
+      <label slot="label">Difficulty</label>
+      <select>
+        <option>Easy</option>
+        <option>Hard</option>
+      </select>
+    </rc-field>
+  `);
+  const $select = $field.querySelector('select')!;
+  const showPicker = vi.spyOn($select, 'showPicker').mockImplementation(() => {});
+
+  $field.shadowRoot!.querySelector<HTMLElement>('#field')!.click();
+
+  expect(document.activeElement).toBe($select);
+  expect(showPicker).toHaveBeenCalledOnce();
+});
+
+test('a tap on the field surface leaves a select hidden by its provider closed', async () => {
+  const $field = await fieldFixture(html`
+    <rc-field data-testid="field">
+      <label slot="label">Difficulty</label>
+      <div data-rc-field-control tabindex="0">
+        <select hidden>
+          <option>Easy</option>
+        </select>
+      </div>
+    </rc-field>
+  `);
+  const $select = $field.querySelector('select')!;
+  const showPicker = vi.spyOn($select, 'showPicker').mockImplementation(() => {});
+
+  $field.shadowRoot!.querySelector<HTMLElement>('#field')!.click();
+
+  expect(document.activeElement).toBe($field.querySelector('[data-rc-field-control]'));
+  expect(showPicker).not.toHaveBeenCalled();
+});
+
 test('supports an enhancing control provider without replacing the native control', async () => {
   const $field = await fieldFixture(html`
     <form>
