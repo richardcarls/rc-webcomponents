@@ -942,20 +942,26 @@ export class RCField extends LitElement {
   /**
    * Focus alone leaves a native select closed, so a tap on the field's label or padding
    * opens its picker, as a tap on the select would. A select an enhancing provider hides
-   * is skipped.
+   * is skipped, and so is every select where the browser lacks `showPicker()`.
    */
   private _showSelectPicker($control: RCFieldControl): void {
     if (
       !($control instanceof HTMLSelectElement) ||
       $control.disabled ||
-      !$control.checkVisibility() ||
       typeof $control.showPicker !== 'function'
     ) {
       return;
     }
 
     try {
-      $control.showPicker();
+      const visible =
+        typeof $control.checkVisibility === 'function'
+          ? $control.checkVisibility()
+          : $control.getClientRects().length > 0;
+
+      if (visible) {
+        $control.showPicker();
+      }
     } catch {
       // Without transient user activation, or where the browser refuses, focus remains.
     }

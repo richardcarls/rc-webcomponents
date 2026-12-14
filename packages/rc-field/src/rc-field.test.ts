@@ -120,6 +120,15 @@ test('removes nested native select chrome so the field surface owns it', async (
   expect(styles.boxShadow).toBe('none');
 });
 
+/** Replaces `showPicker()` on one select, including where the browser lacks it. */
+function stubShowPicker($select: HTMLSelectElement) {
+  const showPicker = vi.fn();
+
+  Object.defineProperty($select, 'showPicker', { configurable: true, value: showPicker });
+
+  return showPicker;
+}
+
 test('a tap on the field surface opens a native select picker', async () => {
   const $field = await fieldFixture(html`
     <rc-field data-testid="field">
@@ -131,7 +140,7 @@ test('a tap on the field surface opens a native select picker', async () => {
     </rc-field>
   `);
   const $select = $field.querySelector('select')!;
-  const showPicker = vi.spyOn($select, 'showPicker').mockImplementation(() => {});
+  const showPicker = stubShowPicker($select);
 
   $field.shadowRoot!.querySelector<HTMLElement>('#field')!.click();
 
@@ -151,12 +160,30 @@ test('a tap on the field surface leaves a select hidden by its provider closed',
     </rc-field>
   `);
   const $select = $field.querySelector('select')!;
-  const showPicker = vi.spyOn($select, 'showPicker').mockImplementation(() => {});
+  const showPicker = stubShowPicker($select);
 
   $field.shadowRoot!.querySelector<HTMLElement>('#field')!.click();
 
   expect(document.activeElement).toBe($field.querySelector('[data-rc-field-control]'));
   expect(showPicker).not.toHaveBeenCalled();
+});
+
+test('a tap on the field surface only focuses a select without picker support', async () => {
+  const $field = await fieldFixture(html`
+    <rc-field data-testid="field">
+      <label slot="label">Difficulty</label>
+      <select>
+        <option>Easy</option>
+      </select>
+    </rc-field>
+  `);
+  const $select = $field.querySelector('select')!;
+
+  Object.defineProperty($select, 'showPicker', { configurable: true, value: undefined });
+  Object.defineProperty($select, 'checkVisibility', { configurable: true, value: undefined });
+
+  expect(() => $field.shadowRoot!.querySelector<HTMLElement>('#field')!.click()).not.toThrow();
+  expect(document.activeElement).toBe($select);
 });
 
 test('supports an enhancing control provider without replacing the native control', async () => {
