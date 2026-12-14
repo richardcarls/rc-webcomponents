@@ -171,7 +171,11 @@
    */
   :where(.rc-theme-material, :host(.rc-theme-material))
     rc-field
-    > :is(input, select, textarea):focus-visible {
+    > :is(input, select, textarea):focus-visible,
+  :where(.rc-theme-material, :host(.rc-theme-material))
+    rc-field
+    > rc-select
+    > select:focus-visible {
     outline: none;
   }
 

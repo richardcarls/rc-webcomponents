@@ -161,11 +161,27 @@ const selectStylesBase = css`
     display: none;
   }
 
-  /* Native mode: the slotted select is the control, sized like the enhanced field. */
+  /* Native mode: the slotted select is the control, boxed like the enhanced trigger so
+     theme and field tokens apply to both. */
   slot.native::slotted(select) {
     box-sizing: border-box;
     inline-size: 100%;
     min-block-size: var(--rc-select-control-block-size, ${rcToken('--rc-control-block-size')});
+    margin: 0;
+    padding: var(--rc-select-padding-block, ${rcToken('--rc-control-padding-block')})
+      var(--rc-select-padding-inline, ${rcToken('--rc-control-padding-inline')});
+    border: var(--rc-select-border, ${rcToken('--rc-border')});
+    border-radius: var(--rc-select-radius, ${rcToken('--rc-control-radius')});
+    background: ${rcToken('--rc-field')};
+    color: ${rcToken('--rc-field-text')};
+    font-family: ${rcToken('--rc-font-family', 'inherit')};
+    font-size: ${rcToken('--rc-font-size', 'inherit')};
+    outline: none;
+  }
+
+  slot.native::slotted(select:focus-visible) {
+    outline: ${rcToken('--rc-focus-ring')};
+    outline-offset: ${rcToken('--rc-focus-ring-offset')};
   }
 
   /* Listbox popup — positioned by AnchorController via adoptedStyleSheets */
