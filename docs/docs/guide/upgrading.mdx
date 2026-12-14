@@ -116,6 +116,14 @@ Dialog mode opens from a button. Replace `rc-select::part(trigger):focus-visible
 `::part(trigger):focus-within`; the new `trigger-button` part is the button. In
 `rc-combobox`, the dialog-mode `input` part is the button, and `display` now applies there.
 
+`auto` stays in the `popup-mode` attribute after it resolves, so a selector such as
+`[popup-mode='dialog']::part(dialog-header)` misses a dialog picked on a touch device. The
+`dialog-*` parts exist only in dialog mode; drop the attribute qualifier. In native mode, style
+the slotted select through the trigger tokens, such as `--rc-select-border` and `--rc-field`.
+
+Pages that morph server-rendered markup should give a single `rc-combobox` an
+`<option value="">`, so an empty selection stays empty after a morph.
+
 ## 0.7 styling migration
 
 Version 0.7 removes compatibility aliases and accepts the following breaking
