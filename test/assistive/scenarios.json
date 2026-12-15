@@ -281,7 +281,7 @@
     "tags": ["rc-slider"],
     "level": "Extended",
     "markup": "<rc-slider><input type='range' min='0' max='100' step='10' value='80' aria-label='Volume'></rc-slider>",
-    "steps": ["Tab~Volume", "ArrowRight", "ArrowRight", "ArrowRight"],
+    "steps": ["Tab~Volume", "ArrowRight", "ArrowRight", "ArrowRight", "Home", "End"],
     "assertions": [
       {
         "step": 1,
@@ -303,6 +303,20 @@
       },
       {
         "step": 4,
+        "state": {
+          "value": "100"
+        }
+      },
+      {
+        "step": 5,
+        "speech": "^0\\b|zero|minimum",
+        "state": {
+          "value": "0"
+        }
+      },
+      {
+        "step": 6,
+        "speech": "^100\\b|maximum",
         "state": {
           "value": "100"
         }

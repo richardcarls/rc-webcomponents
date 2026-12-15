@@ -33,9 +33,9 @@ value were correct. At commit, normalized speech was only “ana” on all three
 spoke the full value in an earlier targeted run. Investigate composition and replacement
 announcements on another Chrome version before changing the expectation.
 
-The slider's End key left its value unchanged and Chrome lost foreground twice on this
-image. The boundary scenario now moves from 80 to 90 to 100 with ArrowRight and checks
-that a further press cannot exceed 100. Retain End in the physical keyboard evaluation.
+In the first series, the slider's End key left its value unchanged and Chrome lost
+foreground twice. That series used ArrowRight to move from 80 to 90 to 100 and
+checked that another press could not exceed 100. See the corrected key mapping below.
 
 The textarea can still be composing while TalkBack reads the entered characters.
 Check the native value after dismissing the Android keyboard, then use reader navigation
@@ -58,11 +58,31 @@ Both `select-popover-single` and `select-popover-multiple` failed on every boot.
 TalkBack announced Apple, but Alt+Enter left the control closed. DOM focus stayed on
 the page heading and the form submitted only Apple. The documented Firefox traversal
 limitation requires the search to miss Apple and reach Submit fruit. Keep these
-activation failures separate until the reader's activation target is verified.
+activation failures separate from that traversal failure.
 
 In `combobox-popover-multiple`, the step labeled Escape left the popover open on every boot, as in
 Chrome. The transcript matched and the form submitted both values on all three boots.
 The open-state check caught the failure.
+
+### Firefox activation trace
+
+On a fresh restore with TalkBack 16 and Firefox 162, both forced select popovers
+gave the same result. After Fruit, TalkBack announced just “Apple”. On Alt+Enter,
+TalkBack logged a click request for the accessibility-focused `android.view.View`
+with text “Apple” and reported success. Neither the document nor the open shadow
+root received pointer, mouse, click or keyboard events for that shortcut.
+The trigger stayed collapsed, DOM focus stayed on the heading, and the next
+reader stop was “Submit fruit, Button”. Both forms submitted only `apple`.
+
+On the same restore, Tab focused the trigger and announced “collapsed, Fruit”.
+Enter opened the list and ArrowDown reached Banana. Enter committed `banana` in
+single mode. Space followed by Escape committed `apple` and `banana` in multiple
+mode. Both forms submitted the expected values and focus stayed on the trigger.
+
+The reader's click request identifies its target. The page events and form
+results establish whether activation worked. Keep both reader cases as `FAIL`
+and retain the keyboard comparison as a diagnostic. Use the automatic mode
+for touch devices and verify double-tap on physical hardware.
 
 ## Keyboard driver correction
 
@@ -94,6 +114,17 @@ for physical keyboard testing.
 These were focused checks across separate restores. Some attempts stopped after
 navigation, speech or transport errors. The final combobox check needed one retry
 in Chrome. Keep these results separate from the original three-boot measurements.
+
+### Slider boundaries
+
+The emulator's built-in keyboard maps scan codes 102 and 107 to system Home
+and End Call. The driver now uses `KEYCODE_MOVE_HOME` and `KEYCODE_MOVE_END`.
+In both browsers, the native input received trusted Home and End keydowns.
+TalkBack announced 0 and 100, the input value matched, and focus stayed on the
+input. The first Chrome trace lost its DevTools connection after Tab. A fresh
+restore completed the sequence without a retry. The volume task now checks
+both keys and their speech after the ArrowRight boundary check. Retain
+physical keyboard coverage for modifier shortcuts and device-specific mappings.
 
 ## Firefox component fixture
 
