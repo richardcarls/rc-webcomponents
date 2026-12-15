@@ -1,0 +1,435 @@
+[
+  {
+    "name": "fruit-dialog",
+    "tags": ["rc-select"],
+    "level": "Interaction",
+    "markup": "<label for='fruit'>Fruit</label><rc-select popup-mode='dialog'><select id='fruit' name='fruit'><option value='apple'>Apple</option><option value='banana'>Banana</option></select></rc-select><button type='submit'>Submit fruit</button>",
+    "steps": [
+      "Alt+ArrowRight~collapsed.*Fruit",
+      "Alt+Enter",
+      "ArrowDown",
+      "Enter",
+      "Alt+ArrowRight~Submit fruit",
+      "Alt+Enter"
+    ],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Fruit"
+      },
+      {
+        "step": 2,
+        "speech": "Apple",
+        "state": {
+          "open": true
+        }
+      },
+      {
+        "step": 3,
+        "speech": "Banana"
+      },
+      {
+        "step": 4,
+        "speech": "Banana",
+        "state": {
+          "trigger": true,
+          "open": false,
+          "value": "banana"
+        }
+      },
+      {
+        "step": 6,
+        "state": {
+          "submitted": {
+            "fruit": "banana"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "filter-fruit",
+    "tags": ["rc-combobox"],
+    "level": "Interaction",
+    "markup": "<label for='fruit'>Fruit</label><rc-combobox popup-mode='popover'><select id='fruit' name='fruit'><option value=''>Choose</option><option value='apple'>Apple</option><option value='banana'>Banana</option></select></rc-combobox><button type='submit'>Submit fruit</button>",
+    "steps": [
+      "Alt+ArrowRight~Fruit.*Edit box|Edit box.*Fruit",
+      "Alt+Enter",
+      "Control+a",
+      "type:ban",
+      "ArrowDown",
+      "Enter",
+      "Alt+ArrowRight~Submit fruit",
+      "Alt+Enter"
+    ],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Fruit"
+      },
+      {
+        "step": 4,
+        "state": {
+          "open": true,
+          "options": ["Banana"]
+        }
+      },
+      {
+        "step": 5,
+        "state": {
+          "active": "Banana"
+        }
+      },
+      {
+        "step": 6,
+        "speech": "Banana",
+        "state": {
+          "value": "banana",
+          "open": false
+        }
+      },
+      {
+        "step": 8,
+        "state": {
+          "submitted": {
+            "fruit": "banana"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "list-choice",
+    "tags": ["rc-listbox"],
+    "level": "Interaction",
+    "markup": "<rc-listbox aria-label='Fruit' tabindex='0'><ul><li value='apple'>Apple</li><li value='banana'>Banana</li></ul></rc-listbox>",
+    "steps": ["Tab~Apple", "ArrowDown"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Apple"
+      },
+      {
+        "step": 2,
+        "speech": "Banana",
+        "state": {
+          "active": "Banana",
+          "selected": ["Banana"],
+          "value": "banana"
+        }
+      }
+    ]
+  },
+  {
+    "name": "save",
+    "tags": ["rc-button"],
+    "level": "Interaction",
+    "markup": "<rc-button><button type='button' data-result='saved'>Save changes</button></rc-button><output></output>",
+    "steps": ["Alt+ArrowRight~Save changes", "Alt+Enter"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "button"
+      },
+      {
+        "step": 2,
+        "state": {
+          "outcome": "saved"
+        }
+      }
+    ]
+  },
+  {
+    "name": "notifications",
+    "tags": ["rc-switch"],
+    "level": "Interaction",
+    "markup": "<rc-switch><input type='checkbox' role='switch' aria-label='Notifications'></rc-switch>",
+    "steps": ["Alt+ArrowRight~Notifications", "Alt+Enter", "Alt+Enter"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Notifications",
+        "state": {
+          "checked": false
+        }
+      },
+      {
+        "step": 2,
+        "speech": "\\bon\\b|checked",
+        "forbid": "not checked|unchecked",
+        "state": {
+          "checked": true
+        }
+      },
+      {
+        "step": 3,
+        "speech": "off|not checked|unchecked",
+        "state": {
+          "checked": false
+        }
+      }
+    ]
+  },
+  {
+    "name": "dialog-return",
+    "tags": ["rc-dialog"],
+    "level": "Extended",
+    "markup": "<button type='button' id='launch'>Edit settings</button><rc-dialog><dialog aria-label='Settings'><button id='close' type='button' autofocus>Cancel changes</button></dialog></rc-dialog>",
+    "steps": ["Tab~Edit settings", "Enter", "Escape"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Edit settings"
+      },
+      {
+        "step": 2,
+        "speech": "Cancel changes",
+        "state": {
+          "open": true,
+          "focus": "close"
+        }
+      },
+      {
+        "step": 3,
+        "speech": "Edit settings",
+        "state": {
+          "open": false,
+          "focus": "launch"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sheet-return",
+    "tags": ["rc-bottom-sheet"],
+    "level": "Extended",
+    "markup": "<button type='button' id='launch'>Open filters</button><rc-bottom-sheet><dialog aria-label='Filters'><button id='close' type='button' autofocus>Clear filters</button></dialog></rc-bottom-sheet>",
+    "steps": ["Tab~Open filters", "Enter", "Escape"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Open filters"
+      },
+      {
+        "step": 2,
+        "speech": "Clear filters",
+        "state": {
+          "open": true,
+          "focus": "close"
+        }
+      },
+      {
+        "step": 3,
+        "speech": "Open filters",
+        "state": {
+          "open": false,
+          "focus": "launch"
+        }
+      }
+    ]
+  },
+  {
+    "name": "delivery",
+    "tags": ["rc-accordion"],
+    "level": "Interaction",
+    "markup": "<rc-accordion><details><summary>Delivery</summary><p>Two days</p></details><details><summary>Returns</summary><p>Thirty days</p></details></rc-accordion>",
+    "steps": ["Alt+ArrowRight~Delivery", "Alt+Enter", "Alt+ArrowRight"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "collapsed"
+      },
+      {
+        "step": 2,
+        "speech": "expanded",
+        "state": {
+          "open": true
+        }
+      },
+      {
+        "step": 3,
+        "speech": "Two days"
+      }
+    ]
+  },
+  {
+    "name": "pickup",
+    "tags": ["rc-disclosure"],
+    "level": "Interaction",
+    "markup": "<rc-disclosure><details><summary>Pickup</summary><p>Front desk</p></details></rc-disclosure>",
+    "steps": ["Alt+ArrowRight~Pickup", "Alt+Enter", "Alt+ArrowRight"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "collapsed"
+      },
+      {
+        "step": 2,
+        "speech": "expanded",
+        "state": {
+          "open": true
+        }
+      },
+      {
+        "step": 3,
+        "speech": "Front desk"
+      }
+    ]
+  },
+  {
+    "name": "volume",
+    "tags": ["rc-slider"],
+    "level": "Extended",
+    "markup": "<rc-slider><input type='range' min='0' max='100' step='10' value='80' aria-label='Volume'></rc-slider>",
+    "steps": ["Tab~Volume", "ArrowRight", "ArrowRight", "ArrowRight"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Volume"
+      },
+      {
+        "step": 2,
+        "speech": "90|ninety",
+        "state": {
+          "value": "90"
+        }
+      },
+      {
+        "step": 3,
+        "speech": "100|maximum",
+        "state": {
+          "value": "100"
+        }
+      },
+      {
+        "step": 4,
+        "state": {
+          "value": "100"
+        }
+      }
+    ]
+  },
+  {
+    "name": "file-menu",
+    "tags": ["rc-menu-button", "rc-menu"],
+    "level": "Interaction",
+    "markup": "<rc-menu-button><button type='button' id='file' slot='trigger'>File actions</button><rc-menu label='File'><button type='button'>New</button><button type='button' data-result='opened'>Open file</button></rc-menu></rc-menu-button><output></output>",
+    "steps": ["Tab~File actions", "Enter", "ArrowDown", "Enter"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "File actions"
+      },
+      {
+        "step": 2,
+        "speech": "New",
+        "state": {
+          "open": true
+        }
+      },
+      {
+        "step": 3,
+        "speech": "Open file"
+      },
+      {
+        "step": 4,
+        "state": {
+          "outcome": "opened",
+          "open": false,
+          "focus": "file"
+        }
+      }
+    ]
+  },
+  {
+    "name": "live-save",
+    "tags": ["rc-snackbar"],
+    "level": "Interaction",
+    "markup": "<button type='button' id='notify'>Save draft</button><rc-snackbar duration='0'></rc-snackbar>",
+    "steps": ["Tab~Save draft", "Enter"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Save draft"
+      },
+      {
+        "step": 2,
+        "speech": "Draft saved",
+        "state": {
+          "open": true,
+          "focus": "notify"
+        }
+      }
+    ]
+  },
+  {
+    "name": "required-name",
+    "tags": ["rc-field"],
+    "level": "Extended",
+    "markup": "<rc-field><label slot='label' for='name'>Guest name</label><input id='name' name='guest' required aria-describedby='error'></rc-field><p id='error' role='alert'></p><button type='submit'>Send form</button>",
+    "steps": ["Tab~Guest name", "Enter", "type:Ada", "Enter"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Guest name"
+      },
+      {
+        "step": 2,
+        "speech": "Name required",
+        "state": {
+          "valid": false,
+          "focus": "name"
+        }
+      },
+      {
+        "step": 3,
+        "state": {
+          "valid": true,
+          "value": "Ada"
+        }
+      },
+      {
+        "step": 4,
+        "state": {
+          "submitted": {
+            "guest": "Ada"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "message",
+    "tags": ["rc-textarea"],
+    "level": "Interaction",
+    "markup": "<label for='message'>Message</label><rc-textarea><textarea id='message' name='note' required></textarea></rc-textarea><button type='submit'>Send message</button>",
+    "steps": [
+      "Tab~Message",
+      "type:Hello",
+      "AndroidBack",
+      "Alt+ArrowRight~Send message",
+      "Alt+Enter"
+    ],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Message"
+      },
+      {
+        "step": 3,
+        "state": {
+          "value": "Hello",
+          "valid": true
+        }
+      },
+      {
+        "step": 5,
+        "state": {
+          "submitted": {
+            "note": "Hello"
+          }
+        }
+      }
+    ]
+  }
+]

@@ -1,0 +1,67 @@
+# Screen-reader pilot
+
+The component project owns [interaction scenarios](scenarios.json), [manual evaluations](manual.json)
+and reviewed transcripts under `goldens/<browser>/`. The Android driver currently lives in the
+sibling Recipe Tome checkout. Keep unreviewed evidence in its private cache.
+See [pilot observations](PILOT.md) for the measured results and unresolved issues.
+
+## Running the checks
+
+From the workspace root, build the packages with `yarn build` after changes. Run these in order.
+
+1. Run `yarn at:coverage` to regenerate the custom-element manifest and print the inventory.
+   Use `node test/assistive/coverage.mjs --json` for structured output.
+1. Run `yarn test:assistive` for the pinned Docker Chromium check. It builds the static pages,
+   exercises keyboard interactions and checks observable state. It cannot verify speech.
+1. After Docker exits, run `yarn at:serve`. Leave this loopback server running for the emulator.
+   Each generated HTML page loads a bundle built from the aggregate package's dist entry.
+   The page records its SHA-256 in `data-build`. The runner records it with each case.
+1. Follow the emulator README to provision the image and verify a baseline. With the emulator
+   stopped, run the Android pilot from another terminal in this workspace.
+
+```bash
+driver=../recipe-tome-pwa/test/device/emulator
+export CASES_FILE="$PWD/test/assistive/scenarios.json"
+export FIXTURE_URL=http://localhost:4319/
+node "$driver/matrix.mjs" chrome
+```
+
+Use `firefox` for the other profile. For iteration, boot with `emulator.mjs start`, enable
+`emulator.mjs talkback on`, run `cases.mjs save live-save`, then use `emulator.mjs stop`.
+Each command uses the driver directory above. Compare with `reliability.mjs` and the three
+local JSON paths from a single profile. Keep the same environment variables for that command.
+Inspect actual speech, focus, action results, timings and any differences before accepting a
+transcript. Missing transcripts fail comparison until explicitly approved. Never commit raw logs.
+
+## Adding coverage
+
+Add the tag, a unique name, a coverage level, minimal native markup, actions and assertions to
+`scenarios.json`. Steps are numbered from one. A key followed by `~pattern` seeks spoken text.
+`type:Hello` enters synthetic text. Use `Escape` for browser dismissal. The textarea
+uses `AndroidBack` to dismiss the Android keyboard before checking its value. The desktop
+smoke test uses Escape so the textarea releases the next Tab for focus navigation.
+Use `speech` and `forbid` for reader patterns, `focus` for
+reader focus text when available, and `state` for exact values from the page observation.
+The DOM smoke test only exercises the keyboard equivalent of supported actions. Expand it when
+adding new gestures. The page publishes observations after component upgrades and Lit updates.
+Keep test data synthetic and labels stable. Changing a scenario requires no Android driver change.
+
+Every public tag needs an entry. Foundation covers name, role, reading order and content.
+Interaction adds operation, state changes and focus. Extended adds recovery, boundaries,
+validation or dismissal. For tasks that still require a person, describe what to evaluate and
+why in `manual.json`. A listed task says what needs testing. It makes no claim that the task passed.
+CI runs the inventory check when building the smoke fixtures.
+
+## Reviewing the pilot
+
+Require three independent snapshot restores per browser, every supported task successful,
+at least 95% behavioral consistency, no false success in injected failures, and detection of
+missing labels, state, focus and announcements. Review runtime, retry rate and maintenance cost
+before scheduling wider runs. Keep platform limitations and missing baselines visible.
+Leave cross-project extraction and hosted desktop and Apple experiments gated on these results.
+
+For physical verification, repeat tasks by exploring with touch, swiping both directions,
+double-tapping and using a real keyboard. Check focus outlines after dismissal, editing with
+the device IME, verbosity changes, OEM browser and reader differences, and whether each task
+is understandable without seeing the screen. Record the platform versions, unexpected speech
+and subjective difficulty alongside each manual result.

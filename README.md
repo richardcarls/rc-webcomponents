@@ -205,6 +205,10 @@ local suite uses Chromium; `yarn test:full` runs Chromium, Firefox, and WebKit s
 bound browser-session resource use. CI always runs the full browser matrix.
 The documentation site uses Docusaurus.
 
+The [screen-reader pilot](test/assistive/README.md) maps every public element to an automated
+scenario or a manual evaluation. Run `yarn at:coverage` for the inventory and `yarn test:assistive`
+for the fixture checks in Docker. Run TalkBack separately on the Android emulator.
+
 After `yarn build`, `yarn audit:performance` checks package and theme size budgets and
 `yarn benchmark:browser` checks frame-count budgets for theme and component motion.
 `yarn benchmark:compare` times the runtime scenarios against a base commit with

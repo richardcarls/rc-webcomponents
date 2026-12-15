@@ -1,0 +1,191 @@
+# Android pilot observations
+
+The first evaluation used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`,
+TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
+[pilot guide](README.md) to reproduce. These observations apply to this configuration.
+
+## Chrome selection fixture
+
+Across three completed snapshot boots, 33 of 36 scenarios met their behavioral assertions.
+Of those, 24 matched the original transcripts and nine needed speech review. One scenario
+needed a startup retry. The runs took 29 minutes 32 seconds in total, excluding boot and
+setup. The third completed run used the same scenarios and snapshot with an added foreground
+guard and a more direct route from the page heading. Treat these as development measurements.
+
+Every boot reproduced the same failure in `combobox-popover-multiple`. Enter selected Banana
+and the step labeled Escape left the popover open. Focus stayed on the trigger. The form
+still submitted Apple and Banana, and the legacy transcript could match. See the
+[keyboard driver correction](#keyboard-driver-correction) before interpreting these runs.
+
+## Chrome component fixture
+
+The pilot bundles the aggregate define entry and serves synthetic tasks on loopback.
+The component bundle SHA-256 was
+`294e976843fc479ca3354310c6d1d0b3db4799ecdf85b995118b70013b5a630f`.
+
+Across three completed boots, 39 of 42 executions met their behavioral assertions.
+These are unapproved observations. No new goldens were written. Total case time was
+14 minutes 56 seconds. Three executions needed a retry during startup or transport checks.
+All 14 tasks had consistent behavioral outcomes across boots, including one consistent failure.
+
+In `filter-fruit`, typing `ban` reduced the options to Banana. The active option and form
+value were correct. At commit, normalized speech was only “ana” on all three boots. TalkBack
+spoke the full value in an earlier targeted run. Investigate composition and replacement
+announcements on another Chrome version before changing the expectation.
+
+The slider's End key left its value unchanged and Chrome lost foreground twice on this
+image. The boundary scenario now moves from 80 to 90 to 100 with ArrowRight and checks
+that a further press cannot exceed 100. Retain End in the physical keyboard evaluation.
+
+The textarea can still be composing while TalkBack reads the entered characters.
+Check the native value after dismissing the Android keyboard, then use reader navigation
+to reach the submit button. Evaluate Escape followed by Tab separately on real hardware.
+
+## Firefox selection fixture
+
+The updated snapshot includes completed Firefox 162.0 onboarding. Chrome remains the
+default browser. Both browsers passed the TalkBack readiness check after a Chrome
+startup retry. The following measurements exclude those setup checks.
+
+Across three independent restores, 27 of 36 executions passed the behavioral checks.
+Of those, 21 matched the original transcripts and six needed speech review. Case time
+totaled 22 minutes 54 seconds with zero retries. All 12 scenarios repeated their
+behavioral outcomes on every boot. All automatic and dialog cases passed. The speech
+differences included omitted list positions and a change in how often TalkBack spoke
+the selected value. The original speech goldens remain unchanged.
+
+Both `select-popover-single` and `select-popover-multiple` failed on every boot.
+TalkBack announced Apple, but Alt+Enter left the control closed. DOM focus stayed on
+the page heading and the form submitted only Apple. The documented Firefox traversal
+limitation requires the search to miss Apple and reach Submit fruit. Keep these
+activation failures separate until the reader's activation target is verified.
+
+In `combobox-popover-multiple`, the step labeled Escape left the popover open on every boot, as in
+Chrome. The transcript matched and the form submitted both values on all three boots.
+The open-state check caught the failure.
+
+## Keyboard driver correction
+
+On December 15, 2026, an event trace identified a driver error in the earlier
+measurements. The emulator mapped keyboard scan code 1 to Android Back. In Firefox,
+TalkBack logged `KEYCODE_BACK`, the software keyboard hid, and the page received no
+Escape keydown. The multiple combobox remained open.
+
+The driver now sends Android `KEYCODE_ESCAPE` for standalone Escape. On a fresh
+restore, both browsers delivered a trusted Escape keydown to the input. The popover
+closed, `aria-expanded` became false, focus stayed on the trigger, and the form
+submitted Apple and Banana. Two targeted runs without diagnostic listeners passed
+the behavioral checks in both browsers. Chrome matched its transcript. Firefox
+announced the collapse where the old transcript recorded silence. Keep that
+difference for review. The separate Firefox select popover still failed to open.
+
+The driver also sends a tap in one emulator request after a trace showed an extra
+repeated ArrowDown during selection. Each report records a keyboard driver digest.
+Keep the original measurements separate from corrected runs and repeat both full
+matrices before making a reliability decision.
+
+Both browsers returned focus to the launcher after Escape in the dialog and bottom
+sheet checks. The `message` task uses `AndroidBack` to dismiss the keyboard. Both
+browsers submitted Hello in targeted checks. Firefox still announced “Cleared text”
+while retaining the value. In a separate test with actual Escape during composition,
+Chrome left the native field empty and blocked submission. Retain both observations
+for physical keyboard testing.
+
+These were focused checks across separate restores. Some attempts stopped after
+navigation, speech or transport errors. The final combobox check needed one retry
+in Chrome. Keep these results separate from the original three-boot measurements.
+
+## Firefox component fixture
+
+Firefox 162.0 completed 42 executions across three independent restores with zero
+retries. Case time totaled 15 minutes 56 seconds. All 14 tasks produced the same
+behavioral outcome on every boot. Of the 42 executions, 36 met every assertion and
+remain `UNBASELINED` pending speech review. Six failed a required speech check.
+
+Both browsers used the same component bundle and scenario definitions. The Chrome
+runs preceded the Firefox onboarding snapshot update. Eleven tasks passed every
+behavioral check in both browsers. Three tasks differed.
+
+| Task            | Firefox passes | Chrome passes | TalkBack observation                                                                             |
+| --------------- | -------------: | ------------: | ------------------------------------------------------------------------------------------------ |
+| `filter-fruit`  |            3/3 |           0/3 | On Enter, Firefox announced Banana and Chrome announced only “ana”.                              |
+| `live-save`     |            0/3 |           3/3 | The snackbar opened and focus stayed on Save draft. Only Chrome announced “Draft saved”.         |
+| `required-name` |            0/3 |           3/3 | The invalid field retained focus and later submitted Ada. Only Chrome announced “Name required”. |
+
+## Live-region comparison
+
+On December 15, 2026, the same two messages went unannounced in plain HTML on
+Firefox. The first restore compared six cases in Firefox and Chrome. Each used
+Tab to reach the control and Enter to trigger the update. The message was visible
+and focus stayed on the control in every case. The runner waited at least 12.5
+seconds after Enter before moving on.
+
+| Fixture                                            | Firefox announcements | Chrome announcements |
+| -------------------------------------------------- | --------------------: | -------------------: |
+| `live-save` and `required-name`                    |                   0/2 |                  2/2 |
+| Plain status and required input with an alert      |                   0/2 |                  2/2 |
+| Initially hidden status and button-triggered alert |                   0/2 |                  2/2 |
+
+TalkBack logged window content changes in both browsers. Only the Chrome captures
+included `TYPE_ANNOUNCEMENT` with the expected text. The raw Firefox speech records
+also lacked both messages. Speech filtering cannot explain the difference.
+
+On a second Firefox restore, the two component cases and their plain HTML equivalents
+repeated the result. Replacing existing text, reserving space for the status region,
+delaying the update by 1.2 seconds and adding explicit `aria-live="assertive"` to an
+alert also produced no automatic announcement. After the observation period,
+Alt+ArrowRight reached the expected message in all eight cases. For `rc-field`,
+TalkBack first read “Please fill out this field.” and then “Name required”.
+
+To reproduce without the library, open each example separately with TalkBack.
+Tab to the control, press Enter, and listen before navigating forward. Leave the
+required field empty.
+
+```html
+<button type="button" id="save">Save draft</button>
+<div role="status" aria-live="polite" aria-atomic="true"><span></span></div>
+<script>
+  document.querySelector('#save').addEventListener('click', () => {
+    document.querySelector('[role="status"] span').textContent = 'Draft saved';
+  });
+</script>
+```
+
+```html
+<form>
+  <label for="name">Guest name</label>
+  <input id="name" name="guest" required aria-describedby="error" />
+  <p id="error" role="alert"></p>
+  <button type="submit">Send form</button>
+</form>
+<script>
+  document.querySelector('form').addEventListener(
+    'invalid',
+    (event) => {
+      event.preventDefault();
+      document.querySelector('#error').textContent = 'Name required';
+      event.target.focus();
+    },
+    true,
+  );
+</script>
+```
+
+These results isolate a difference in automatic announcements on the tested
+Firefox and TalkBack configuration. They do not identify the responsible layer.
+Keep the speech checks and goldens unchanged. Repeat the plain examples on a
+physical Android device before choosing a workaround or filing a platform issue.
+
+## Decision
+
+Hold standalone extraction. Keep comparisons read-only until evidence has been reviewed.
+The measurements exclude aborted runs and time spent correcting fixtures and transport
+issues. Aborted runs included lost ADB connections, an unavailable TalkBack service
+and Chrome leaving the foreground. Include those costs when evaluating scheduled runs.
+No CI timing budget or automated release gate follows from this pilot.
+
+[Aloud](https://github.com/IRS-Public/aloud) is worth revisiting for desktop drivers and
+evidence provenance. Its Android capture uses a pinned TalkBack build, while this pilot
+exercises the Play image's reader and browser keyboard paths. Keep the existing Android
+driver for this comparison. Evaluate shared drivers before adding another desktop or
+Apple integration. Any computed speech must remain separate from recorded utterances.

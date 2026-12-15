@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { coverage, read } from './coverage.mjs';
+
+const manifest = read('../../dist/custom-elements.json');
+const scenarios = read('scenarios.json');
+const manual = read('manual.json');
+
+test('public declarations have either executable scenarios or explicit manual tasks', () => {
+  const rows = coverage(manifest, scenarios, manual);
+
+  assert.ok(rows.some((row) => row.tag === 'rc-menu' && row.scenario === 'file-menu'));
+  assert.ok(rows.every((row) => row.scenario !== 'manual' || row.reason));
+});
+
+test('a newly exported element needs its own coverage decision', () => {
+  const extra = { declarations: [{ tagName: 'rc-new-element' }] };
+
+  assert.throws(
+    () => coverage({ modules: [...manifest.modules, extra] }, scenarios, manual),
+    /rc-new-element/,
+  );
+});
+
+test('reject stale tags, unreasoned manual tasks, duplicate cases and missing speech', () => {
+  const invalid = (overrides) =>
+    coverage(manifest, [{ ...scenarios[0], ...overrides }, ...scenarios.slice(1)], manual);
+
+  assert.throws(() => invalid({ tags: ['rc-obsolete'] }), /Unmatched/);
+  assert.throws(() => invalid({ name: scenarios[1].name }), /Invalid/);
+  assert.throws(() => invalid({ assertions: [{ step: 1, state: { open: true } }] }), /Invalid/);
+  assert.throws(() => coverage(manifest, scenarios, [{ ...manual[0], reason: '' }]), /reason/);
+});
