@@ -197,7 +197,7 @@ export class RCCombobox extends RCSelect {
   private _preDialogOptions: typeof this._options | null = null;
 
   /**
-   * Resolves `auto` to the popover on a fine pointer and to the dialog on a coarse one,
+   * Resolves `auto` to the popover for a mouse or touchpad and to the dialog on a touch screen,
    * where the full-screen search field leaves room for the keyboard. The editable input
    * keeps the popover reachable everywhere, so forcing it doesn't warn.
    */
@@ -205,7 +205,7 @@ export class RCCombobox extends RCSelect {
 
   protected override _resolvePopupMode(
     mode: RCSelectPopupMode,
-    coarse: boolean,
+    touch: boolean,
   ): RCSelectResolvedPopupMode {
     if (mode === 'native') {
       if (import.meta.env.DEV && !this._warnedNative) {
@@ -217,7 +217,7 @@ export class RCCombobox extends RCSelect {
     }
 
     if (mode === 'auto') {
-      return coarse ? 'dialog' : 'popover';
+      return touch ? 'dialog' : 'popover';
     }
 
     return mode;
@@ -245,6 +245,12 @@ export class RCCombobox extends RCSelect {
       this._$listbox?.filterOptions(this._filterQuery);
     }
   }
+
+  /**
+   * An editable combobox opens with no active option, as in the APG pattern; the first
+   * ArrowDown moves to the first match.
+   */
+  protected override _activateSelectedOrFirst(): void {}
 
   /** The typed filter; the selected option's own label shows every option, as before typing. */
   private get _filterQuery(): string {
@@ -277,13 +283,21 @@ export class RCCombobox extends RCSelect {
   }
 
   private _handleInput(e: InputEvent) {
-    this._filterText = (e.target as HTMLInputElement).value;
+    const text = (e.target as HTMLInputElement).value;
+
+    // An Android keyboard can re-compose the word at the caret on an arrow key, sending an
+    // `input` with the same text; it changes nothing, so keep the active option.
+    if (text === this._filterText && this.open) {
+      return;
+    }
+
+    this._filterText = text;
 
     if (!this.open && this._filterText) {
       this.openPopup();
     }
 
-    this._$listbox?.filterOptions(this._filterText);
+    this._$listbox?.filterOptions(this._filterQuery);
     this._updateCreateOption();
 
     if (this._$listbox?.navigableItems.length) {
@@ -543,18 +557,24 @@ export class RCCombobox extends RCSelect {
       case 'Enter': {
         e.preventDefault();
 
-        const active = this._activeDescendantCtrl.activeItem;
+        const $target =
+          this._activeDescendantCtrl.activeItem ??
+          (this.open ? this._$listbox?.navigableItems[0] : undefined);
 
-        if (active) {
-          active.dispatchEvent(
-            new PointerEvent('pointerdown', { bubbles: true, cancelable: true }),
-          );
-        } else if (this.open && this._$listbox?.navigableItems.length) {
-          const $first = this._$listbox.navigableItems[0];
+        $target?.dispatchEvent(
+          new PointerEvent('pointerdown', { bubbles: true, cancelable: true }),
+        );
 
-          $first?.dispatchEvent(
-            new PointerEvent('pointerdown', { bubbles: true, cancelable: true }),
-          );
+        // A single select's dialog commits the picked option, as Done does. Creating an
+        // option finishes asynchronously and keeps the dialog open.
+        if (
+          $target &&
+          !this.multiple &&
+          this.open &&
+          this._activePopupMode === 'dialog' &&
+          !$target.matches('[part~="create-option"]')
+        ) {
+          this._commitDialogSelection();
         }
 
         break;

@@ -5,9 +5,11 @@ import { render } from 'vitest-browser-lit';
 
 import { registerMessages } from '@rcarls/rc-common';
 import './define.js';
+import type { RCListbox } from '@rcarls/rc-listbox';
 import type { RCCombobox, RCComboboxPopupMode } from './rc-combobox.js';
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
 import { expectIconBoxContract } from '../../../test-helpers/icon-slot.js';
+import { stubMediaFeatures } from '../../../test-helpers/media.js';
 
 function makeCombobox(opts?: {
   multiple?: boolean;
@@ -1452,17 +1454,7 @@ test.for([
   ['auto', 'dialog'],
   ['native', 'dialog'],
 ] as const)('popup-mode=%s resolves to %s on a coarse pointer', async ([mode, expected]) => {
-  const matchMedia = window.matchMedia.bind(window);
-  const pointer = vi.spyOn(window, 'matchMedia').mockImplementation((query: string) =>
-    query === '(pointer: coarse)'
-      ? ({
-          matches: true,
-          media: query,
-          addEventListener: () => {},
-          removeEventListener: () => {},
-        } as unknown as MediaQueryList)
-      : matchMedia(query),
-  );
+  const pointer = stubMediaFeatures({ pointer: 'coarse', hover: 'none' });
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
   try {
@@ -1494,4 +1486,124 @@ test('an explicit popover does not warn: its editable input stays reachable', as
   } finally {
     warn.mockRestore();
   }
+});
+
+function makeAppleCombobox(popupMode: RCComboboxPopupMode, multiple = false) {
+  return html`
+    <rc-combobox popup-mode=${popupMode} ?multiple=${multiple}>
+      <select aria-label="Fruit" ?multiple=${multiple}>
+        <option value="apple" selected>Apple</option>
+        <option value="banana">Banana</option>
+        <option value="cherry" disabled>Cherry</option>
+      </select>
+    </rc-combobox>
+  `;
+}
+
+function activeValue($host: RCCombobox, $input: HTMLElement) {
+  const id = $input.getAttribute('aria-activedescendant');
+
+  return id ? $host.renderRoot.querySelector(`#${id}`)?.getAttribute('data-value') : undefined;
+}
+
+test('an input event that repeats the text keeps the active option', async () => {
+  const $host = await getHost(render(makeAppleCombobox('popover')));
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#trigger')!;
+
+  $input.focus();
+  await $host.updateComplete;
+
+  expect($input.value).toBe('Apple');
+
+  await userEvent.keyboard('{ArrowDown}');
+  await userEvent.keyboard('{ArrowDown}');
+
+  expect(activeValue($host, $input)).toBe('banana');
+
+  // An Android keyboard re-composes the word at the caret before each arrow key.
+  $input.dispatchEvent(
+    new InputEvent('input', {
+      inputType: 'insertCompositionText',
+      data: 'Apple',
+      bubbles: true,
+      composed: true,
+    }),
+  );
+
+  await $host.updateComplete;
+
+  expect(activeValue($host, $input)).toBe('banana');
+
+  await userEvent.keyboard('{Enter}');
+  await $host.updateComplete;
+
+  expect($host.selectedValues).toEqual(['banana']);
+});
+
+test("typing the selected option's label keeps every option navigable", async () => {
+  const $host = await getHost(render(makeAppleCombobox('popover')));
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#trigger')!;
+  const $listbox = $host.renderRoot.querySelector<RCListbox>('rc-listbox')!;
+
+  $input.focus();
+  await $host.updateComplete;
+
+  for (const text of ['', 'Apple']) {
+    $input.value = text;
+    $input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    await $host.updateComplete;
+  }
+
+  expect($listbox.navigableItems.map(($item) => $item.getAttribute('data-value'))).toEqual([
+    'apple',
+    'banana',
+  ]);
+});
+
+test('Enter in a single combobox dialog commits the picked option', async () => {
+  const $host = await getHost(render(makeAppleCombobox('dialog')));
+  const changeSpy = vi.fn();
+
+  $host.addEventListener('rc-select-change', changeSpy);
+  $host.openPopup();
+
+  await vi.waitFor(() => {
+    expect($host.renderRoot.querySelector<HTMLDialogElement>('#dialog')?.open).toBe(true);
+  });
+
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#dialog-input')!;
+
+  await vi.waitFor(() => expect(($host.renderRoot as ShadowRoot).activeElement).toBe($input));
+  await userEvent.keyboard('{ArrowDown}');
+  await userEvent.keyboard('{ArrowDown}');
+
+  expect(activeValue($host, $input)).toBe('banana');
+
+  await userEvent.keyboard('{Enter}');
+  await $host.updateComplete;
+
+  expect($host.open).toBe(false);
+  expect($host.selectedValues).toEqual(['banana']);
+  expect(changeSpy).toHaveBeenCalledOnce();
+});
+
+test('Enter in a multiple combobox dialog stages the option and stays open', async () => {
+  const $host = await getHost(render(makeAppleCombobox('dialog', true)));
+
+  $host.openPopup();
+
+  await vi.waitFor(() => {
+    expect($host.renderRoot.querySelector<HTMLDialogElement>('#dialog')?.open).toBe(true);
+  });
+
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#dialog-input')!;
+
+  await vi.waitFor(() => expect(($host.renderRoot as ShadowRoot).activeElement).toBe($input));
+  await userEvent.keyboard('{ArrowDown}');
+  await userEvent.keyboard('{ArrowDown}');
+  await userEvent.keyboard('{Enter}');
+  await $host.updateComplete;
+
+  expect($host.open).toBe(true);
+  expect($host.selectedValues).toEqual(['apple']);
 });

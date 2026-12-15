@@ -9,6 +9,7 @@ import type { RCListbox } from '@rcarls/rc-listbox';
 import type { RCSelect, RCSelectPopupMode } from './rc-select.js';
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
 import { expectIconBoxContract } from '../../../test-helpers/icon-slot.js';
+import { stubMediaFeatures } from '../../../test-helpers/media.js';
 
 function makeSelect(opts?: {
   multiple?: boolean;
@@ -438,11 +439,7 @@ test('Enter selects active option, closes popup, fires rc-select-change', async 
   host.openPopup();
   await host.updateComplete;
 
-  // Navigate past the empty option to the first fruit
-  $trigger.dispatchEvent(
-    new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
-  );
-
+  // Opening activates the selected empty option; ArrowDown moves to the first fruit.
   $trigger.dispatchEvent(
     new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
   );
@@ -2256,19 +2253,10 @@ test.for([false, true])(
   },
 );
 
-/** Makes `(pointer: coarse)` match or not; restore with `mockRestore()`. */
+/** Emulates a touch (coarse, no hover) or mouse (fine, hover) device; restore with `mockRestore()`. */
 function stubPointer(coarse: boolean) {
-  const matchMedia = window.matchMedia.bind(window);
-
-  return vi.spyOn(window, 'matchMedia').mockImplementation((query: string) =>
-    query === '(pointer: coarse)'
-      ? ({
-          matches: coarse,
-          media: query,
-          addEventListener: () => {},
-          removeEventListener: () => {},
-        } as unknown as MediaQueryList)
-      : matchMedia(query),
+  return stubMediaFeatures(
+    coarse ? { pointer: 'coarse', hover: 'none' } : { pointer: 'fine', hover: 'hover' },
   );
 }
 
@@ -2662,3 +2650,124 @@ function contentName($el: Element): string {
     .replace(/\s+/g, ' ')
     .trim();
 }
+
+function makeFruitSelect(popupMode: RCSelectPopupMode, multiple = false) {
+  return html`
+    <rc-select popup-mode=${popupMode}>
+      <select aria-label="Fruit" ?multiple=${multiple}>
+        <option value="apple" selected>Apple</option>
+        <option value="banana">Banana</option>
+        <option value="cherry" disabled>Cherry</option>
+      </select>
+    </rc-select>
+  `;
+}
+
+test.for([false, true])(
+  'auto treats a fine pointer that cannot hover as touch with multiple=%s',
+  async (multiple) => {
+    // Firefox for Android reports a touchscreen that also lists a stylus as a fine pointer.
+    const media = stubMediaFeatures({ pointer: 'fine', hover: 'none' });
+
+    try {
+      const screen = render(makeFruitSelect('auto', multiple));
+      const host = await getHost(screen);
+
+      if (multiple) {
+        expect(getTrigger(host).getAttribute('aria-haspopup')).toBe('dialog');
+      } else {
+        expect(getTrigger(host)).toBeNull();
+
+        expect(
+          screen.container.querySelector('select')!.getBoundingClientRect().height,
+        ).toBeGreaterThan(0);
+      }
+    } finally {
+      media.mockRestore();
+    }
+  },
+);
+
+test('auto keeps the popover for a fine pointer that can hover', async () => {
+  const media = stubMediaFeatures({ pointer: 'fine', hover: 'hover' });
+
+  try {
+    const host = await getHost(render(makeFruitSelect('auto')));
+
+    expect(getTrigger(host).getAttribute('role')).toBe('combobox');
+  } finally {
+    media.mockRestore();
+  }
+});
+
+test.for(['click', 'Enter', 'ArrowDown'] as const)(
+  'opening the popover by %s activates the selected option, so ArrowDown moves past it',
+  async (opener) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    try {
+      const host = await getHost(render(makeFruitSelect('popover')));
+      const $trigger = getTrigger(host);
+      const active = () =>
+        host.renderRoot
+          .querySelector(`#${$trigger.getAttribute('aria-activedescendant')}`)
+          ?.getAttribute('data-value');
+
+      $trigger.focus();
+
+      if (opener === 'click') {
+        $trigger.click();
+      } else {
+        await userEvent.keyboard(`{${opener}}`);
+      }
+
+      await host.updateComplete;
+
+      expect(host.open).toBe(true);
+      expect(active()).toBe('apple');
+
+      await userEvent.keyboard('{ArrowDown}');
+
+      expect(active()).toBe('banana');
+    } finally {
+      warn.mockRestore();
+    }
+  },
+);
+
+test('Enter in a single dialog list commits the staged option, as Done does', async () => {
+  const host = await getHost(render(makeFruitSelect('dialog')));
+  const changeSpy = vi.fn();
+
+  host.addEventListener('rc-select-change', changeSpy);
+  host.openPopup();
+
+  await vi.waitFor(() => {
+    expect(host.renderRoot.querySelector<HTMLDialogElement>('#dialog')?.open).toBe(true);
+  });
+
+  await userEvent.keyboard('{ArrowDown}');
+  await userEvent.keyboard('{Enter}');
+  await host.updateComplete;
+
+  expect(host.open).toBe(false);
+  expect(host.selectedValues).toEqual(['banana']);
+  expect(changeSpy).toHaveBeenCalledOnce();
+});
+
+test('Enter in a multiple dialog list keeps the dialog open', async () => {
+  const host = await getHost(render(makeFruitSelect('dialog', true)));
+
+  host.openPopup();
+
+  await vi.waitFor(() => {
+    expect(host.renderRoot.querySelector<HTMLDialogElement>('#dialog')?.open).toBe(true);
+  });
+
+  await userEvent.keyboard('{ArrowDown}');
+  await userEvent.keyboard('{Enter}');
+  await host.updateComplete;
+
+  expect(host.open).toBe(true);
+  expect(host.selectedValues).toEqual(['apple']);
+});

@@ -15,6 +15,7 @@ import '@rcarls/rc-select/define';
 import '@rcarls/rc-textarea/define';
 
 import './theme.css';
+import { stubMediaFeatures } from '../../test-helpers/media';
 import { logicalInsets, unexpectedOverflow } from '../../test-helpers/rendered-ui';
 
 // Baselines come from the pinned Docker image with Roboto mounted (see
@@ -588,17 +589,7 @@ test('dialog-mode combobox fills the current visual viewport', async () => {
 });
 
 test('a dialog chosen by auto mode on a touch device gets the themed header', async () => {
-  const matchMedia = window.matchMedia.bind(window);
-  const pointer = vi.spyOn(window, 'matchMedia').mockImplementation((query: string) =>
-    query === '(pointer: coarse)'
-      ? ({
-          matches: true,
-          media: query,
-          addEventListener: () => {},
-          removeEventListener: () => {},
-        } as unknown as MediaQueryList)
-      : matchMedia(query),
-  );
+  const pointer = stubMediaFeatures({ pointer: 'coarse', hover: 'none' });
   const scope = document.createElement('div');
 
   scope.className = 'rc-theme-material';

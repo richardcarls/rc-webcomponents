@@ -106,11 +106,11 @@ add a fallback at the consumption site.
 
 ### Selection popup modes
 
-`rc-select` and `rc-combobox` default to `popup-mode="auto"`. A fine pointer keeps the
-popover; a coarse pointer gets the native select for a single `rc-select`, and the dialog for a
-multiple `rc-select` and for `rc-combobox`. Set `popup-mode="popover"` to keep the old touch
-behavior. `rc-select` warns about it in development, because TalkBack in Firefox for Android
-skips its trigger.
+`rc-select` and `rc-combobox` default to `popup-mode="auto"`. A mouse or touchpad keeps the
+popover. A touch screen, matched by `(pointer: coarse), (hover: none)`, gets the native select
+for a single `rc-select`, and the dialog for a multiple `rc-select` and for `rc-combobox`. Set
+`popup-mode="popover"` to keep the old touch behavior. `rc-select` warns about it in development,
+because TalkBack in Firefox for Android skips its trigger.
 
 Dialog mode opens from a button. Replace `rc-select::part(trigger):focus-visible` with
 `::part(trigger):focus-within`; the new `trigger-button` part is the button. In
