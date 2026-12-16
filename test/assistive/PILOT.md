@@ -1,10 +1,88 @@
 # Android pilot observations
 
-The first evaluation used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`,
+The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, Firefox `162.0`,
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
-## Chrome selection fixture
+## December 15 rerun with corrected keys
+
+Each row covers three independent restores of the same snapshot. The component
+scenarios were at `6b7cdbd`. Every component run reported the same bundle digest
+as the first Chrome pilot. Selection used the same built documentation page.
+The runner checked the snapshot manifest on every restore. Speech goldens stayed
+unchanged. The earlier observations below explain why the driver changed.
+
+| Workload           | Checks passed | Consistency | Cases retried | Case time (mm:ss) | Wall time (mm:ss) |
+| ------------------ | ------------: | ----------: | ------------: | ----------------: | ----------------: |
+| Chrome selection   |         24/36 |       66.7% |          1/36 |             41:34 |             50:10 |
+| Firefox selection  |         30/36 |        100% |          0/36 |             22:41 |             26:38 |
+| Chrome components  |         40/42 |       97.6% |          2/42 |             14:16 |             22:47 |
+| Firefox components |         36/42 |        100% |          0/42 |             16:16 |             20:38 |
+
+Consistency measures agreement across boots, including repeated failures.
+Wall time includes startup and shutdown for completed runs. Four additional
+Chrome selection attempts stopped during the second case and cost 8 minutes 48 seconds.
+The four series took 2 hours 9 minutes 1 second including those attempts.
+This excludes separate diagnostics, build time and human review.
+
+### Selection
+
+- **Chrome** passed all 12 cases on each of the first two completed boots.
+  Twenty-one transcripts matched and three need review. On the third boot
+  TalkBack cycled through the browser toolbar and “Web View” on all 432
+  traversal attempts. The browser stayed in front, TalkBack was bound, and
+  DOM focus stayed on the page heading. All 12 cases failed before reaching
+  Fruit. Investigate page accessibility after the initial browser check and
+  before changing any component behavior.
+- **Firefox** matched 25 transcripts and needs review on five. Escape closed
+  the multiple combobox on all three boots and announced the collapse. One
+  single combobox commit named both Banana and the previous value, Apple.
+  Review that mixed announcement separately from variations in repetition.
+  Both forced select popovers failed on every boot as described in the
+  [activation trace](#firefox-activation-trace). That trace recorded click
+  targets separately. The initial device filter omitted them from the Firefox
+  selection reports. The corrected filter captured targets in subsequent runs.
+
+Chrome exited during startup even on a restore with guest radios disabled.
+Android logged Chrome sending itself signal 9. On each completed selection
+boot the restored Chrome process exited during a two-minute wait after
+TalkBack bound. The Chrome matrix now waits before opening its first page.
+Mid-run exits still invalidate the run.
+
+### Components
+
+- **Chrome** spoke the full Banana replacement on the first boot. On the other
+  two boots, “B replaced b” was interrupted by “ana” after 75 and 103 ms.
+  Neither raw commit contained the full value. Keep the required announcement
+  even when the selection and submission succeed.
+- **Firefox** omitted both live messages on all three boots. It also announced
+  “Cleared text” on keyboard dismissal while retaining and submitting Hello.
+  The original task checked the label, value, validity and submission. A new
+  forbidden-speech assertion rejects that contradiction. Replaying all 84
+  component executions changed only those three results, leaving **33/42**
+  Firefox passes and **40/42** Chrome passes. The table reports the original
+  live assertions. A separate live check of the updated task confirmed both
+  results. Chrome passed with two retries. Firefox failed only the speech
+  check with no retries. Both forms submitted Hello.
+- **Both browsers** announced the slider boundaries and retained the expected
+  native values on all six boots. Successful component cases still require
+  speech review before baseline approval.
+
+### Deliberate regressions
+
+On a separate Chrome restore, four temporary copies of the built fixtures
+passed their behavioral assertions. Each paired change below failed the
+intended check. The fixture bundle and expectations stayed the same within
+each pair. These eight diagnostic executions are outside the matrix totals.
+
+| Task     | Change to the test page                                                           | Observed failure                                                        |
+| -------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Switch   | Remove the input's accessible name. Use Tab and two Space presses in both copies. | TalkBack said “Off, switch” without “Notifications”.                    |
+| Listbox  | Add `multiple` to the single-selection task.                                      | ArrowDown reached Banana while selection and value stayed empty.        |
+| Dialog   | Focus the heading 100 ms after the native dialog closes.                          | The heading took focus and TalkBack read it instead of Edit settings.   |
+| Snackbar | Set `aria-hidden="true"` on the snackbar host.                                    | It opened and focus stayed on the button, but “Draft saved” was silent. |
+
+## Original Chrome selection fixture
 
 Across three completed snapshot boots, 33 of 36 scenarios met their behavioral assertions.
 Of those, 24 matched the original transcripts and nine needed speech review. One scenario
@@ -17,7 +95,7 @@ and the step labeled Escape left the popover open. Focus stayed on the trigger. 
 still submitted Apple and Banana, and the legacy transcript could match. See the
 [keyboard driver correction](#keyboard-driver-correction) before interpreting these runs.
 
-## Chrome component fixture
+## Original Chrome component fixture
 
 The pilot bundles the aggregate define entry and serves synthetic tasks on loopback.
 The component bundle SHA-256 was
@@ -41,7 +119,7 @@ The textarea can still be composing while TalkBack reads the entered characters.
 Check the native value after dismissing the Android keyboard, then use reader navigation
 to reach the submit button. Evaluate Escape followed by Tab separately on real hardware.
 
-## Firefox selection fixture
+## Original Firefox selection fixture
 
 The updated snapshot includes completed Firefox 162.0 onboarding. Chrome remains the
 default browser. Both browsers passed the TalkBack readiness check after a Chrome
@@ -101,8 +179,8 @@ difference for review. The separate Firefox select popover still failed to open.
 
 The driver also sends a tap in one emulator request after a trace showed an extra
 repeated ArrowDown during selection. Each report records a keyboard driver digest.
-Keep the original measurements separate from corrected runs and repeat both full
-matrices before making a reliability decision.
+The [December 15 rerun](#december-15-rerun-with-corrected-keys) keeps the
+corrected results separate from the original measurements.
 
 Both browsers returned focus to the launcher after Escape in the dialog and bottom
 sheet checks. The `message` task uses `AndroidBack` to dismiss the keyboard. Both
@@ -126,7 +204,7 @@ restore completed the sequence without a retry. The volume task now checks
 both keys and their speech after the ArrowRight boundary check. Retain
 physical keyboard coverage for modifier shortcuts and device-specific mappings.
 
-## Firefox component fixture
+## Original Firefox component fixture
 
 Firefox 162.0 completed 42 executions across three independent restores with zero
 retries. Case time totaled 15 minutes 56 seconds. All 14 tasks produced the same
