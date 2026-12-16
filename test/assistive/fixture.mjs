@@ -61,6 +61,7 @@ function observe() {
     trigger:
       focused === host && host.shadowRoot?.activeElement?.getAttribute('aria-expanded') === 'false',
     open: find('dialog,details')?.open ?? host.open,
+    inputText: root.querySelector('input[role="combobox"]')?.value,
     value: native?.value ?? host.value,
     checked: native?.checked,
     valid: native?.validity.valid,

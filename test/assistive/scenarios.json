@@ -70,6 +70,7 @@
       {
         "step": 4,
         "state": {
+          "inputText": "ban",
           "open": true,
           "options": ["Banana"]
         }
@@ -84,6 +85,8 @@
         "step": 6,
         "speech": "Banana",
         "state": {
+          "trigger": true,
+          "inputText": "Banana",
           "value": "banana",
           "open": false
         }

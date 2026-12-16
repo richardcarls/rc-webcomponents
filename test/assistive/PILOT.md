@@ -4,6 +4,57 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Filtered combobox speech on December 15
+
+`filter-fruit` now checks that the editable input contains `ban` after typing.
+On Enter it must show `Banana`, retain focus and report the popup closed.
+The native select must hold `banana` and the form must submit that value.
+TalkBack must still say “Banana” on Enter. Replaying a successful trace from
+each browser with one fault at a time caught stale input text, lost focus,
+an incorrect native value and speech limited to “ana” independently.
+
+On one restore, temporary listeners recorded composition, input, key and
+focus events alongside TalkBack. The plain control was a labeled text input
+that suppressed ArrowDown and replaced its value with `Banana` on Enter.
+It had no popup or combobox role. The announcement variant used the existing
+localized selection message on `rc-select-change`. All 12 trials kept input
+focus on Enter and submitted the chosen fruit. The plain form submitted
+`Banana` as text. The combobox submitted the option value `banana`.
+
+| Browser | Field and query                          | TalkBack on Enter                                                       |
+| ------- | ---------------------------------------- | ----------------------------------------------------------------------- |
+| Chrome  | Combobox, `ban` × 3                      | Twice “ana”, once “Banana replaced ban, Banana”                         |
+| Chrome  | Plain, `ban`                             | “Banana replaced ban, Banana”                                           |
+| Chrome  | Combobox and plain, `Ban`                | Both ended with only “ana”                                              |
+| Chrome  | Combobox, `nan`                          | “ana” after the keyboard changed `nan` to `Ban`                         |
+| Chrome  | Combobox with status, `ban` × 2          | “Banana, selected” once after “ana” and once after the full replacement |
+| Firefox | Combobox, `ban`, with and without status | Both announced Banana and collapse. Neither spoke the added status.     |
+| Firefox | Plain, `ban`                             | Only “b deleted”                                                        |
+
+In all three ordinary Chrome trials, composition changed `ban` to `Ban`
+before the Enter keydown. Two raw transcripts contained “B replaced b”
+followed by an interrupting “ana” 196 and 104 ms later. Neither contained
+the full label. The plain `Ban` trial reproduced the suffix without any
+custom element or capitalization change. This comparison cannot isolate
+which part of the browser, keyboard or reader produced the difference.
+
+Keep the full-label requirement. The extra status can repeat a complete
+announcement, so it remains an experiment. Compare both fields on a physical
+device with a newer Chrome build, using the device keyboard and a hardware
+keyboard separately. Record the query immediately before Enter, the label
+afterward, speech in order and the actual submission.
+
+These trials used one boot and the same component bundle as the earlier
+pilot. Two prior Chrome starts stopped before any steps, once after two
+silent heading checks and once on a debugging socket error. Exclude these
+diagnostics from the three-boot totals.
+
+On a fresh restore without diagnostic listeners, both browsers passed all
+11 checks with zero retries. Chrome spoke the full replacement and Firefox
+announced Banana and collapse. The cases took 74.8 and 61.9 seconds
+respectively. Both remain `UNBASELINED`. One successful restore leaves the
+intermittent Chrome speech failure open.
+
 ## Chrome selection after the startup check
 
 On December 15, all **36 of 36** selection executions passed their behavioral
