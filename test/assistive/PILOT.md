@@ -30,6 +30,37 @@ steps and moved 18 Chrome transcripts from match to review. Every behavioral
 result stayed the same. The historical counts below describe the original
 runs. No goldens changed.
 
+### Simulated keyboard follow-up
+
+On the same phone and build, 12 further trials began with direct field
+focus. After typing and ArrowDown, Enter accepted Banana in ten trials
+and Escape canceled the filter in two. Focus stayed in the field. In all
+12 trials Tab reached the submit button, TalkBack named it and Enter
+submitted the expected value.
+
+The text at the Enter keydown distinguished the ten completions. All
+four with `ban` included the full replacement. All six with `Ban` ended
+with only “ana” after interruption filtering. The table separates typing
+from the keys used for navigation and submission.
+
+| Typing                 | Keys     | Query        | At Enter | Fields   | Full label |
+| ---------------------- | -------- | ------------ | -------- | -------- | ---------- |
+| Android through Gboard | Android  | `ban`, `Ban` | `Ban`    | Both     | 0/4        |
+| DevTools               | DevTools | `ban`        | `ban`    | Both     | 2/2        |
+| DevTools               | DevTools | `Ban`        | `Ban`    | Both     | 0/2        |
+| Android through Gboard | DevTools | `ban`        | `ban`    | Combobox | 1/1        |
+| DevTools               | Android  | `ban`        | `ban`    | Combobox | 1/1        |
+
+In both lowercase Android-only trials Gboard changed `ban` to `Ban`
+before Enter reached the field. DevTools reproduced the suffix without
+composition when given `Ban` directly. This association on one phone
+does not establish which layer chose the speech.
+
+Both Escape trials closed the combobox, cleared the filter, announced
+“Cleared text” and submitted an empty value. The input recorded Escape
+keyup on both paths and keydown only with DevTools. These checks verify
+the outcome without assuming which handler closed the popup.
+
 ## Filtered combobox speech on December 15
 
 `filter-fruit` now checks that the editable input contains `ban` after typing.
