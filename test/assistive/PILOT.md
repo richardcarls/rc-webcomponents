@@ -4,6 +4,42 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Chrome selection after the startup check
+
+On December 15, all **36 of 36** selection executions passed their behavioral
+checks on three independent restores. Consistency was 100% with zero retries.
+The scenarios took 22 minutes 56 seconds. Total elapsed time was 31 minutes
+34 seconds including startup and shutdown. Twenty-three transcripts matched
+their goldens. Thirteen need review for differences such as an extra “Fruit”,
+list position, or wording on entering and leaving the popup. No goldens changed.
+
+On one diagnostic restore, TalkBack announced a plain page heading, then a
+Chrome zoom tip interrupted navigation before the button. The selection
+control was reachable on the same restore. After each of three UI Automator
+inspections, TalkBack reached both the selection control and the plain button.
+TalkBack was bound before and after each inspection. This comparison did not
+establish the cause of the earlier run that stayed in the browser toolbar.
+
+The driver now checks the first Chrome page before sending scenario input.
+TalkBack must announce the focused heading. On the selection page it must
+also read the case heading on Alt+ArrowRight and return to the page heading
+on Alt+ArrowLeft. The check uses fixture headings so a missing component
+label or failed interaction still fails its own scenario.
+
+With the previous 2.5-second startup interval, one restore focused the heading
+twice without announcing it. The driver stopped with a setup error before
+the first case. That attempt cost 3 minutes 20 seconds. A separate diagnostic
+also lost its initial debugging connection. The completed series used a
+12-second interval before the first browser inspection. All three restores
+passed the heading check on the first attempt. Keep these results separate
+from the earlier series and monitor startup errors on future runs.
+
+On a separate restore, Chrome and Firefox each passed the behavioral checks
+for `fruit-dialog` and `filter-fruit` without retries. Chrome announced the
+component fixture's single heading and spoke “Banana replaced ban, Banana”
+on commit. Both browsers submitted Banana. These four results remain
+`UNBASELINED`. The earlier partial announcements still need investigation.
+
 ## December 15 rerun with corrected keys
 
 Each row covers three independent restores of the same snapshot. The component
@@ -32,8 +68,8 @@ This excludes separate diagnostics, build time and human review.
   TalkBack cycled through the browser toolbar and “Web View” on all 432
   traversal attempts. The browser stayed in front, TalkBack was bound, and
   DOM focus stayed on the page heading. All 12 cases failed before reaching
-  Fruit. Investigate page accessibility after the initial browser check and
-  before changing any component behavior.
+  Fruit. The [startup comparison](#chrome-selection-after-the-startup-check)
+  records the follow-up.
 - **Firefox** matched 25 transcripts and needs review on five. Escape closed
   the multiple combobox on all three boots and announced the collapse. One
   single combobox commit named both Banana and the previous value, Apple.
