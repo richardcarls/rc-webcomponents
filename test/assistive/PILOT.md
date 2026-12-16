@@ -4,34 +4,56 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
-## Firefox live feedback and validation on December 16
+## Chrome and Firefox live feedback on December 16
 
-The fixtures now record the text inside the snackbar status and validation
-alert at each step. On three independent restores, all six executions met
-every DOM and focus expectation. All six failed the required announcement.
+TalkBack requested both messages in Chrome on all three restores. Neither
+message appeared in the Firefox speech requests. All twelve executions
+passed their DOM and focus checks. The browsers used the same emulator
+profile, keyboard driver, scenarios and component bundle.
 
-| Task            | Observed state on every boot                                                                                                      | Required speech in raw TalkBack requests |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------: |
-| `live-save`     | The empty status changed to “Draft saved”. The snackbar opened and focus stayed on Save draft.                                    |                                      0/3 |
-| `required-name` | The empty alert changed to “Name required”. Focus stayed in the invalid field. Typing Ada cleared the alert. Enter submitted Ada. |                                      0/3 |
+| Task            | Expected message | Chrome raw | Chrome filtered | Firefox raw | Firefox filtered |
+| --------------- | ---------------- | ---------: | --------------: | ----------: | ---------------: |
+| `live-save`     | Draft saved      |        3/3 |             3/3 |         0/3 |              0/3 |
+| `required-name` | Name required    |        3/3 |             3/3 |         0/3 |              0/3 |
 
-At the update step TalkBack logged no speech for the snackbar. The only
-request for the validation case described the keyboard opening. Neither
-message was lost to filtering. This measures logged requests on the pinned
-profile. The [plain HTML comparisons](#live-region-comparison) provide further
-context for the missing announcements.
+Each count measures requests for the message during the update step.
+The empty snackbar status changed to “Draft saved” while focus stayed on
+Save draft. The empty alert changed to “Name required” while focus stayed
+in the invalid field. Typing Ada cleared the alert. Enter submitted Ada.
 
-The component bundle SHA-256 started with `294e976843fc` on every boot.
-The updated scenarios and fixture script started with `fdd4cf666e44` and
-`4591544c268f` respectively. The six cases took 3 minutes 44 seconds.
-Wall time was 8 minutes 33 seconds. Each boot recorded startup retries on
-the first case (1, 1 and 2). The Docker Chromium checks passed all 14 tasks.
+The Firefox snackbar update produced no speech request. The only request
+during validation described the keyboard opening. In Chrome, filtering
+removed keyboard and browser announcements while preserving the messages.
+This difference was present before filtering. The logs cannot establish
+what a listener heard or which layer caused the difference. See the
+[plain HTML comparisons](#live-region-comparison).
 
-In a separate in-memory replay, adding the expected speech to copies of
-the six captures produced six passing controls. All 21 single faults were
-detected independently. These included six missing announcements, six
-missing messages, six messages present before activation and three alerts
-that remained after correction. The recorded evidence and goldens were unchanged.
+All six Chrome results are `UNBASELINED`. The snackbar transcript matched
+across restores. The filtered typing feedback in `required-name` varied
+between “Ada”, “a” and “da” as successive requests interrupted earlier ones.
+The validation message and submitted value were consistent. Keep typing
+variation separate from the required error announcement.
+
+| Browser | Case time | Completed boots | Including aborted attempts | Cases with retries |
+| ------- | --------: | --------------: | -------------------------: | -----------------: |
+| Chrome  |     03:18 |           11:58 |                      15:18 |                0/6 |
+| Firefox |     03:44 |           08:33 |                      08:33 |                3/6 |
+
+Times are minutes and seconds. Chrome waits two minutes per boot for startup
+restarts. One additional Chrome attempt stopped before input when the runner
+could not verify an unobscured WebView. It took 3 minutes 20 seconds. A fresh
+restore ran both cases. The failed attempt recorded zero retries because the
+driver saved the count only on success. A subsequent fix preserves retry
+counts on failure. Firefox recorded 1, 1 and 2 startup retries on the first case.
+
+The bundle, scenarios and fixture script had SHA-256 prefixes `294e976843fc`,
+`fdd4cf666e44` and `4591544c268f` respectively. All 14 Docker Chromium tasks
+passed. In separate in-memory replays, adding the expected speech to copies
+of the Firefox captures produced six passing controls. The six Chrome captures
+passed unchanged. Each set detected all 21 individual faults, covering
+missing speech, absent or premature messages and stale alerts. Substituting
+Firefox's filtered update speech into Chrome's successful steps failed only
+the speech assertion. The original evidence and goldens remain unchanged.
 
 ## Full Firefox selection rerun on December 16
 
@@ -50,10 +72,18 @@ targeted the Android view named Apple. The popup stayed closed, focus stayed
 on the heading and only Apple was submitted. These were activation failures.
 The editable single popover passed the stricter stale-value check three times.
 
-On every boot the multiple combobox popover announced collapse on Escape.
-Two single comboboxes omitted a repeated “Banana” on Enter, once each in
-automatic and dialog mode. One automatic multiple select omitted positions
-and list context. Keep all six differences for review.
+Review of the six changed transcripts found three distinct differences.
+
+- The multiple combobox popover announced collapse on Escape on all three
+  boots. Focus stayed on the trigger and both values remained selected.
+  The silent golden predates the [Escape correction](#keyboard-driver-correction).
+  Keep the open-state and focus checks when reviewing its replacement.
+- Two single comboboxes omitted a repeated “Banana” on Enter, once each in
+  automatic and dialog mode. Both still named the field and the chosen fruit.
+  Treat these as differences in repetition.
+- One automatic multiple select still named Apple, Banana and Done, but
+  omitted the option positions and list context in the raw requests. Keep
+  that loss of context separate from the two repetition differences.
 
 Cases took 23 minutes 18 seconds. The three completed boots took 28 minutes
 7 seconds including setup and shutdown. Each recorded one startup retry
@@ -555,9 +585,9 @@ physical Android device before choosing a workaround or filing a platform issue.
 ## Decision
 
 Hold standalone extraction. Keep comparisons read-only until evidence has been reviewed.
-The measurements exclude aborted runs and time spent correcting fixtures and transport
-issues. Aborted runs included lost ADB connections, an unavailable TalkBack service
-and Chrome leaving the foreground. Include those costs when evaluating scheduled runs.
+Case timings exclude startup, aborted attempts and time spent correcting fixtures
+and transport issues. Where available, wall time and interrupted attempts are
+reported separately. Include those costs when evaluating scheduled runs.
 No CI timing budget or automated release gate follows from this pilot.
 
 [Aloud](https://github.com/IRS-Public/aloud) is worth revisiting for desktop drivers and
