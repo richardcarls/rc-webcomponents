@@ -60,6 +60,11 @@ The DOM smoke test only exercises the keyboard equivalent of supported actions. 
 adding new gestures. The page publishes observations after component upgrades and Lit updates.
 Keep test data synthetic and labels stable. Changing a scenario requires no Android driver change.
 
+For `live-save` and `required-name`, `state.feedback` records the text inside
+the snackbar status or form alert. Both start empty. Check the message on
+the same step as the required speech and check that the alert clears when
+the input is corrected. A matching DOM message alone cannot pass a speech check.
+
 Every public tag needs an entry. Foundation covers name, role, reading order and content.
 Interaction adds operation, state changes and focus. Extended adds recovery, boundaries,
 validation or dismissal. For tasks that still require a person, describe what to evaluate and

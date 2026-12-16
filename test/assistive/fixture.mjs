@@ -56,8 +56,13 @@ function observe() {
   );
   const text = (node) => node.innerText.trim();
   const focused = document.activeElement;
+  // Read the message from the live region itself. Reader speech is checked separately.
+  const feedback = host.matches('rc-snackbar')
+    ? root.querySelector('[role="status"] [part~="message"]')
+    : find('#error[role="alert"]');
   const observation = JSON.stringify({
     focus: focused.id || focused.localName,
+    feedback: feedback?.textContent.trim(),
     trigger:
       focused === host && host.shadowRoot?.activeElement?.getAttribute('aria-expanded') === 'false',
     open: find('dialog,details')?.open ?? host.open,

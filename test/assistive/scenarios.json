@@ -367,12 +367,16 @@
     "assertions": [
       {
         "step": 1,
-        "speech": "Save draft"
+        "speech": "Save draft",
+        "state": {
+          "feedback": ""
+        }
       },
       {
         "step": 2,
         "speech": "Draft saved",
         "state": {
+          "feedback": "Draft saved",
           "open": true,
           "focus": "notify"
         }
@@ -388,12 +392,16 @@
     "assertions": [
       {
         "step": 1,
-        "speech": "Guest name"
+        "speech": "Guest name",
+        "state": {
+          "feedback": ""
+        }
       },
       {
         "step": 2,
         "speech": "Name required",
         "state": {
+          "feedback": "Name required",
           "valid": false,
           "focus": "name"
         }
@@ -401,6 +409,7 @@
       {
         "step": 3,
         "state": {
+          "feedback": "",
           "valid": true,
           "value": "Ada"
         }
@@ -408,6 +417,7 @@
       {
         "step": 4,
         "state": {
+          "feedback": "",
           "submitted": {
             "guest": "Ada"
           }

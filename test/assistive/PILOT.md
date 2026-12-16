@@ -4,6 +4,65 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Firefox live feedback and validation on December 16
+
+The fixtures now record the text inside the snackbar status and validation
+alert at each step. On three independent restores, all six executions met
+every DOM and focus expectation. All six failed the required announcement.
+
+| Task            | Observed state on every boot                                                                                                      | Required speech in raw TalkBack requests |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------: |
+| `live-save`     | The empty status changed to “Draft saved”. The snackbar opened and focus stayed on Save draft.                                    |                                      0/3 |
+| `required-name` | The empty alert changed to “Name required”. Focus stayed in the invalid field. Typing Ada cleared the alert. Enter submitted Ada. |                                      0/3 |
+
+At the update step TalkBack logged no speech for the snackbar. The only
+request for the validation case described the keyboard opening. Neither
+message was lost to filtering. This measures logged requests on the pinned
+profile. The [plain HTML comparisons](#live-region-comparison) provide further
+context for the missing announcements.
+
+The component bundle SHA-256 started with `294e976843fc` on every boot.
+The updated scenarios and fixture script started with `fdd4cf666e44` and
+`4591544c268f` respectively. The six cases took 3 minutes 44 seconds.
+Wall time was 8 minutes 33 seconds. Each boot recorded startup retries on
+the first case (1, 1 and 2). The Docker Chromium checks passed all 14 tasks.
+
+In a separate in-memory replay, adding the expected speech to copies of
+the six captures produced six passing controls. All 21 single faults were
+detected independently. These included six missing announcements, six
+missing messages, six messages present before activation and three alerts
+that remained after correction. The recorded evidence and goldens were unchanged.
+
+## Full Firefox selection rerun on December 16
+
+Across three complete restores, 30 of 36 executions passed their behavioral
+checks. Of those, 24 matched their transcript and six need speech review.
+Every case repeated its behavioral outcome across all three boots.
+
+| Selection mode | Select passes | Combobox passes |
+| -------------- | ------------: | --------------: |
+| Automatic      |           6/6 |             6/6 |
+| Dialog         |           6/6 |             6/6 |
+| Forced popover |           0/6 |             6/6 |
+
+Both single and multiple forced select popovers failed on every boot. TalkBack
+targeted the Android view named Apple. The popup stayed closed, focus stayed
+on the heading and only Apple was submitted. These were activation failures.
+The editable single popover passed the stricter stale-value check three times.
+
+On every boot the multiple combobox popover announced collapse on Escape.
+Two single comboboxes omitted a repeated “Banana” on Enter, once each in
+automatic and dialog mode. One automatic multiple select omitted positions
+and list context. Keep all six differences for review.
+
+Cases took 23 minutes 18 seconds. The three completed boots took 28 minutes
+7 seconds including setup and shutdown. Each recorded one startup retry
+when Android asked to make Firefox the default. A separate attempt stopped
+in the first native picker because speech did not settle. Including that
+attempt brings total run time to 30 minutes 24 seconds. The replacement
+boot ran all twelve cases with the same capture deadline. The incomplete
+attempt was excluded from the behavioral comparison.
+
 ## Focused Firefox comparison on December 16
 
 Four single-selection cases ran on three fresh restores. Each case repeated its
