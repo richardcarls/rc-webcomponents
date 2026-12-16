@@ -4,6 +4,70 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Focused Firefox comparison on December 16
+
+Four single-selection cases ran on three fresh restores. Each case repeated its
+behavioral outcome on every boot. Nine of 12 executions passed, including two
+speech reviews. The forced select popover failed all three times.
+
+| Case                      | Boot 1 | Boot 2 | Boot 3 | Submitted |
+| ------------------------- | ------ | ------ | ------ | --------- |
+| `select-auto-single`      | PASS   | PASS   | REVIEW | `banana`  |
+| `select-popover-single`   | FAIL   | FAIL   | FAIL   | `apple`   |
+| `combobox-auto-single`    | PASS   | PASS   | PASS   | `banana`  |
+| `combobox-popover-single` | PASS   | REVIEW | PASS   | `banana`  |
+
+TalkBack found Apple in the forced select popover and requested a click on
+an `android.view.View` named Apple. The control stayed closed and DOM focus
+stayed on the page heading. Finding Apple rules out the known traversal miss.
+In automatic mode the select opened the native picker and committed Banana.
+
+On boot two the editable popover announced “expanded” without repeating the
+field description. On boot three the automatic select announced an additional
+“Apple” on opening. Neither changed the selected value. No editable popover
+repeated the stale description at commit observed in the earlier series.
+
+Case time was 8 minutes 15 seconds. Wall time was 13 minutes 11 seconds.
+The first case on each boot recorded startup retries (2, 2 and 1 respectively)
+while handling Android's default-browser prompt and checking the window.
+The driver tapped Cancel once per boot. No scenario input was replayed.
+Five earlier attempts took about 8 minutes 42 seconds through their final
+evidence writes, excluding shutdown and separate diagnostics. Three stopped
+at the prompt and two stopped on valid keyboard hints.
+
+The selection page SHA-256 started with `8b43fc8dc269` and the scenario file
+with `ac4dc5fe94aa`. Both were checked before and after every completed boot.
+These results cover four of the twelve selection scenarios.
+
+## Selection evidence review on December 16
+
+The single editable popover now rejects an edit-box description that still
+names Apple on Enter after reaching Banana. A deletion or replacement can
+legitimately mention Apple. Replaying 192 earlier executions with this
+additional check changed one Firefox result from review to failure. TalkBack
+requested “Banana, Edit box, Apple, Fruit” while the form submitted `banana`.
+
+These counts apply both the new check and the interruption rule described in
+the phone comparison to the most recent **full** selection series for each
+browser. Replay uses captured requests and cannot recover missing log lines.
+
+| Browser | Matched | Review | Failed |
+| ------- | ------: | -----: | -----: |
+| Chrome  |      13 |     23 |      0 |
+| Firefox |      25 |      4 |      7 |
+
+Nine Chrome reviews changed only repetition. Fourteen changed context such
+as a label, list position or popup description. Three Firefox reviews added
+collapse speech on Escape and one dropped a repeated value. The original
+measurements below and all speech goldens remain intact.
+
+The capture tests injected seven failures into each of comparison, acceptance
+and replacement. All 21 runs stopped with exit code 2 and preserved the
+temporary golden. All three intact controls passed. Dropping a truncated
+“Cleared text” request after a valid “Banana” had previously let all three
+modes succeed. The parser now rejects incomplete requests and recognizes
+complete queued keyboard hints that omit a text field.
+
 ## Physical phone comparison on December 16
 
 A Moto G Stylus (2025) ran Android 16, Chrome `159.0.8154.58`, TalkBack

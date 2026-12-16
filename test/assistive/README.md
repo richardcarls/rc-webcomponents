@@ -33,6 +33,20 @@ local JSON paths from a single profile. Keep the same environment variables for 
 Inspect actual speech, focus, action results, timings and any differences before accepting a
 transcript. Missing transcripts fail comparison until explicitly approved. Never commit raw logs.
 
+To repeat a few tasks on three independent restores, keep the variables above
+and pass the same names to both commands. Substitute the three evidence paths
+printed by the matrix.
+
+```bash
+node "$driver/matrix.mjs" firefox live-save required-name
+node "$driver/reliability.mjs" first.json second.json third.json live-save required-name
+```
+
+The summary checks the selected tasks in fixture order on each boot. A successful
+subset leaves full-suite readiness open. Omitting the names requires every task.
+Report elapsed time for all attempts, including aborted boots, separately from
+the time spent running individual cases.
+
 ## Adding coverage
 
 Add the tag, a unique name, a coverage level, minimal native markup, actions and assertions to
