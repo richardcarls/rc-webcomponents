@@ -4,6 +4,32 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Physical phone comparison on December 16
+
+A Moto G Stylus (2025) ran Android 16, Chrome `159.0.8154.58`, TalkBack
+`17.2.0.1032531236` and Gboard 18.6.9. The same built combobox and a plain
+input each received three trials. Each began with direct field focus, then
+typing, ArrowDown and Enter. Each field kept focus and displayed `Banana`.
+All six forms submitted the expected value. These were focused keyboard
+checks with synthetic input. Touch traversal and physical keys remain open.
+
+- With Android input through Gboard, both `ban` and `Ban` ended in “ana”
+  on both fields. On the combobox, TalkBack requested a full label, queued
+  “collapsed”, then requested an interrupting “ana” just 2 and 8 ms after
+  the full label respectively. Both fail the full-label speech check.
+- With Chrome DevTools key events, both fields received `ban` without
+  composition and TalkBack requested “Banana replaced ban. Banana”.
+  A DevTools pass alone would have missed the Gboard result.
+
+The runner previously checked only the next utterance for interruptions.
+The queued “collapsed” let both full labels count as successes. It now
+checks all preceding requests within the existing 500 ms window. This
+estimates interruptions from TalkBack logs. It cannot verify audible output.
+Replaying 836 captured steps across 192 earlier emulator cases changed 36
+steps and moved 18 Chrome transcripts from match to review. Every behavioral
+result stayed the same. The historical counts below describe the original
+runs. No goldens changed.
+
 ## Filtered combobox speech on December 15
 
 `filter-fruit` now checks that the editable input contains `ban` after typing.
