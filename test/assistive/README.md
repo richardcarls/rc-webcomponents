@@ -65,3 +65,11 @@ double-tapping and using a real keyboard. Check focus outlines after dismissal, 
 the device IME, verbosity changes, OEM browser and reader differences, and whether each task
 is understandable without seeing the screen. Record the platform versions, unexpected speech
 and subjective difficulty alongside each manual result.
+
+For authorized speech capture on a phone with TalkBack initially off, use the
+phone helper in the sibling checkout's `test/device/phone-talkback.mjs`.
+Configure logging before enabling TalkBack, run the whole batch with it on,
+then stop it and wait for it to detach before restoring the saved log level.
+Android's [UI automation](https://developer.android.com/reference/android/app/UiAutomation#FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+can suspend the reader on every settings scan. Keep those scans outside the
+listening session. Leave any existing accessibility services running.
