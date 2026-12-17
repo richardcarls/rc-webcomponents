@@ -71,6 +71,11 @@ old query in the field description. “Banana replaced ban, Banana” describes
 the change correctly. Keep the forbidden pattern specific to the field
 description so it allows the latter.
 
+Check that the popup stays closed and the selection survives the move to
+Submit fruit. An Android keyboard can repeat the committed label as a
+composition input during navigation. Activating Submit can close a reopened
+popup, hiding the problem if you check only Enter and the final form.
+
 Every public tag needs an entry. Foundation covers name, role, reading order and content.
 Interaction adds operation, state changes and focus. Extended adds recovery, boundaries,
 validation or dismissal. For tasks that still require a person, describe what to evaluate and

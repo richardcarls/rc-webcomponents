@@ -4,6 +4,70 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Chrome startup after window inspection on December 16
+
+An attempt stopped before input on a TalkBack request without queue
+information. A separate startup probe found that UI Automator had returned
+while TalkBack was still reconnecting. A request with missing options
+appeared 2.68 seconds after inspection. The reader was still unbound at
+3.98 seconds and bound by 5.10 seconds.
+
+The driver now waits for binding before it starts the first heading
+capture. It still rejects incomplete speech during capture. Three fresh
+restores waited 4.71, 1.88 and 3.15 seconds. Each reached the fixture
+heading without a retry and ran the first two component tasks.
+
+- `fruit-dialog` passed all three times and remains `UNBASELINED`.
+- `filter-fruit` stayed closed through navigation and submitted `banana`
+  each time. All three Enter steps failed the required speech check.
+  The raw requests were “B replaced b” and “ana”.
+
+The six tasks took 5:03. The completed restores took 13:45 including
+startup and shutdown. The earlier aborted attempt took 3:25 and the
+diagnostic probe took 3:36. Keep these costs separate from a full matrix.
+
+## Firefox composition after selection on December 16
+
+One Firefox restore exposed a popup reopening between Enter and submission.
+Gboard repeated the unchanged label Banana as the reader moved to Submit
+fruit. The list reopened with Apple active while Banana stayed selected.
+Submitting the form closed the list and sent `banana`. The earlier checks
+at Enter and submission both passed.
+
+The combobox now ignores unchanged composition input after selection.
+The scenario checks that the popup stays closed, the field still shows
+Banana and the native value remains `banana` when navigation reaches Submit.
+Replaying this check against the original three traces caught the reopening.
+
+| Firefox observation                                | Original build | Updated build |
+| -------------------------------------------------- | -------------: | ------------: |
+| Unchanged composition during navigation            |            1/3 |           1/3 |
+| Popup open at Submit                               |            1/3 |           0/3 |
+| Correct submission                                 |            3/3 |           3/3 |
+| Old query in the spoken field description on Enter |            0/3 |           1/3 |
+
+Both composition sequences contained three `insertCompositionText` events.
+The last had `isComposing` false. The updated list stayed closed through
+all three. A browser regression test reproduced the reopening on the old
+code and verified that changing the text still opens and filters the list.
+
+The stale description occurred on a different restore without repeated
+input. The Enter keydown began with `ban`. Within 16 ms the field showed
+Banana, the select held `banana` and the popup reported closed. Firefox
+focus events in TalkBack's log included Banana. At 1,561 ms the raw speech
+request included “Banana, Edit box, ban, Fruit”. The logs establish the
+order of observations. They cannot identify which layer supplied the old
+query or establish what a listener heard. Keep the speech failure open.
+
+Each restore also exercised a labeled plain input that replaced `ban` with
+Banana on Enter. All six plain inputs requested only “b deleted” on Enter,
+submitted Banana and named Banana on backward navigation. All six comboboxes
+also produced “b deleted” before the longer announcement.
+
+These paired diagnostics used temporary event listeners and extra backward
+navigation after submission. They are separate from the full matrix.
+The original three restores took 12:30 and the updated three took 12:15.
+
 ## Full component comparison on December 16
 
 Three independent restores per browser ran all 14 tasks in order on the
