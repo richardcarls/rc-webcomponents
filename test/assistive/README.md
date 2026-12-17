@@ -65,6 +65,12 @@ the snackbar status or form alert. Both start empty. Check the message on
 the same step as the required speech and check that the alert clears when
 the input is corrected. A matching DOM message alone cannot pass a speech check.
 
+For `filter-fruit`, check the value described on Enter as well as the
+option name. “Banana, Edit box, ban, Fruit” names the option but leaves the
+old query in the field description. “Banana replaced ban, Banana” describes
+the change correctly. Keep the forbidden pattern specific to the field
+description so it allows the latter.
+
 Every public tag needs an entry. Foundation covers name, role, reading order and content.
 Interaction adds operation, state changes and focus. Extended adds recovery, boundaries,
 validation or dismissal. For tasks that still require a person, describe what to evaluate and

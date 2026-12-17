@@ -23,6 +23,17 @@ test('a newly exported element needs its own coverage decision', () => {
   );
 });
 
+test('filter-fruit rejects the old query as the field value on Enter', () => {
+  const item = scenarios.find(({ name }) => name === 'filter-fruit');
+  const commit = item.assertions.find(({ step }) => item.steps[step - 1] === 'Enter');
+  const stale = new RegExp(commit.forbid, 'i');
+
+  assert.match('collapsed, Editing, Banana, Edit box, ban, Fruit', stale);
+  assert.match('Banana. Edit box. Ban. Fruit', stale);
+  assert.doesNotMatch('collapsed, Editing, Banana, Edit box, Banana, Fruit', stale);
+  assert.doesNotMatch('Banana replaced ban, Banana', stale);
+});
+
 test('reject stale tags, unreasoned manual tasks, duplicate cases and missing speech', () => {
   const invalid = (overrides) =>
     coverage(manifest, [{ ...scenarios[0], ...overrides }, ...scenarios.slice(1)], manual);

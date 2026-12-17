@@ -84,6 +84,7 @@
       {
         "step": 6,
         "speech": "Banana",
+        "forbid": "\\bEdit box[,.]\\s*ban[,.]\\s*Fruit\\b",
         "state": {
           "trigger": true,
           "inputText": "Banana",

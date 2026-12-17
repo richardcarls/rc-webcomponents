@@ -4,6 +4,77 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Full component comparison on December 16
+
+Three independent restores per browser ran all 14 tasks in order on the
+same build as the [focused feedback tests](#chrome-and-firefox-live-feedback-on-december-16).
+All 336 checks of state, focus and outcomes passed. Eleven executions
+failed a speech check. All other results were `UNBASELINED`.
+
+| Browser | Behavior passed | Tasks passing all three runs | Consistency | Retried cases |
+| ------- | --------------: | ---------------------------: | ----------: | ------------: |
+| Chrome  |           40/42 |                        13/14 |       97.6% |          0/42 |
+| Firefox |           33/42 |                        11/14 |        100% |          3/42 |
+
+Consistency counts agreement with each task's most frequent outcome.
+Firefox repeated the same three failures on every restore. Neither browser
+met the requirement that every task pass three times.
+
+- **Live feedback** matched the focused runs. Chrome requested “Draft saved”
+  and “Name required” three times each. Neither appeared in Firefox's raw
+  or filtered update speech. Both browsers displayed the messages, kept
+  focus in the expected place, cleared the error and submitted Ada.
+- **Textarea** retained and submitted Hello on all six restores. Firefox
+  requested “Cleared text” on all three keyboard dismissals. Chrome's
+  typing echoes varied, with no such request.
+- **Filtered combobox** committed and submitted Banana on all six restores.
+  Twice in Chrome, “B replaced b” was followed by an interrupting “ana”
+  after 35 or 211 ms. Neither raw sequence contained the full label.
+  The third included “Banana replaced ban, Banana”.
+
+### Stale query on Enter
+
+Firefox named Banana on all three commits. Twice the same request also
+said “Edit box, ban, Fruit”. The input already showed Banana when sampled
+after Enter. The third request said “Edit box, Banana, Fruit”.
+
+The updated `filter-fruit` check rejects the old query as the edit-box
+value on Enter. It allows replacement speech mentioning the query.
+Replaying the 84 captures changed only those two Firefox results. With
+this check **Firefox passes 31/42 and Chrome passes 40/42**. Both show
+97.6% consistency. The table above preserves the original live results.
+
+Two separate live checks used the new rule on fresh restores. Firefox
+named Banana in both positions and passed. Chrome requested “B replaced b”
+and “ana”, failing only the full-label requirement. Both submitted
+`banana`. These checks took 2:55 and 4:03 respectively and are outside
+the full-suite totals.
+
+### Runtime and review
+
+| Browser | Case time | Completed restores | Aborted attempts | Total |
+| ------- | --------: | -----------------: | ---------------: | ----: |
+| Chrome  |     14:35 |              23:17 |            13:42 | 36:59 |
+| Firefox |     16:28 |              21:21 |            03:05 | 24:26 |
+
+Times are minutes and seconds. The six completed restores took 44:38
+including setup and shutdown. Five aborted attempts brought the total to
+61:25. Each replacement started the full suite on a fresh restore.
+
+Four Chrome attempts stopped before the first task. TalkBack missed the
+heading after one refocus on one attempt. Three stopped on incomplete
+speech records. One diagnostic showed text and null hints without the
+queue mode or flags needed to assess interruptions. Firefox stopped once
+when speech failed to settle during filtering. Its three completed runs
+recorded one, two and one startup retries while handling the default
+browser prompt.
+
+Among tasks passing all three original runs, filtered transcripts varied
+for Chrome's fruit dialog and textarea and Firefox's filtered combobox.
+One Chrome dialog transcript omitted the list name and size while retaining
+“Apple, 1 of 2”. Keep this context change visible in review. No speech
+baselines were approved.
+
 ## Chrome and Firefox live feedback on December 16
 
 TalkBack requested both messages in Chrome on all three restores. Neither
