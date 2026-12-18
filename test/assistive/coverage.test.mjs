@@ -23,15 +23,29 @@ test('a newly exported element needs its own coverage decision', () => {
   );
 });
 
-test('filter-fruit rejects the old query as the field value on Enter', () => {
+test('filter-fruit rejects any field value except Banana on Enter', () => {
   const item = scenarios.find(({ name }) => name === 'filter-fruit');
   const commit = item.assertions.find(({ step }) => item.steps[step - 1] === 'Enter');
   const stale = new RegExp(commit.forbid, 'i');
 
   assert.match('collapsed, Editing, Banana, Edit box, ban, Fruit', stale);
+  assert.match('collapsed, Editing, Banana, Edit box, b, Fruit', stale);
   assert.match('Banana. Edit box. Ban. Fruit', stale);
+  assert.match('Edit box, Apple, Fruit', stale);
   assert.doesNotMatch('collapsed, Editing, Banana, Edit box, Banana, Fruit', stale);
   assert.doesNotMatch('Banana replaced ban, Banana', stale);
+  assert.doesNotMatch('collapsed, Edit box, Fruit', stale);
+});
+
+test('filter-fruit applies the same check to late speech after Enter', () => {
+  const item = scenarios.find(({ name }) => name === 'filter-fruit');
+  const enter = item.steps.indexOf('Enter') + 1;
+  const forbid = (step) => item.assertions.find((a) => a.step === step)?.forbid;
+
+  // Speech settles after 1.5 s of quiet, so a delayed description can
+  // land in the next step's window.
+  assert.ok(forbid(enter));
+  assert.equal(forbid(enter + 1), forbid(enter));
 });
 
 test('reject stale tags, unreasoned manual tasks, duplicate cases and missing speech', () => {
