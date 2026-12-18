@@ -42,6 +42,32 @@ twice to cancel the default browser prompt. No completed case replayed input.
 
 All passing results remain `UNBASELINED`. No golden or snapshot changed.
 
+### Clean rerun attempts
+
+A clean series at `158fa39` used the same driver, bundle and snapshot.
+Only one of five restores completed. Four attempts stopped and took
+23:47 from boot to shutdown.
+
+| Browser | Boot       | Stopped at             | Reason                     | Time |
+| ------- | ---------- | ---------------------- | -------------------------- | ---: |
+| Chrome  | `e19145bb` | `filter-fruit` step 2  | Speech did not settle      | 4:32 |
+| Firefox | `872fb0cb` | `required-name` step 2 | Speech did not settle      | 7:18 |
+| Chrome  | `0b05efb4` | `file-menu` step 2     | Incomplete TalkBack record | 7:55 |
+| Firefox | `8a2b8d05` | `filter-fruit` step 2  | Speech did not settle      | 2:32 |
+
+Each stop came on the second step, where activation opens the keyboard,
+a menu or validation. Before stopping, the first Firefox attempt failed
+`file-menu`. The menu opened one step late and the action did not run.
+The second Chrome attempt recorded no speech when `filter-fruit` opened.
+The runner does not keep speech from a stopped step, so these records
+cannot show what TalkBack was saying. The host had free memory and no
+out-of-memory events.
+
+Firefox `b637f3b0` completed all 14 tasks in 8:25 with one startup
+retry. It failed only the three known feedback tasks. `filter-fruit`
+named Banana as the field value and stayed closed. Chrome `0b05efb4`
+again requested only “B replaced b” and “ana” on Enter.
+
 ## Chrome startup after window inspection on December 16
 
 An attempt stopped before input on a TalkBack request without queue
