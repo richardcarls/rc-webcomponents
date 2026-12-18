@@ -4,6 +4,43 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Firefox capture timing on December 18
+
+The previous full matrix lost two `filter-fruit` captures. After typing,
+the two requests were 182 ms apart. After ArrowDown, the only request
+was “keyboard hidden”. Neither report recorded when the host first saw
+the requests. A separate Marionette command timed out 15.24 s into
+setup, before the first key. The old error omitted the command name.
+
+With timing diagnostics on driver `8fb12fb`, the same bundle
+(`99b358f401c6`) ran `fruit-dialog` followed by `filter-fruit`. On the
+first restore, Control+A produced a keyboard layout request 9,966 ms
+after the Android clock sample. The host poll at 9,015 ms after input
+returned saw no requests. The next poll took 750 ms and finished at
+10,117 ms. The layout request was filtered from the transcript but
+reset the quiet interval. This run stopped before typing. The measured
+delay cannot establish why the earlier captures timed out.
+
+Three more restores completed. Four of six executions passed without
+baselines, with 66.7% consistency and three cases retried during setup.
+Case time was 8:49. Completed restores took 14:43 and the interrupted
+attempt added 4:57. Firefox navigation took 3.57–11.91 s across all
+eight pages. No Marionette timeout recurred.
+
+Both behavior failures occurred on the same restore. Alt+Enter produced
+a click on the trigger, then an Enter keydown with Alt held on the open
+listbox. The dialog closed on Apple before the repeated keydown reached
+the trigger. The form submitted Apple. In the combobox, one `type:ban`
+action left the field at `bban` with no match or submission. The input
+call took 5.44 s and one log read took 3.90 s. The page did not yet
+record the individual text edits.
+
+Driver `5dfc83c` also fixes a separate issue reproduced offline. Waiting
+for the TalkBack service check could count as quiet after the final log
+read. Replaying 375 polls through the fix preserved all 67 completed
+presses and the one capture error. The 10 s deadline, 1.5 s quiet
+interval and required speech remain unchanged.
+
 ## Listbox and Save draft focus on December 18
 
 Driver `8fb12fb` ran `list-choice` and `live-save` on three fresh
