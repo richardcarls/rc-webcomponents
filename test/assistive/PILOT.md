@@ -4,6 +4,68 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Menu and selection keyboard traces on December 17–18
+
+Driver `8fb12fb` ran `fruit-dialog file-menu` in that order on three
+independent restores per browser in each series. The component bundle
+(`6912f790402c`), keyboard driver, snapshot and timing stayed fixed.
+Pass counts cover behavior. All passes remain `UNBASELINED`.
+
+| Fixture   | Browser | Passed | Cases retried | Case time | Completed boots | With aborts |
+| --------- | ------- | -----: | ------------: | --------: | --------------: | ----------: |
+| `16e3120` | Chrome  |    6/6 |           0/6 |      5:13 |           14:14 |       14:14 |
+| `16e3120` | Firefox |    5/6 |           3/6 |      4:22 |            9:23 |        9:23 |
+| `1ab211f` | Firefox |    4/6 |           3/6 |      6:45 |           12:10 |       12:10 |
+| `1ab211f` | Chrome  |    6/6 |           0/6 |      5:08 |           14:05 |       17:49 |
+
+Firefox retried startup on the first case of each restore. One extra
+Chrome attempt stopped during heading navigation before any scenario
+input, adding 3:43. Neither original missed action recurred. On every
+completed restore, Enter reached the File actions button and opened
+the menu on New. ArrowDown reached the dialog listbox with Apple active
+and moved to Banana by keyup.
+
+### Multiple keydowns during one action
+
+In the first Firefox series a single ArrowDown action in the menu
+produced four keydowns before keyup. TalkBack requested Open file, then
+New. The cursor had returned to New. Enter activated New and a second
+keydown reached the trigger, reopening the menu. The trace did not yet
+include the repeat flag. Replaying the six menu cases using the settled
+active item from each trace caught the wrong item at step 3. The original
+checks first failed at step 4.
+
+The second series checked the focused menu and its active item after
+both Enter and ArrowDown. All six menus passed. Two Firefox dialog runs
+failed at different points.
+
+- Enter committed Banana, closed the dialog and returned focus to the
+  trigger. A second Enter keydown with `repeat=true` reached that trigger
+  before keyup. The dialog reopened. Navigation exhausted all 36 attempts
+  to reach Submit.
+- After TalkBack requested Submit fruit, Alt+Enter reached the select
+  trigger. A repeated Alt+Enter reached the listbox and closed it again.
+  No click reached Submit and the form did not submit.
+
+On one passing Chrome run the initial Alt+Enter produced a trigger click
+and two Enter keydowns with Alt held before keyup. Both keydowns had
+`repeat=false`. The dialog closed and reopened on Apple. Preserve delivery
+order and inspect targets even when the final state passes.
+
+### Desktop comparison without TalkBack
+
+Using the same fixtures in pinned Docker Chromium, Firefox and WebKit,
+Tab to the trigger, press Enter and press ArrowDown. Call
+`page.keyboard.down('Enter')` and wait for closure and trigger focus.
+For the control, release Enter. For the held-key comparison, call
+`page.keyboard.down('Enter')` a second time before releasing it.
+
+All six controls stayed closed. All six held-key comparisons reopened
+on the repeated keydown at the trigger. The dialog kept Banana and the
+menu recorded `opened` in both conditions. This isolates the effect of
+repeated activation after focus returns. It does not explain why the
+emulator delivered extra events or why Firefox missed the submit click.
+
 ## Unordered word replay on December 17
 
 Driver `8fb12fb` replayed the two completed matrices below using the
