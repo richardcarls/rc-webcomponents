@@ -45,6 +45,50 @@ find('[data-result]')?.addEventListener('click', (event) => {
 await Promise.all(tags.map((tag) => customElements.whenDefined(tag)));
 await Promise.all(tags.map((tag) => find(tag).updateComplete));
 
+// Keep a cumulative trace so the runner can compare consecutive observations
+// without clearing the page or issuing another command between presses.
+const events = ['file-menu', 'fruit-dialog'].includes(body.dataset.case) ? [] : undefined;
+const identify = (node) => node?.id || node?.localName;
+
+function cursor() {
+  let focus = document.activeElement;
+
+  while (focus?.shadowRoot?.activeElement) {
+    focus = focus.shadowRoot.activeElement;
+  }
+
+  const id = focus?.getAttribute('aria-activedescendant');
+
+  return {
+    pageFocused: document.hasFocus(),
+    focus: identify(focus),
+    active: id ? focus.getRootNode().getElementById(id)?.textContent.trim() : undefined,
+    open: host.open,
+  };
+}
+
+if (events) {
+  const record = (event) => {
+    if (event.type !== 'click' && !['Enter', 'ArrowDown', 'Tab'].includes(event.key)) {
+      return;
+    }
+
+    events.push({
+      at: Math.round(event.timeStamp),
+      type: event.type,
+      key: event.key,
+      alt: event.altKey,
+      trusted: event.isTrusted,
+      target: identify(event.composedPath()[0]),
+      ...cursor(),
+    });
+  };
+
+  for (const type of ['keydown', 'keyup', 'click']) {
+    globalThis.addEventListener(type, record, { capture: true, passive: true });
+  }
+}
+
 // Keep the observation available in the page DOM for isolated WebDriver realms.
 // Never synthesize speech from these fields.
 function observe() {
@@ -62,6 +106,7 @@ function observe() {
     : find('#error[role="alert"]');
   const observation = JSON.stringify({
     focus: focused.id || focused.localName,
+    trace: events && { ...cursor(), events },
     feedback: feedback?.textContent.trim(),
     trigger:
       focused === host && host.shadowRoot?.activeElement?.getAttribute('aria-expanded') === 'false',

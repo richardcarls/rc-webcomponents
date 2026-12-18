@@ -9,6 +9,20 @@ const browser = await chromium.launch();
 const server = serve(scenarios, 0);
 const failures = [];
 
+// The desktop equivalent establishes that capture sees the actual key
+// target and virtual cursor before the component handles the key.
+const traced = {
+  'file-menu': { step: 2, key: 'Enter', target: 'file', focus: 'rc-menu', active: 'New' },
+  'fruit-dialog': {
+    step: 3,
+    key: 'ArrowDown',
+    target: 'dialog-listbox',
+    before: 'Apple',
+    focus: 'dialog-listbox',
+    active: 'Banana',
+  },
+};
+
 try {
   if (!server.listening) {
     await once(server, 'listening');
@@ -69,6 +83,56 @@ try {
                 { cause: error },
               );
             });
+        }
+
+        const trace = traced[item.name];
+
+        if (trace?.step === i + 1) {
+          await page
+            .waitForFunction(
+              ({ key, active }) => {
+                const { trace } = JSON.parse(globalThis.document.body.dataset.observation);
+
+                return (
+                  trace?.events.some((e) => e.type === 'keyup' && e.key === key) &&
+                  trace.active?.endsWith(active)
+                );
+              },
+              trace,
+              { timeout: 1800 },
+            )
+            .catch(async (error) => {
+              const actual = await page.locator('body').getAttribute('data-observation');
+
+              throw new Error('Unexpected trace for ' + trace.key + ' in ' + actual, {
+                cause: error,
+              });
+            });
+
+          const { trace: after } = JSON.parse(
+            await page.locator('body').getAttribute('data-observation'),
+          );
+          const presses = after.events.filter((e) => e.key === trace.key);
+
+          assert.deepEqual(
+            presses.map((e) => e.type),
+            ['keydown', 'keyup'],
+          );
+
+          assert.ok(presses.every((e) => e.trusted && e.pageFocused));
+          assert.equal(presses[0].target, trace.target);
+          assert.equal(presses[0].focus, trace.target);
+
+          if (trace.before) {
+            assert.equal(presses[0].open, true);
+            assert.ok(presses[0].active?.endsWith(trace.before));
+          } else {
+            assert.equal(presses[0].open, false);
+            assert.equal(presses[0].active, undefined);
+          }
+
+          assert.equal(after.focus, trace.focus);
+          assert.equal(after.open, true);
         }
       }
 
