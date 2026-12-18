@@ -4,6 +4,47 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Component rerun with stricter speech checks on December 17
+
+Driver `63988ee` checked forbidden speech on every navigation press and
+required destination speech on the final press. Scenarios at `a5a016c`
+required the complete field value in descriptions on steps 6 and 7.
+Replaying the previous matrix with both changes gave 41/42 in Chrome and
+31/42 in Firefox. The new runs used the same bundle (`6912f790402c`),
+keyboard driver and snapshot.
+
+| Browser | Passed | Consistency | Cases retried | Case time | Completed boots | With aborts |
+| ------- | -----: | ----------: | ------------: | --------: | --------------: | ----------: |
+| Chrome  |  38/42 |       97.6% |          0/42 |     21:24 |           30:23 |       35:10 |
+| Firefox |  31/42 |       95.2% |          3/42 |     23:46 |           28:51 |       38:01 |
+
+Each browser completed three restores. Only Chrome's first case waited
+for reader binding. Firefox retried startup once per restore to dismiss
+the default browser prompt. All 69 behavioral passes remain `UNBASELINED`.
+
+- In all six `filter-fruit` runs the popup stayed closed on Enter and
+  through navigation to Submit. The field showed Banana and the form
+  submitted `banana`. Chrome never requested the full label on Enter.
+  Firefox requested only “b deleted” once. Its next press produced
+  “Banana” and the second reached Submit. Neither press contained a
+  stale field description. Later speech cannot satisfy the Enter check.
+- In one Chrome `file-menu` run Enter left the menu closed with no speech
+  request. ArrowDown opened it on New. The final Enter produced no outcome.
+  In one Firefox `fruit-dialog` run ArrowDown left Apple active without
+  a speech request and the form submitted `apple`. The evidence does not
+  establish whether either initial key reached the page.
+- Firefox missed both automatic feedback messages and requested “Cleared
+  text” on Android Back in all three runs. Chrome passed all three tasks
+  each time.
+
+Two interrupted restores count only toward wall time. Chrome stopped
+after 4:47 on `filter-fruit` step 2 (Alt+Enter). The private timeout
+record contained only autofill, keyboard and window requests. Firefox
+stopped after 9:10 on an incomplete speech record while opening `message`,
+before its first key. Earlier in that attempt, Enter produced “Banana,
+Edit box, ban, Fruit” despite the form submitting `banana`.
+No golden or snapshot changed.
+
 ## Full component matrix after the startup fix on December 17
 
 Driver `790386c` ran all 14 tasks on three Chrome restores and then three
