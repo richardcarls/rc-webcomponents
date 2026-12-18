@@ -12,16 +12,57 @@ const failures = [];
 // The desktop equivalent establishes that capture sees the actual key
 // target and virtual cursor before the component handles the key.
 const traced = {
-  'file-menu': { step: 2, key: 'Enter', target: 'file', focus: 'rc-menu', active: 'New' },
+  'file-menu': {
+    step: 2,
+    key: 'Enter',
+    target: 'file',
+    initiallyOpen: false,
+    focus: 'rc-menu',
+    active: 'New',
+  },
   'fruit-dialog': {
     step: 3,
     key: 'ArrowDown',
     target: 'dialog-listbox',
     before: 'Apple',
+    initiallyOpen: true,
     focus: 'dialog-listbox',
     active: 'Banana',
   },
+  'list-choice': {
+    step: 2,
+    key: 'ArrowDown',
+    target: 'rc-listbox',
+    before: 'Apple',
+    fromTab: true,
+    focus: 'rc-listbox',
+    active: 'Banana',
+  },
+  'live-save': {
+    step: 2,
+    key: 'Enter',
+    target: 'notify',
+    initiallyOpen: false,
+    fromTab: true,
+    focus: 'notify',
+  },
 };
+
+function checkTab(events, target) {
+  const traversal = events.filter((e) => e.key === 'Tab' || e.type.startsWith('focus'));
+
+  assert.ok(traversal.every((e) => e.trusted && e.pageFocused));
+
+  assert.deepEqual(
+    traversal.map((e) => [e.type, e.target, e.related]),
+    [
+      ['keydown', 'h1', undefined],
+      ['focusout', 'h1', target],
+      ['focusin', target, 'h1'],
+      ['keyup', target, undefined],
+    ],
+  );
+}
 
 try {
   if (!server.listening) {
@@ -115,17 +156,28 @@ try {
           assert.equal(presses[0].repeat, false);
           assert.equal(presses[0].target, trace.target);
           assert.equal(presses[0].focus, trace.target);
+          assert.equal(presses[0].active?.replace(/^✓\s*/, ''), trace.before);
+          assert.equal(after.focus, trace.focus);
 
-          if (trace.before) {
-            assert.equal(presses[0].open, true);
-            assert.ok(presses[0].active?.endsWith(trace.before));
-          } else {
-            assert.equal(presses[0].open, false);
-            assert.equal(presses[0].active, undefined);
+          if (trace.initiallyOpen !== undefined) {
+            assert.equal(presses[0].open, trace.initiallyOpen);
+            assert.equal(after.open, true);
           }
 
-          assert.equal(after.focus, trace.focus);
-          assert.equal(after.open, true);
+          if (trace.fromTab) {
+            const start = after.events.findIndex((e) => e.key === 'Tab');
+
+            assert.ok(start >= 0);
+            checkTab(after.events.slice(start, after.events.indexOf(presses[0])), trace.target);
+          }
+
+          if (item.name === 'live-save') {
+            const clicks = after.events.filter((e) => e.type === 'click' && e.target === 'notify');
+
+            assert.equal(clicks.length, 1);
+            assert.ok(clicks[0].trusted);
+            assert.ok(after.events.indexOf(clicks[0]) > after.events.indexOf(presses[0]));
+          }
         }
       }
 

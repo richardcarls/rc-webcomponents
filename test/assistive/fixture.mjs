@@ -47,7 +47,9 @@ await Promise.all(tags.map((tag) => find(tag).updateComplete));
 
 // Keep a cumulative trace so the runner can compare consecutive observations
 // without clearing the page or issuing another command between presses.
-const events = ['file-menu', 'fruit-dialog'].includes(body.dataset.case) ? [] : undefined;
+const traceFocus = ['list-choice', 'live-save'].includes(body.dataset.case);
+const events =
+  traceFocus || ['file-menu', 'fruit-dialog'].includes(body.dataset.case) ? [] : undefined;
 const identify = (node) => node?.id || node?.localName;
 
 function cursor() {
@@ -69,7 +71,7 @@ function cursor() {
 
 if (events) {
   const record = (event) => {
-    if (event.type !== 'click' && !['Enter', 'ArrowDown', 'Tab'].includes(event.key)) {
+    if (event.type.startsWith('key') && !['Enter', 'ArrowDown', 'Tab'].includes(event.key)) {
       return;
     }
 
@@ -84,11 +86,18 @@ if (events) {
       alt: event.altKey,
       trusted: event.isTrusted,
       target: identify(event.composedPath()[0]),
+      related: identify(event.relatedTarget),
       ...cursor(),
     });
   };
 
-  for (const type of ['keydown', 'keyup', 'click']) {
+  const types = ['keydown', 'keyup', 'click'];
+
+  if (traceFocus) {
+    types.push('focusin', 'focusout');
+  }
+
+  for (const type of types) {
     globalThis.addEventListener(type, record, { capture: true, passive: true });
   }
 }

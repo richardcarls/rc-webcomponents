@@ -4,6 +4,42 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Listbox and Save draft focus on December 18
+
+Driver `8fb12fb` ran `list-choice` and `live-save` on three fresh
+restores per browser with bundle `99b358f401c6`, fixture script
+`7c0d08c0d58d` and scenarios `fdb52bd5c8f5`. Both browsers repeated
+each outcome on all three restores. No run aborted. All nine behavioral
+passes remain `UNBASELINED`.
+
+| Browser | Passed | Cases retried | Case time | Elapsed |
+| ------- | -----: | ------------: | --------: | ------: |
+| Chrome  |    6/6 |           0/6 |      3:16 |   12:13 |
+| Firefox |    3/6 |           3/6 |      2:42 |    7:56 |
+
+- Each ArrowDown produced one keydown on Apple and one keyup on Banana.
+  The listbox retained focus and selected Banana all six times. Chrome
+  requested the Banana announcement twice during one of those presses.
+- Enter reached Save draft and produced one trusted click in all six
+  runs. The button kept focus and the open snackbar contained “Draft
+  saved”. Chrome requested the message three times in three runs.
+  Firefox recorded no speech requests after Enter on any restore.
+- All three Firefox listbox cases recorded setup retries. Once, the page
+  reported heading focus while TalkBack named “Site information”. The
+  page saw a Tab release on the heading with no preceding Tab keydown.
+  The second Tab reached Apple. Preserve the individual seek attempts.
+
+Replaying the additional state checks against the preceding 84 executions
+preserved every outcome. One of 42 new checks failed. Firefox had already
+reported body focus at the end of Tab despite naming Save draft.
+
+In pinned desktop Chromium, Firefox and WebKit, a single ArrowDown
+selected Banana. Sending a second keydown before release wrapped to
+Apple. Enter clicked the focused button and opened the snackbar.
+Blurring the button before Enter sent the key to the body without a
+click or message. These controls reproduce the two earlier end states.
+The original reports lack the events needed to establish their causes.
+
 ## Full component matrix after the held Enter fix on December 18
 
 Driver `8fb12fb` used commit `7f8526c` and bundle `99b358f401c6` for

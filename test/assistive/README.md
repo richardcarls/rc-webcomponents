@@ -69,12 +69,19 @@ For `file-menu`, check the focused menu and its active item after Enter
 and ArrowDown. TalkBack can name Open file while the cursor moves past
 it and settles back on New. Check the final outcome separately.
 
-The `file-menu` and `fruit-dialog` fixtures also record `state.trace` in
-the private report. Compare each step with its predecessor. New entries
+The `file-menu`, `fruit-dialog`, `list-choice` and `live-save` fixtures
+record `state.trace` in the private report. Compare each step with its predecessor. New entries
 in `events` show Tab, Enter, ArrowDown and clicks in delivery order.
 Each entry records the target, page focus, deepest focused element, open
 state and active item at capture time. The enclosing trace gives the
 settled state. A TalkBack shortcut may arrive as a click alone.
+
+`list-choice` and `live-save` also record `focusout` and `focusin`.
+Use `target` and `related` to follow focus during Tab, then check the
+settled focus before the next key. Apple starts active with no selection.
+ArrowDown should select Banana. For Save draft, check that Enter reaches
+the button and produces a click before diagnosing missing feedback.
+TalkBack can name a button even when DOM focus is on the body.
 
 Keep the array order. `at` is the browser event timestamp and `received`
 is the capture time in milliseconds on the page clock. A keyup can have

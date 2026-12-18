@@ -38,6 +38,34 @@ test('file-menu checks the settled cursor even if speech names an intermediate i
   }
 });
 
+test('list-choice distinguishes an active option from a committed selection', () => {
+  const { assertions } = scenarios.find(({ name }) => name === 'list-choice');
+  const tab = assertions.find((a) => a.step === 1);
+  const arrow = assertions.find((a) => a.step === 2);
+
+  assert.equal(tab.speech, 'Apple');
+  assert.deepEqual(tab.state, { focus: 'rc-listbox', active: 'Apple', selected: [], value: '' });
+  assert.equal(arrow.speech, 'Banana');
+
+  assert.deepEqual(arrow.state, {
+    focus: 'rc-listbox',
+    active: 'Banana',
+    selected: ['Banana'],
+    value: 'banana',
+  });
+});
+
+test('live-save requires button focus before activation and both feedback and speech after', () => {
+  const { assertions } = scenarios.find(({ name }) => name === 'live-save');
+  const tab = assertions.find((a) => a.step === 1);
+  const enter = assertions.find((a) => a.step === 2);
+
+  assert.equal(tab.speech, 'Save draft');
+  assert.deepEqual(tab.state, { focus: 'notify', open: false, feedback: '' });
+  assert.equal(enter.speech, 'Draft saved');
+  assert.deepEqual(enter.state, { focus: 'notify', open: true, feedback: 'Draft saved' });
+});
+
 test('filter-fruit requires the label and committed option even when collapse feedback varies', () => {
   const item = scenarios.find(({ name }) => name === 'filter-fruit');
   const speech = (step) => item.assertions.find((a) => a.step === step)?.speech;

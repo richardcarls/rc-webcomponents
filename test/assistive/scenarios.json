@@ -126,12 +126,19 @@
     "assertions": [
       {
         "step": 1,
-        "speech": "Apple"
+        "speech": "Apple",
+        "state": {
+          "focus": "rc-listbox",
+          "active": "Apple",
+          "selected": [],
+          "value": ""
+        }
       },
       {
         "step": 2,
         "speech": "Banana",
         "state": {
+          "focus": "rc-listbox",
           "active": "Banana",
           "selected": ["Banana"],
           "value": "banana"
@@ -392,6 +399,8 @@
         "step": 1,
         "speech": "Save draft",
         "state": {
+          "focus": "notify",
+          "open": false,
           "feedback": ""
         }
       },
