@@ -48,8 +48,14 @@ await Promise.all(tags.map((tag) => find(tag).updateComplete));
 // Keep a cumulative trace so the runner can compare consecutive observations
 // without clearing the page or issuing another command between presses.
 const traceFocus = ['list-choice', 'live-save'].includes(body.dataset.case);
+const editField =
+  body.dataset.case === 'filter-fruit'
+    ? host.shadowRoot.querySelector('input[role="combobox"]')
+    : null;
 const events =
-  traceFocus || ['file-menu', 'fruit-dialog'].includes(body.dataset.case) ? [] : undefined;
+  editField || traceFocus || ['file-menu', 'fruit-dialog'].includes(body.dataset.case)
+    ? []
+    : undefined;
 const identify = (node) => node?.id || node?.localName;
 
 function cursor() {
@@ -71,7 +77,11 @@ function cursor() {
 
 if (events) {
   const record = (event) => {
-    if (event.type.startsWith('key') && !['Enter', 'ArrowDown', 'Tab'].includes(event.key)) {
+    if (
+      !editField &&
+      event.type.startsWith('key') &&
+      !['Enter', 'ArrowDown', 'Tab'].includes(event.key)
+    ) {
       return;
     }
 
@@ -87,6 +97,14 @@ if (events) {
       trusted: event.isTrusted,
       target: identify(event.composedPath()[0]),
       related: identify(event.relatedTarget),
+      ...(editField && {
+        inputType: event.inputType,
+        data: event.data,
+        composing: event.isComposing,
+        value: editField.value,
+        selectionStart: editField.selectionStart,
+        selectionEnd: editField.selectionEnd,
+      }),
       ...cursor(),
     });
   };
@@ -97,8 +115,13 @@ if (events) {
     types.push('focusin', 'focusout');
   }
 
+  if (editField) {
+    // Capture the native edit before the combobox filters or Lit renders.
+    types.push('compositionstart', 'compositionupdate', 'compositionend', 'beforeinput', 'input');
+  }
+
   for (const type of types) {
-    globalThis.addEventListener(type, record, { capture: true, passive: true });
+    (editField ?? globalThis).addEventListener(type, record, { capture: true, passive: true });
   }
 }
 

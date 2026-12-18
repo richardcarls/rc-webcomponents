@@ -4,6 +4,53 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Dialog shortcuts and combobox edits on December 18
+
+Commit `02a8672` leaves Alt+Enter, Control+Enter and Meta+Enter to
+shortcut handlers in the single-select dialog list. A click followed by
+one Alt+Enter used to commit Apple immediately, before any repeated
+keydown. With the fix, all 15 pinned Chromium, Firefox and WebKit
+comparisons kept the list open until a fresh Enter committed Banana.
+They covered a click alone, Alt+Enter on the trigger, a click followed
+by Alt+Enter with and without a repeat, and Alt+Enter after navigation.
+
+Driver `5dfc83c` ran `fruit-dialog` and `filter-fruit` in order with
+bundle `9604c9202010`, fixture script `506c4e43c466` and unchanged
+scenarios. Eight behavioral passes remain unbaselined.
+
+| Browser | Passed | Consistency | Cases retried | Case time | Completed boots | With aborts |
+| ------- | -----: | ----------: | ------------: | --------: | --------------: | ----------: |
+| Chrome  |    5/6 |       83.3% |           0/6 |      7:22 |           16:18 |       16:18 |
+| Firefox |    3/6 |       66.7% |           3/6 |      8:04 |           13:21 |       15:41 |
+
+All six dialogs stayed open on activation and committed Banana. One
+Firefox restore delivered both the trigger click and a trusted Alt+Enter
+on the listbox. On this same restore, TalkBack later named Submit fruit
+while DOM focus remained on the trigger. The next Alt+Enter reached the
+trigger and reopened the dialog. No click or submission reached the
+button. A separate Firefox restore stopped before input when navigation
+timed out after 15,005 ms. Its elapsed time is included only in the last
+column.
+
+### Where the extra character appeared
+
+One Firefox `type:ban` action took 6.97 s. Native `insertText` inserted
+`b` and left the caret at position 1. Composition started there with
+`b`, then `ba`, then `ban`. The field already contained `bb`, `bba`
+and `bban` at input capture, before the combobox handled those edits.
+The form submitted an empty value. The other five runs began with
+composition and reached `ban`.
+
+Replaying both edit sequences in pinned Chromium gave the same results
+in a plain input and the combobox. Composition alone produced `ban`.
+Inserting `b` first produced `bban`. This explains the observed field
+value but leaves open why Android delivered both input paths. Preserve
+the native edits and the query assertion.
+
+The remaining failures were speech differences after successful selection.
+Firefox once described the field as `ban` and Chrome once requested only
+“ana”. Chrome's two full Banana requests lacked the optional “collapsed”.
+
 ## Firefox capture timing on December 18
 
 The previous full matrix lost two `filter-fruit` captures. After typing,

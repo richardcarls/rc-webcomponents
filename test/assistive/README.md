@@ -83,6 +83,14 @@ ArrowDown should select Banana. For Save draft, check that Enter reaches
 the button and produces a click before diagnosing missing feedback.
 TalkBack can name a button even when DOM focus is on the body.
 
+For `filter-fruit`, `state.trace.events` follows the synthetic text
+field inside the shadow root. Compare the key, composition, `beforeinput`
+and `input` records with the settled `state.inputText`. The capture
+listener records the native value and selection before the component
+handles the edit. A keyboard can replace the whole composition with
+`b`, `ba` and `ban` in turn. Use the observed values and selection
+ranges instead of concatenating the event data.
+
 Keep the array order. `at` is the browser event timestamp and `received`
 is the capture time in milliseconds on the page clock. A keyup can have
 an earlier timestamp than an intervening keydown. Check `repeat` and

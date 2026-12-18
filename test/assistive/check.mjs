@@ -64,6 +64,38 @@ function checkTab(events, target) {
   );
 }
 
+function checkEdits(events, text) {
+  // Desktop typing inserts individual characters. An Android keyboard
+  // can instead replace the whole composition on each edit.
+  const edits = events.filter((e) => e.type === 'beforeinput' || e.type === 'input');
+
+  assert.equal(edits.length, text.length * 2);
+
+  for (const event of edits) {
+    assert.ok(event.trusted && event.pageFocused);
+    assert.equal(event.target, 'trigger');
+    assert.equal(event.inputType, 'insertText');
+    assert.equal(event.composing, false);
+  }
+
+  for (let i = 0; i < text.length; i++) {
+    const before = edits[2 * i];
+    const after = edits[2 * i + 1];
+
+    // Control+A can leave the previous label selected for replacement.
+    assert.equal(before.type, 'beforeinput');
+    assert.equal(before.data, text[i]);
+    assert.equal(before.selectionStart, i);
+    assert.equal(before.selectionEnd, before.value.length);
+    assert.equal(before.value.slice(0, i), text.slice(0, i));
+    assert.equal(after.type, 'input');
+    assert.equal(after.data, text[i]);
+    assert.equal(after.value, text.slice(0, i + 1));
+    assert.equal(after.selectionStart, i + 1);
+    assert.equal(after.selectionEnd, i + 1);
+  }
+}
+
 try {
   if (!server.listening) {
     await once(server, 'listening');
@@ -138,6 +170,12 @@ try {
                 { cause: error },
               );
             });
+        }
+
+        if (item.name === 'filter-fruit' && key.startsWith('type:')) {
+          const state = JSON.parse(await page.locator('body').getAttribute('data-observation'));
+
+          checkEdits(state.trace.events, key.slice(5));
         }
 
         if (trace) {
