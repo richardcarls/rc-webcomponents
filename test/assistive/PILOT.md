@@ -4,6 +4,44 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Full component matrix after the startup fix on December 17
+
+Driver `790386c` ran all 14 tasks on three Chrome restores and then three
+Firefox restores. The bundle SHA-256 prefix was `6912f790402c`. The scenarios
+matched `d458cc5` plus a step 7 copy of the stale-query `forbid`. All six
+restores completed on the first attempt.
+
+| Browser | Passed | Consistency | Cases retried | Case time | Completed boots | Aborted |
+| ------- | -----: | ----------: | ------------: | --------: | --------------: | ------: |
+| Chrome  |  41/42 |       97.6% |          0/42 |     14:10 |           22:49 |       0 |
+| Firefox |  32/42 |       97.6% |          3/42 |     17:02 |           21:54 |       0 |
+
+Only Chrome's first case recorded reader binding checks (4, 2 and 6 checks
+over 3.0, 1.2 and 4.2 seconds). Firefox retried startup once, once and
+twice to cancel the default browser prompt. No completed case replayed input.
+
+- `filter-fruit` stayed closed at step 7, kept Banana in the field and
+  submitted `banana` on all six restores. Firefox did not reopen the popup.
+- Chrome requested only “ana” on Enter on one restore. The other two added
+  “Banana replaced ban, Banana” and passed.
+- On one Firefox restore Enter produced “Banana, Edit box, b, Fruit”.
+  The step 6 pattern only rejected `ban`, so the case passed. Typing speech
+  on that restore was “an”. Commit `158fa39` rejects any field value other
+  than Banana. Replaying 34 earlier `filter-fruit` runs flagged only the
+  three known `ban` descriptions and two with `b`. Under the new rule this
+  Firefox series passes 31/42.
+- On one Firefox restore `fruit-dialog` ArrowDown produced no speech and
+  left Apple active. Enter committed Apple and the form submitted `apple`.
+  The key followed the dialog announcement by at least 1.5 seconds with
+  focus already in `rc-select`. Three fresh restores passed the task with
+  1, 2 and 2 startup retries in 6:22. This is the only such failure in
+  17 recorded Firefox runs. The evidence cannot show whether the key
+  reached the page.
+- Firefox live regions stayed silent and the textarea announced “Cleared
+  text” on all three restores. Chrome announced both messages each time.
+
+All passing results remain `UNBASELINED`. No golden or snapshot changed.
+
 ## Chrome startup after window inspection on December 16
 
 An attempt stopped before input on a TalkBack request without queue
