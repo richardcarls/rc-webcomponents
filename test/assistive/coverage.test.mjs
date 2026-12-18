@@ -23,6 +23,21 @@ test('a newly exported element needs its own coverage decision', () => {
   );
 });
 
+test('file-menu checks the settled cursor even if speech names an intermediate item', () => {
+  const item = scenarios.find(({ name }) => name === 'file-menu');
+
+  for (const [key, active] of [
+    ['Enter', 'New'],
+    ['ArrowDown', 'Open file'],
+  ]) {
+    const step = item.steps.indexOf(key) + 1;
+    const check = item.assertions.find((a) => a.step === step);
+
+    assert.equal(check.speech, active);
+    assert.deepEqual(check.state, { open: true, focus: 'rc-menu', active });
+  }
+});
+
 test('filter-fruit requires the label and committed option even when collapse feedback varies', () => {
   const item = scenarios.find(({ name }) => name === 'filter-fruit');
   const speech = (step) => item.assertions.find((a) => a.step === step)?.speech;

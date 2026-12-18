@@ -61,54 +61,45 @@ try {
         }
 
         const expected = item.assertions.find((a) => a.step === i + 1)?.state;
+        const trace = traced[item.name]?.step === i + 1 ? traced[item.name] : undefined;
 
-        if (expected) {
+        if (expected || trace) {
           await page
             .waitForFunction(
-              (want) => {
+              ({ want, trace }) => {
                 const actual = JSON.parse(globalThis.document.body.dataset.observation);
 
-                return Object.entries(want).every(
+                if (
+                  trace &&
+                  (!actual.trace?.events.some((e) => e.type === 'keyup' && e.key === trace.key) ||
+                    actual.trace.active?.replace(/^✓\s*/, '') !== trace.active)
+                ) {
+                  return false;
+                }
+
+                return Object.entries(want ?? {}).every(
                   ([k, v]) => JSON.stringify(actual[k]) === JSON.stringify(v),
                 );
               },
-              expected,
+              { want: expected, trace },
               { timeout: 1800 },
             )
             .catch(async (error) => {
               const actual = await page.locator('body').getAttribute('data-observation');
 
               throw new Error(
-                'Step ' + (i + 1) + ' expected ' + JSON.stringify(expected) + ' observed ' + actual,
+                'Step ' +
+                  (i + 1) +
+                  ' expected ' +
+                  JSON.stringify({ expected, trace }) +
+                  ' observed ' +
+                  actual,
                 { cause: error },
               );
             });
         }
 
-        const trace = traced[item.name];
-
-        if (trace?.step === i + 1) {
-          await page
-            .waitForFunction(
-              ({ key, active }) => {
-                const { trace } = JSON.parse(globalThis.document.body.dataset.observation);
-
-                return (
-                  trace?.events.some((e) => e.type === 'keyup' && e.key === key) &&
-                  trace.active?.endsWith(active)
-                );
-              },
-              trace,
-              { timeout: 1800 },
-            )
-            .catch(async (error) => {
-              const actual = await page.locator('body').getAttribute('data-observation');
-
-              throw new Error('Unexpected trace for ' + trace.key + ' in ' + actual, {
-                cause: error,
-              });
-            });
-
+        if (trace) {
           const { trace: after } = JSON.parse(
             await page.locator('body').getAttribute('data-observation'),
           );
@@ -120,6 +111,8 @@ try {
           );
 
           assert.ok(presses.every((e) => e.trusted && e.pageFocused));
+          assert.ok(presses[0].received <= presses[1].received);
+          assert.equal(presses[0].repeat, false);
           assert.equal(presses[0].target, trace.target);
           assert.equal(presses[0].focus, trace.target);
 

@@ -65,6 +65,23 @@ the snackbar status or form alert. Both start empty. Check the message on
 the same step as the required speech and check that the alert clears when
 the input is corrected. A matching DOM message alone cannot pass a speech check.
 
+For `file-menu`, check the focused menu and its active item after Enter
+and ArrowDown. TalkBack can name Open file while the cursor moves past
+it and settles back on New. Check the final outcome separately.
+
+The `file-menu` and `fruit-dialog` fixtures also record `state.trace` in
+the private report. Compare each step with its predecessor. New entries
+in `events` show Tab, Enter, ArrowDown and clicks in delivery order.
+Each entry records the target, page focus, deepest focused element, open
+state and active item at capture time. The enclosing trace gives the
+settled state. A TalkBack shortcut may arrive as a click alone.
+
+Keep the array order. `at` is the browser event timestamp and `received`
+is the capture time in milliseconds on the page clock. A keyup can have
+an earlier timestamp than an intervening keydown. Check `repeat` and
+count the keydowns between releases before diagnosing a missed action.
+These diagnostics never supply expected speech.
+
 Strings in `speech` and `forbid` are case-insensitive regular expressions.
 Use `"speech": { "words": ["Fruit", ["box", "field"]] }` to require Fruit
 and either box or field in any order in one utterance. Each entry matches

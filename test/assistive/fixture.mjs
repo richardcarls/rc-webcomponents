@@ -74,9 +74,13 @@ if (events) {
     }
 
     events.push({
+      // Preserve dispatch order. A delayed keyup can carry a timestamp
+      // earlier than the keydowns already seen by this listener.
       at: Math.round(event.timeStamp),
+      received: Math.round(globalThis.performance.now()),
       type: event.type,
       key: event.key,
+      repeat: event.repeat,
       alt: event.altKey,
       trusted: event.isTrusted,
       target: identify(event.composedPath()[0]),
@@ -92,7 +96,10 @@ if (events) {
 // Keep the observation available in the page DOM for isolated WebDriver realms.
 // Never synthesize speech from these fields.
 function observe() {
-  const root = host.matches('rc-listbox') ? document : (host.shadowRoot ?? document);
+  // The menu and its active descendant both live in the author's light DOM.
+  const root = host.matches('rc-listbox, rc-menu-button')
+    ? document
+    : (host.shadowRoot ?? document);
   const owner = root.querySelector('[aria-activedescendant]') ?? host;
   const id = owner.getAttribute('aria-activedescendant');
   const options = [...root.querySelectorAll('[role=option]')].filter(

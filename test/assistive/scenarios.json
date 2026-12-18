@@ -357,12 +357,19 @@
         "step": 2,
         "speech": "New",
         "state": {
-          "open": true
+          "open": true,
+          "focus": "rc-menu",
+          "active": "New"
         }
       },
       {
         "step": 3,
-        "speech": "Open file"
+        "speech": "Open file",
+        "state": {
+          "open": true,
+          "focus": "rc-menu",
+          "active": "Open file"
+        }
       },
       {
         "step": 4,
