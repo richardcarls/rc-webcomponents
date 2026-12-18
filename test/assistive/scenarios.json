@@ -84,7 +84,7 @@
       {
         "step": 6,
         "speech": "Banana",
-        "forbid": "\\bEdit box[,.](?!\\s*Banana\\b)[^,.]+[,.]\\s*Fruit\\b",
+        "forbid": "\\bEdit box[,.](?!\\s*Banana\\s*[,.])[^,.]+[,.]\\s*Fruit\\b",
         "state": {
           "trigger": true,
           "inputText": "Banana",
@@ -94,7 +94,7 @@
       },
       {
         "step": 7,
-        "forbid": "\\bEdit box[,.](?!\\s*Banana\\b)[^,.]+[,.]\\s*Fruit\\b",
+        "forbid": "\\bEdit box[,.](?!\\s*Banana\\s*[,.])[^,.]+[,.]\\s*Fruit\\b",
         "state": {
           "open": false,
           "inputText": "Banana",

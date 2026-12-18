@@ -69,7 +69,9 @@ For `filter-fruit`, check the value described on Enter as well as the
 option name. “Banana, Edit box, ban, Fruit” names the option but leaves the
 old query in the field description. “Banana replaced ban, Banana” describes
 the change correctly. Keep the forbidden pattern specific to the field
-description so it allows the latter.
+description so it allows the latter. Require the complete field value
+between delimiters. “Banana split” would be incorrect. Check each
+utterance on Enter and on every press while seeking Submit fruit.
 
 Check that the popup stays closed and the selection survives the move to
 Submit fruit. An Android keyboard can repeat the committed label as a

@@ -26,8 +26,8 @@ twice to cancel the default browser prompt. No completed case replayed input.
   “Banana replaced ban, Banana” and passed.
 - On one Firefox restore Enter produced “Banana, Edit box, b, Fruit”.
   The step 6 pattern only rejected `ban`, so the case passed. Typing speech
-  on that restore was “an”. Commit `158fa39` rejects any field value other
-  than Banana. Replaying 34 earlier `filter-fruit` runs flagged only the
+  on that restore was “an”. Commit `158fa39` broadened the check to catch
+  shorter queries. Replaying 34 earlier `filter-fruit` runs flagged only the
   three known `ban` descriptions and two with `b`. Under the new rule this
   Firefox series passes 31/42.
 - On one Firefox restore `fruit-dialog` ArrowDown produced no speech and
@@ -53,13 +53,14 @@ Only one of five restores completed. Four attempts stopped and took
 | Chrome  | `e19145bb` | `filter-fruit` step 2  | Speech did not settle      | 4:32 |
 | Firefox | `872fb0cb` | `required-name` step 2 | Speech did not settle      | 7:18 |
 | Chrome  | `0b05efb4` | `file-menu` step 2     | Incomplete TalkBack record | 7:55 |
-| Firefox | `8a2b8d05` | `filter-fruit` step 2  | Speech did not settle      | 2:32 |
+| Firefox | `8a2b8d05` | `filter-fruit` step 3  | Speech did not settle      | 2:32 |
 
-Each stop came on the second step, where activation opens the keyboard,
-a menu or validation. Before stopping, the first Firefox attempt failed
+Three stops came on the second step. On Firefox `8a2b8d05`, step 2
+completed with “expanded” and the popup open. Speech failed to settle
+on Control+A at step 3. Before stopping, the first Firefox attempt failed
 `file-menu`. The menu opened one step late and the action did not run.
-The second Chrome attempt recorded no speech when `filter-fruit` opened.
-The runner does not keep speech from a stopped step, so these records
+The second Chrome attempt recorded only system speech when `filter-fruit` opened.
+That runner did not keep speech from a stopped step, so these records
 cannot show what TalkBack was saying. The host had free memory and no
 out-of-memory events.
 

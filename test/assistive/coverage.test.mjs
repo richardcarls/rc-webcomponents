@@ -32,7 +32,10 @@ test('filter-fruit rejects any field value except Banana on Enter', () => {
   assert.match('collapsed, Editing, Banana, Edit box, b, Fruit', stale);
   assert.match('Banana. Edit box. Ban. Fruit', stale);
   assert.match('Edit box, Apple, Fruit', stale);
+  assert.match('Edit box, Banana split, Fruit', stale);
+  assert.match('Edit box. Banana-b. Fruit', stale);
   assert.doesNotMatch('collapsed, Editing, Banana, Edit box, Banana, Fruit', stale);
+  assert.doesNotMatch('Edit box. BANANA . Fruit', stale);
   assert.doesNotMatch('Banana replaced ban, Banana', stale);
   assert.doesNotMatch('collapsed, Edit box, Fruit', stale);
 });
