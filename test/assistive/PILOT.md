@@ -4,6 +4,65 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Full component matrix after the held Enter fix on December 18
+
+Driver `8fb12fb` used commit `7f8526c` and bundle `99b358f401c6` for
+all 14 tasks on three completed restores per browser. All 12 menu and
+dialog executions passed. Neither fixture recorded a repeated keydown
+in these full runs. The focused Firefox series below did capture one.
+
+| Browser | Passed | Consistency | Cases retried | Case time | Completed boots | With aborts |
+| ------- | -----: | ----------: | ------------: | --------: | --------------: | ----------: |
+| Chrome  |  39/42 |        100% |          1/42 |     20:58 |           29:53 |       29:53 |
+| Firefox |  32/42 |       97.6% |          3/42 |     21:26 |           26:29 |       36:28 |
+
+- Chrome never requested the full Banana label on Enter in `filter-fruit`.
+  All six comboboxes stayed closed after commit and submitted `banana`.
+  Firefox described the full field value on all three completed runs.
+- Firefox omitted “Name required” and requested “Cleared text” on Android
+  Back three times each. The form submitted Ada and the textarea submitted
+  Hello in all three runs.
+- Firefox never requested “Draft saved” automatically. Twice, the snackbar
+  opened with the correct text. Once, TalkBack requested “Save draft,
+  Button” but DOM focus stayed on the body before and after Enter. The
+  snackbar was closed and the feedback was empty at observation time.
+- On one Firefox `list-choice` run, ArrowDown selected Apple instead of
+  Banana. Apple was active before and after the key. The value went from
+  empty to `apple`. Neither this task nor `live-save` captured key events.
+
+Three extra Firefox attempts stopped in `filter-fruit`. One Marionette
+command timed out before any input (2:43). Speech failed to settle
+after typing the query (3:38) and on ArrowDown (3:39). Together they
+added 9:59 before rounding individual times. No partial attempt counts
+toward behavior. All 71 passes remain `UNBASELINED`.
+
+## Held Enter fix on December 18
+
+Commit `7f8526c` consumes repeated Enter events when focus moves between
+the trigger and popup. The desktop comparison below now leaves the
+popup closed in all six held-key cases and all six single-press controls
+in Chromium, Firefox and WebKit. The dialog kept Banana and the menu
+recorded `opened`. A fresh press still works and ArrowDown still repeats.
+
+Driver `8fb12fb` ran `fruit-dialog file-menu` on three fresh restores per
+browser with bundle `99b358f401c6`. Both tasks passed on all six restores.
+The input driver, snapshot and speech checks stayed unchanged.
+
+| Browser | Passed | Cases retried | Case time | Completed boots | Aborts |
+| ------- | -----: | ------------: | --------: | --------------: | -----: |
+| Firefox |    6/6 |           3/6 |      4:43 |           10:09 |      0 |
+| Chrome  |    6/6 |           0/6 |      5:34 |           14:37 |      0 |
+
+Firefox retried startup twice, once and once to dismiss the default
+browser prompt. On the third restore, Enter opened the menu and a
+trusted keydown with `repeat=true` reached the focused menu before
+keyup. New remained active. ArrowDown moved to Open file and the next
+Enter activated it once. No other repeat flag was set.
+
+These focused results remain `UNBASELINED`. They do not establish
+full-suite readiness or resolve extra keydowns without a repeat flag,
+missed TalkBack clicks or the reported speech failures.
+
 ## Menu and selection keyboard traces on December 17–18
 
 Driver `8fb12fb` ran `fruit-dialog file-menu` in that order on three
