@@ -65,7 +65,10 @@
     "assertions": [
       {
         "step": 1,
-        "speech": "Fruit"
+        "speech": {
+          "words": ["Fruit"],
+          "optional": ["collapsed"]
+        }
       },
       {
         "step": 4,
@@ -83,7 +86,10 @@
       },
       {
         "step": 6,
-        "speech": "Banana",
+        "speech": {
+          "words": ["Banana"],
+          "optional": ["collapsed"]
+        },
         "forbid": "\\bEdit box[,.](?!\\s*Banana\\s*[,.])[^,.]+[,.]\\s*Fruit\\b",
         "state": {
           "trigger": true,

@@ -4,6 +4,25 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Unordered word replay on December 17
+
+Driver `8fb12fb` replayed the two completed matrices below using the
+same strict field checks on both. Only the required speech patterns
+for `filter-fruit` changed. They require the whole word Fruit on arrival
+and Banana on Enter. “Collapsed” is optional in the same utterance.
+
+The latest 84 executions kept all 600 assertion outcomes, transcript
+text and case statuses. Chrome passed 38/42 and Firefox passed 31/42.
+All qualifying utterances included “collapsed”. The four missing
+Banana announcements on Enter still failed.
+
+On the earlier 84 executions the stricter field checks gave 41/42 in
+Chrome and 31/42 in Firefox with either required speech format. Two
+Chrome runs requested “Banana replaced ban, Banana” without “collapsed”.
+Both gained an optional word warning and remained `UNBASELINED`. The
+field pattern already permits replacement feedback. No exclusion was
+needed. These were offline comparisons of existing captures.
+
 ## Component rerun with stricter speech checks on December 17
 
 Driver `63988ee` checked forbidden speech on every navigation press and

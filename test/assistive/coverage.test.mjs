@@ -23,6 +23,18 @@ test('a newly exported element needs its own coverage decision', () => {
   );
 });
 
+test('filter-fruit requires the label and committed option even when collapse feedback varies', () => {
+  const item = scenarios.find(({ name }) => name === 'filter-fruit');
+  const speech = (step) => item.assertions.find((a) => a.step === step)?.speech;
+
+  assert.deepEqual(speech(1), { words: ['Fruit'], optional: ['collapsed'] });
+
+  assert.deepEqual(speech(item.steps.indexOf('Enter') + 1), {
+    words: ['Banana'],
+    optional: ['collapsed'],
+  });
+});
+
 test('filter-fruit rejects any field value except Banana on Enter', () => {
   const item = scenarios.find(({ name }) => name === 'filter-fruit');
   const commit = item.assertions.find(({ step }) => item.steps[step - 1] === 'Enter');

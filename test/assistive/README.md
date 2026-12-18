@@ -65,8 +65,16 @@ the snackbar status or form alert. Both start empty. Check the message on
 the same step as the required speech and check that the alert clears when
 the input is corrected. A matching DOM message alone cannot pass a speech check.
 
-For `filter-fruit`, check the value described on Enter as well as the
-option name. “Banana, Edit box, ban, Fruit” names the option but leaves the
+Strings in `speech` and `forbid` are case-insensitive regular expressions.
+Use `"speech": { "words": ["Fruit", ["box", "field"]] }` to require Fruit
+and either box or field in any order in one utterance. Each entry matches
+a whole word. Only required speech can use `"scope": "step"` to combine
+utterances from one press. Missing `optional` words warn and turn a matching
+approved transcript into `REVIEW`. They cannot excuse a missing required word.
+
+For `filter-fruit`, require Fruit on arrival and Banana on Enter. Treat
+“collapsed” as optional speech on both steps. Check the popup state
+independently. “Banana, Edit box, ban, Fruit” names the option but leaves the
 old query in the field description. “Banana replaced ban, Banana” describes
 the change correctly. Keep the forbidden pattern specific to the field
 description so it allows the latter. Require the complete field value
