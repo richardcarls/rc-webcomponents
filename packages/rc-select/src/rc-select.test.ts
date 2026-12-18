@@ -2755,6 +2755,54 @@ test('Enter in a single dialog list commits the staged option, as Done does', as
   expect(changeSpy).toHaveBeenCalledOnce();
 });
 
+test('a click followed by Alt+Enter leaves the dialog ready for selection', async () => {
+  const host = await getHost(render(makeFruitSelect('dialog')));
+  const trigger = getTrigger(host);
+  const native = host.querySelector('select')!;
+  const change = vi.fn();
+
+  host.addEventListener('rc-select-change', change);
+  trigger.click();
+  await vi.waitFor(() => expect(host.shadowRoot!.activeElement?.id).toBe('dialog-listbox'));
+
+  const listbox = host.shadowRoot!.activeElement!;
+
+  // TalkBack can deliver both a click and a non-repeating Alt+Enter
+  // keydown to the newly focused listbox for one activation.
+  await userEvent.keyboard('{Alt>}{Enter}{/Alt}');
+  await host.updateComplete;
+  expect(host.open).toBe(true);
+  expect(host.shadowRoot!.activeElement).toBe(listbox);
+
+  await userEvent.keyboard('{ArrowDown}');
+  await host.updateComplete;
+
+  for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+    const event = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      [modifier]: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+
+    listbox.dispatchEvent(event);
+    await host.updateComplete;
+    expect(event.defaultPrevented).toBe(false);
+    expect(host.open).toBe(true);
+    expect(host.shadowRoot!.activeElement).toBe(listbox);
+    expect(native.value).toBe('apple');
+    expect(change).not.toHaveBeenCalled();
+  }
+
+  await userEvent.keyboard('{Enter}');
+  await host.updateComplete;
+  expect(host.open).toBe(false);
+  expect(host.shadowRoot!.activeElement).toBe(trigger);
+  expect(native.value).toBe('banana');
+  expect(change).toHaveBeenCalledOnce();
+});
+
 test('holding Enter cannot commit a newly opened dialog or reopen a committed selection', async () => {
   const host = await getHost(render(makeFruitSelect('dialog')));
   const trigger = getTrigger(host);

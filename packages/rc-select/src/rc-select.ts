@@ -2200,7 +2200,9 @@ export class RCSelect extends LitElement {
 
   /** Enter in a single select's dialog list commits the staged option, as Done does. */
   protected _handleDialogListboxKeyDown(e: KeyboardEvent): void {
-    if (e.key !== 'Enter' || this.multiple || e.isComposing) {
+    // Match rc-listbox's shortcut handling. TalkBack can send Alt+Enter
+    // to the list after its click has already opened the dialog.
+    if (e.key !== 'Enter' || this.multiple || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) {
       return;
     }
 
