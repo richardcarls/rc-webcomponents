@@ -1880,6 +1880,11 @@ export class RCSelect extends LitElement {
       case 'Enter':
         e.preventDefault();
 
+        // A dialog commit returns focus here before the Enter key is released.
+        if (e.key === 'Enter' && e.repeat) {
+          break;
+        }
+
         if (!this.open) {
           this.openPopup();
         } else {
@@ -2200,7 +2205,10 @@ export class RCSelect extends LitElement {
     }
 
     e.preventDefault();
-    this._commitDialogSelection();
+
+    if (!e.repeat) {
+      this._commitDialogSelection();
+    }
   }
 
   protected _renderDialogPopup() {

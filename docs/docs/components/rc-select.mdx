@@ -152,7 +152,8 @@ The component-managed fullscreen dialog
 provides a leading close action, title, selected chips, option list, and Done action. Selection
 is staged: Done updates the native select and fires one change event, while close, Escape, or an
 imperative close discards the draft. In a single select, Enter on the list commits the active
-option as Done does; Space stages it.
+option as Done does. Space stages it. Holding Enter to open the dialog leaves it open
+until a fresh press commits the option. Holding Enter after committing leaves it closed.
 
 The trigger is a button named by the field label and the selection summary, such as
 "Categories Quick meal, +1 more". Without chips, the button is the whole field and carries the

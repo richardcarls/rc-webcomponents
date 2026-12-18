@@ -2755,6 +2755,49 @@ test('Enter in a single dialog list commits the staged option, as Done does', as
   expect(changeSpy).toHaveBeenCalledOnce();
 });
 
+test('holding Enter cannot commit a newly opened dialog or reopen a committed selection', async () => {
+  const host = await getHost(render(makeFruitSelect('dialog')));
+  const trigger = getTrigger(host);
+  const change = vi.fn();
+
+  const repeat = () => {
+    const event = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      repeat: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+
+    host.shadowRoot!.activeElement!.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  };
+
+  host.addEventListener('rc-select-change', change);
+  trigger.focus();
+  await userEvent.keyboard('{Enter}');
+  await vi.waitFor(() => expect(host.shadowRoot!.activeElement?.id).toBe('dialog-listbox'));
+  repeat();
+  await host.updateComplete;
+  expect(host.open).toBe(true);
+  expect(change).not.toHaveBeenCalled();
+
+  await userEvent.keyboard('{ArrowDown}{Enter}');
+  await host.updateComplete;
+  expect(host.shadowRoot!.activeElement).toBe(trigger);
+  repeat();
+  await host.updateComplete;
+  expect(host.open).toBe(false);
+  expect(host.shadowRoot!.activeElement).toBe(trigger);
+  expect(host.selectedValues).toEqual(['banana']);
+  expect(host.querySelector('select')!.value).toBe('banana');
+  expect(change).toHaveBeenCalledOnce();
+
+  await userEvent.keyboard('{Enter}');
+  await host.updateComplete;
+  expect(host.open).toBe(true);
+});
+
 test('Enter in a multiple dialog list keeps the dialog open', async () => {
   const host = await getHost(render(makeFruitSelect('dialog', true)));
 
