@@ -47,15 +47,12 @@ await Promise.all(tags.map((tag) => find(tag).updateComplete));
 
 // Keep a cumulative trace so the runner can compare consecutive observations
 // without clearing the page or issuing another command between presses.
-const traceFocus = ['list-choice', 'live-save'].includes(body.dataset.case);
+const traceFocus = ['list-choice', 'live-save', 'fruit-dialog'].includes(body.dataset.case);
 const editField =
   body.dataset.case === 'filter-fruit'
     ? host.shadowRoot.querySelector('input[role="combobox"]')
     : null;
-const events =
-  editField || traceFocus || ['file-menu', 'fruit-dialog'].includes(body.dataset.case)
-    ? []
-    : undefined;
+const events = editField || traceFocus || body.dataset.case === 'file-menu' ? [] : undefined;
 const identify = (node) => node?.id || node?.localName;
 
 function cursor() {
@@ -90,13 +87,19 @@ if (events) {
       // earlier than the keydowns already seen by this listener.
       at: Math.round(event.timeStamp),
       received: Math.round(globalThis.performance.now()),
+      // TalkBack logcat timestamps use the device's epoch clock.
+      epochMs: Date.now(),
       type: event.type,
       key: event.key,
       repeat: event.repeat,
       alt: event.altKey,
+      ctrl: event.ctrlKey,
+      shift: event.shiftKey,
+      meta: event.metaKey,
       trusted: event.isTrusted,
       target: identify(event.composedPath()[0]),
       related: identify(event.relatedTarget),
+      submitter: identify(event.submitter),
       ...(editField && {
         inputType: event.inputType,
         data: event.data,
@@ -112,17 +115,36 @@ if (events) {
   const types = ['keydown', 'keyup', 'click'];
 
   if (traceFocus) {
-    types.push('focusin', 'focusout');
+    types.push('focusin', 'focusout', 'submit');
   }
 
   if (editField) {
     // Capture the native edit before the combobox filters or Lit renders.
-    types.push('compositionstart', 'compositionupdate', 'compositionend', 'beforeinput', 'input');
+    types.push(
+      'focus',
+      'blur',
+      'compositionstart',
+      'compositionupdate',
+      'compositionend',
+      'beforeinput',
+      'input',
+    );
   }
 
   for (const type of types) {
     (editField ?? globalThis).addEventListener(type, record, { capture: true, passive: true });
   }
+}
+
+// A viewport resize is a clue about keyboard visibility, not a readiness check.
+const viewport = editField && globalThis.visualViewport;
+const heights = viewport ? [] : undefined;
+
+if (viewport) {
+  const sample = () => heights.push({ epochMs: Date.now(), height: viewport.height });
+
+  sample();
+  viewport.addEventListener('resize', sample, { passive: true });
 }
 
 // Keep the observation available in the page DOM for isolated WebDriver realms.
@@ -145,7 +167,7 @@ function observe() {
     : find('#error[role="alert"]');
   const observation = JSON.stringify({
     focus: focused.id || focused.localName,
-    trace: events && { ...cursor(), events },
+    trace: events && { ...cursor(), events, heights },
     feedback: feedback?.textContent.trim(),
     trigger:
       focused === host && host.shadowRoot?.activeElement?.getAttribute('aria-expanded') === 'false',

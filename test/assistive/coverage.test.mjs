@@ -66,6 +66,19 @@ test('live-save requires button focus before activation and both feedback and sp
   assert.deepEqual(enter.state, { focus: 'notify', open: true, feedback: 'Draft saved' });
 });
 
+test('filter-fruit checks for an unintended selection before Control+A can mask it', () => {
+  const item = scenarios.find(({ name }) => name === 'filter-fruit');
+  const activation = item.steps.indexOf('Alt+Enter') + 1;
+
+  assert.equal(item.steps[activation], 'Control+a');
+
+  assert.deepEqual(item.assertions.find((a) => a.step === activation)?.state, {
+    open: true,
+    inputText: '',
+    value: '',
+  });
+});
+
 test('filter-fruit requires the label and committed option even when collapse feedback varies', () => {
   const item = scenarios.find(({ name }) => name === 'filter-fruit');
   const speech = (step) => item.assertions.find((a) => a.step === step)?.speech;

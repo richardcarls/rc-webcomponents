@@ -76,12 +76,19 @@ Each entry records the target, page focus, deepest focused element, open
 state and active item at capture time. The enclosing trace gives the
 settled state. A TalkBack shortcut may arrive as a click alone.
 
-`list-choice` and `live-save` also record `focusout` and `focusin`.
+`fruit-dialog`, `list-choice` and `live-save` also record `focusout` and `focusin`.
 Use `target` and `related` to follow focus during Tab, then check the
 settled focus before the next key. Apple starts active with no selection.
 ArrowDown should select Banana. For Save draft, check that Enter reaches
 the button and produces a click before diagnosing missing feedback.
 TalkBack can name a button even when DOM focus is on the body.
+
+For `fruit-dialog`, check the events added by the activation after
+TalkBack names Submit fruit. A click on the button and a `submit` event
+with that button as `submitter` confirm where the action landed. Check
+the submitted value separately. Android can omit a click target even
+when the page receives the click. If Alt+Enter reaches the trigger,
+check whether it reopened the dialog.
 
 For `filter-fruit`, `state.trace.events` follows the synthetic text
 field inside the shadow root. Compare the key, composition, `beforeinput`
@@ -89,7 +96,16 @@ and `input` records with the settled `state.inputText`. The capture
 listener records the native value and selection before the component
 handles the edit. A keyboard can replace the whole composition with
 `b`, `ba` and `ban` in turn. Use the observed values and selection
-ranges instead of concatenating the event data.
+ranges instead of concatenating the event data. If the field already
+contains `b` at `compositionstart`, check both offsets. A selection
+from 0 to 1 lets the composition replace it. A caret at 1 can leave
+the first `b` in place.
+
+Compare `epochMs` at capture with the Android device timestamps in
+`timing.deviceSinceMs` and raw speech. The field trace includes focus,
+blur and `heights` samples of the visual viewport at setup and resize.
+A smaller viewport can indicate a visible keyboard. Neither the resize
+nor a keyboard announcement guarantees that composition is ready.
 
 Keep the array order. `at` is the browser event timestamp and `received`
 is the capture time in milliseconds on the page clock. A keyup can have
@@ -104,7 +120,9 @@ a whole word. Only required speech can use `"scope": "step"` to combine
 utterances from one press. Missing `optional` words warn and turn a matching
 approved transcript into `REVIEW`. They cannot excuse a missing required word.
 
-For `filter-fruit`, require Fruit on arrival and Banana on Enter. Treat
+For `filter-fruit`, verify that activation leaves the popup open with
+an empty field and native value. Control+A and typing can hide a
+selection made during activation. Require Fruit on arrival and Banana on Enter. Treat
 “collapsed” as optional speech on both steps. Check the popup state
 independently. “Banana, Edit box, ban, Fruit” names the option but leaves the
 old query in the field description. “Banana replaced ban, Banana” describes

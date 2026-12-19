@@ -71,6 +71,14 @@
         }
       },
       {
+        "step": 2,
+        "state": {
+          "open": true,
+          "inputText": "",
+          "value": ""
+        }
+      },
+      {
         "step": 4,
         "state": {
           "inputText": "ban",

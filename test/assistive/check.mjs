@@ -64,12 +64,16 @@ function checkTab(events, target) {
   );
 }
 
-function checkEdits(events, text) {
+function checkEdits({ events, heights }, text, started) {
   // Desktop typing inserts individual characters. An Android keyboard
   // can instead replace the whole composition on each edit.
   const edits = events.filter((e) => e.type === 'beforeinput' || e.type === 'input');
 
   assert.equal(edits.length, text.length * 2);
+  assert.ok(heights[0].height > 0 && heights[0].epochMs >= started);
+  assert.ok(edits.every((e) => e.epochMs >= heights[0].epochMs));
+  assert.ok(events.some((e) => e.type === 'focus' && e.target === 'trigger'));
+  assert.ok(events.some((e) => e.type === 'keydown' && e.key === 'a' && e.ctrl));
 
   for (const event of edits) {
     assert.ok(event.trusted && event.pageFocused);
@@ -103,6 +107,7 @@ try {
 
   for (const item of scenarios) {
     const page = await browser.newPage();
+    const started = Date.now();
     const errors = [];
 
     page.on('pageerror', (error) => errors.push(error.message));
@@ -122,6 +127,9 @@ try {
           if (i === 0 || step.includes('~')) {
             await page.keyboard.press('Tab');
           }
+        } else if (item.name === 'filter-fruit' && key === 'Alt+Enter' && i === 1) {
+          // Focus already opened the filter. TalkBack can also pass the shortcut through.
+          await page.keyboard.press(key);
         } else if (key === 'Alt+Enter') {
           await page.keyboard.press(item.name === 'notifications' ? 'Space' : 'Enter');
         } else if (key.startsWith('type:')) {
@@ -175,7 +183,23 @@ try {
         if (item.name === 'filter-fruit' && key.startsWith('type:')) {
           const state = JSON.parse(await page.locator('body').getAttribute('data-observation'));
 
-          checkEdits(state.trace.events, key.slice(5));
+          checkEdits(state.trace, key.slice(5), started);
+        }
+
+        if (item.name === 'fruit-dialog' && expected?.submitted) {
+          const { trace } = JSON.parse(await page.locator('body').getAttribute('data-observation'));
+          const actions = trace.events.filter((e) => e.type === 'click' || e.type === 'submit');
+
+          assert.deepEqual(
+            actions.slice(-2).map((e) => [e.type, e.target, e.submitter]),
+            [
+              ['click', 'button', undefined],
+              ['submit', 'form', 'button'],
+            ],
+          );
+
+          assert.ok(trace.events.some((e) => e.type === 'focusin' && e.target === 'button'));
+          assert.ok(actions.every((e) => e.trusted && e.epochMs >= started));
         }
 
         if (trace) {

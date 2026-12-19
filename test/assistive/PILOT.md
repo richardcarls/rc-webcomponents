@@ -4,6 +4,76 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Firefox activation and input on December 19
+
+Three restores paired the dialog with a plain button and the combobox
+with a plain field. The two component cases passed 5/6 checks and the
+controls passed 6/6. All passes remain unbaselined. This diagnostic
+used driver `5dfc83c`, bundle `9604c9202010`, script `0ce041cc861c`
+and a separate four-case file. Each dialog needed one setup retry.
+The cases took 9:59 and the completed restores took 14:51. Total time
+was 18:03 including a restore interrupted at Control+A. Its keyboard
+announcement arrived 9.91 s into capture and speech did not settle.
+
+### Submit after reader navigation
+
+TalkBack named Submit fruit while DOM focus stayed on the preceding
+control in all six comparisons. Activation then moved focus, clicked
+Submit and submitted Banana every time. Android recorded no click target
+for those steps. The page recorded the button as the submitter.
+
+In pinned Chromium, Firefox and WebKit, clicking Submit or pressing Tab
+then Enter submitted Banana from both starting points. Alt+Enter delivered
+to the preceding control never submitted. It reopened the select in all
+three engines. Desktop Firefox also clicked the preceding plain button.
+This reproduces the effect of the earlier missed activation. It leaves
+open why the shortcut reached the trigger on that restore.
+
+### Composition and the selection range
+
+All six fields reached `ban`. The viewport shrank before typing in every
+case. Five recorded a keyboard announcement before typing. On one
+combobox the announcement preceded typing by 6.55 s, yet the browser
+still delivered both an ordinary `b` and composition. The first edit left
+the caret at 1. When composition began, the selection covered the first
+character, so the next `b` replaced it. The other five began composition
+with an empty field.
+
+Pinned Chromium produced the same result in the combobox and a plain
+input. Composition alone and composition over a selected `b` produced
+`ban`. Starting at the caret after `b` gave `bban`. Keep both offsets in
+the trace. These observations give no reliable signal for delaying input.
+
+### Selection before typing
+
+On the restore with both kinds of input, focus opened the filter and
+Alt+Enter selected Apple. Control+A and typing replaced it. The form
+submitted Banana, but TalkBack described the field as `ban` on Enter.
+The original assertions caught the stale description and missed the
+early selection.
+
+One Alt+Enter after focus selected Apple in each pinned desktop engine.
+The filter now leaves Alt+Enter, Control+Enter and Meta+Enter to shortcut
+handlers. All 18 comparisons preserved the empty field until deliberate
+selection and submitted Banana. They covered focus alone, the three
+shortcuts, repeated Alt+Enter and Alt+Enter after moving to Banana.
+The scenario now checks the open popup, text and native value before
+Control+A. Rechecking nine earlier reports flagged only the unintended
+Apple selection at that step.
+
+### Firefox rerun after the fix
+
+With commit `b406436`, bundle `3bdea2d59f60` and scenarios `17b97013e66c`,
+`filter-fruit` passed on three independent restores. All three opened
+an empty filter, typed `ban`, announced Banana as the field value and
+submitted Banana. One also announced “b deleted”. Activation delivered
+focus alone each time. The desktop comparisons exercised the forwarded
+shortcut directly.
+
+Case time was 3:42 and elapsed time was 8:27 with no aborts. Setup
+needed one, two and two retries respectively. All three transcripts
+differed and remain unbaselined. This result covers only the filter.
+
 ## Dialog shortcuts and combobox edits on December 18
 
 Commit `02a8672` leaves Alt+Enter, Control+Enter and Meta+Enter to
