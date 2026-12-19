@@ -41,8 +41,8 @@ const selectStylesBase = css`
     font-family: ${rcToken('--rc-font-family', 'inherit')};
     font-size: ${rcToken('--rc-font-size', 'inherit')};
     line-height: ${rcToken('--rc-line-height')};
+    /* Switch the field background with the text so a theme change preserves contrast. */
     transition:
-      background-color ${rcToken('--rc-motion-duration')},
       border-color ${rcToken('--rc-motion-duration')},
       box-shadow ${rcToken('--rc-motion-duration')};
 

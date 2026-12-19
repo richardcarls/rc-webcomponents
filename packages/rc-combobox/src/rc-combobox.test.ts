@@ -10,6 +10,7 @@ import type { RCCombobox, RCComboboxPopupMode } from './rc-combobox.js';
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
 import { expectIconBoxContract } from '../../../test-helpers/icon-slot.js';
 import { stubMediaFeatures } from '../../../test-helpers/media.js';
+import { expectFieldColorsToSwitchTogether } from '../../../test-helpers/transitions.js';
 
 function makeCombobox(opts?: {
   multiple?: boolean;
@@ -1539,6 +1540,17 @@ function activeValue($host: RCCombobox, $input: HTMLElement) {
 
   return id ? $host.renderRoot.querySelector(`#${id}`)?.getAttribute('data-value') : undefined;
 }
+
+test.each(['popover', 'dialog'] as const)(
+  '%s field switches text and background together on a theme change',
+  async (mode) => {
+    const host = await getHost(render(makeAppleCombobox(mode)));
+    const field = host.renderRoot.querySelector('[part="anchor"]')!;
+    const label = host.renderRoot.querySelector('[part="input"]')!;
+
+    expectFieldColorsToSwitchTogether(host, field, label);
+  },
+);
 
 test('Alt+Enter after focus leaves the filter ready for typing without picking a match', async () => {
   const $host = await getHost(

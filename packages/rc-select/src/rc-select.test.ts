@@ -10,6 +10,7 @@ import type { RCSelect, RCSelectPopupMode } from './rc-select.js';
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
 import { expectIconBoxContract } from '../../../test-helpers/icon-slot.js';
 import { stubMediaFeatures } from '../../../test-helpers/media.js';
+import { expectFieldColorsToSwitchTogether } from '../../../test-helpers/transitions.js';
 
 function makeSelect(opts?: {
   multiple?: boolean;
@@ -2662,6 +2663,17 @@ function makeFruitSelect(popupMode: RCSelectPopupMode, multiple = false) {
     </rc-select>
   `;
 }
+
+test.each(['popover', 'dialog'] as const)(
+  '%s field switches text and background together on a theme change',
+  async (mode) => {
+    const host = await getHost(render(makeFruitSelect(mode)));
+    const field = host.renderRoot.querySelector('[part="trigger"]')!;
+    const label = host.renderRoot.querySelector('[part="value-display"]')!;
+
+    expectFieldColorsToSwitchTogether(host, field, label);
+  },
+);
 
 test.for([false, true])(
   'auto treats a fine pointer that cannot hover as touch with multiple=%s',
