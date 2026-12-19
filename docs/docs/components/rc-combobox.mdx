@@ -72,6 +72,9 @@ has no `native` mode.
 | Tab        | Commits the first typed match if present, closes the popover, and moves focus on.          |
 | Backspace  | In a multiple combobox with an empty filter, moves focus to the last chip's remove button. |
 
+The filter input leaves Alt+Enter, Control+Enter and Meta+Enter available to shortcut handlers.
+These keys leave the selection unchanged.
+
 In a multiple combobox, Left Arrow with the caret at the start of the input also moves to the
 last chip's remove button (Right Arrow in right-to-left text).
 

@@ -558,6 +558,11 @@ export class RCCombobox extends RCSelect {
         break;
 
       case 'Enter': {
+        // TalkBack can forward Alt+Enter after focus has already opened the filter.
+        if (e.altKey || e.ctrlKey || e.metaKey) {
+          return;
+        }
+
         e.preventDefault();
 
         const $target =

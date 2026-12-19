@@ -1506,6 +1506,43 @@ function activeValue($host: RCCombobox, $input: HTMLElement) {
   return id ? $host.renderRoot.querySelector(`#${id}`)?.getAttribute('data-value') : undefined;
 }
 
+test('Alt+Enter after focus leaves the filter ready for typing without picking a match', async () => {
+  const $host = await getHost(
+    render(html`
+      <form>
+        ${makeCombobox()}
+        <button type="submit">Submit fruit</button>
+      </form>
+    `),
+  );
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#trigger')!;
+  const $select = $host.querySelector('select')!;
+  const change = vi.fn();
+  const submit = vi.fn((event: Event) => event.preventDefault());
+
+  $host.addEventListener('rc-select-change', change);
+  $select.form!.addEventListener('submit', submit);
+  $input.focus();
+  await $host.updateComplete;
+  expect($host.open).toBe(true);
+
+  await userEvent.keyboard('{Alt>}{Enter}{/Alt}');
+  await $host.updateComplete;
+  expect($host.open).toBe(true);
+  expect($host.shadowRoot!.activeElement).toBe($input);
+  expect($input.value).toBe('');
+  expect($select.value).toBe('');
+  expect(change).not.toHaveBeenCalled();
+  expect(submit).not.toHaveBeenCalled();
+
+  await userEvent.keyboard('ban{Enter}');
+  await $host.updateComplete;
+  expect($host.open).toBe(false);
+  expect($select.value).toBe('banana');
+  expect(change).toHaveBeenCalledOnce();
+  expect(submit).not.toHaveBeenCalled();
+});
+
 test('an input event that repeats the text keeps the active option', async () => {
   const $host = await getHost(render(makeAppleCombobox('popover')));
   const $input = $host.renderRoot.querySelector<HTMLInputElement>('#trigger')!;
@@ -1625,6 +1662,24 @@ test('Enter in a single combobox dialog commits the picked option', async () => 
   await userEvent.keyboard('{ArrowDown}');
 
   expect(activeValue($host, $input)).toBe('banana');
+
+  for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+    const shortcut = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      [modifier]: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+
+    $input.dispatchEvent(shortcut);
+    await $host.updateComplete;
+    expect(shortcut.defaultPrevented).toBe(false);
+    expect($host.open).toBe(true);
+    expect(activeValue($host, $input)).toBe('banana');
+    expect($host.querySelector('select')!.value).toBe('apple');
+    expect(changeSpy).not.toHaveBeenCalled();
+  }
 
   await userEvent.keyboard('{Enter}');
   await $host.updateComplete;
