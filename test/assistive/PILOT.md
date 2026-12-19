@@ -136,6 +136,55 @@ layout request first appeared in the final poll, leaving no measured quiet
 interval. Another restore stopped before setup when TalkBack failed to
 rebind. Keep these diagnostics separate from the regular matrix.
 
+### Keyboard startup and activation in Chrome
+
+Six fresh restores alternated two setups on Message. One left focus
+on the heading. The other pressed Tab into the editor and dismissed
+the keyboard with Android Back. The viewport stayed at 784 CSS pixels
+in the first setup and went from 784 to 472 and back in the second.
+Both used driver `5dfc83c`, bundle `6e7d417a782a`, the standard Enter
+request and the same target time for filter activation. Actual input
+started 95.355–96.657 s after the case runner started.
+
+| Message setup    | Completed | Activation timeouts | Time to 424 px on completed runs | Full Banana request |
+| ---------------- | --------: | ------------------: | -------------------------------- | ------------------: |
+| Wait on heading  |       2/3 |                   1 | 7.89 s and 15.12 s               |                 0/2 |
+| Open and dismiss |       2/3 |                   1 | 4.04 s and 5.13 s                |                 0/2 |
+
+Times to 424 px use the device clock sample before Alt+Enter. On one
+wait-only run the keyboard layout request arrived 18.53 s later, during
+Control+A. On the other, no captured step contained a layout request.
+The earlier viewport change on the two completed runs with keyboard
+preparation does not establish that preparation prevents timeouts.
+
+In the interrupted wait-only run, the final poll first saw the layout
+request. With keyboard preparation, the final two polls showed 1.255 s
+of quiet, short of the required 1.5 s. The original driver saved no
+page observation for either failed step.
+
+All four completed cases stayed closed after Enter, submitted Banana
+only on Submit and failed only the full-label speech check. Case time
+was 5:36 including the scheduled wait before activation. Completed
+restores took 21:39 and all six took 31:03 without retries. Neither
+setup produced three completed restores. Keep the normal startup
+sequence and capture limits.
+
+### Page state after a speech timeout
+
+Driver `27cc314` reads the page once after speech fails to settle.
+The private JSON keeps this later observation in
+`failedStep.stateAfterTimeout`. Its read time cannot supply any of
+the required quiet interval.
+
+On a separate Chrome restore without Message setup, activation timed
+out again. The trace showed focus reached the filter 193 ms after the
+device clock sample. The viewport reached 424 px at 7.15 s and TalkBack
+requested the keyboard layout at 8.42 s. The final two host polls
+showed only 1.165 s of quiet. The later read took 483 ms and found the
+filter focused, open and empty. Activation reached the page. Capture
+remained incomplete and the runner stopped before typing. This restore
+took 3:55 and stays outside the comparison.
+
 ## Dialog shortcuts and combobox edits on December 18
 
 Commit `02a8672` leaves Alt+Enter, Control+Enter and Meta+Enter to
