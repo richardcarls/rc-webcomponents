@@ -67,6 +67,11 @@ test('has no automated accessibility violations', async () => {
   await $listbox.updateComplete;
 
   await expectNoA11yViolations($listbox);
+
+  $listbox.setSelectedValues(['apple']);
+  await $listbox.updateComplete;
+  expect($listbox.querySelector('[aria-selected="true"]')?.textContent?.trim()).toBe('Apple');
+  await expectNoA11yViolations($listbox);
 });
 
 test('bootstraps from pre-rendered <ul>/<li> children', async () => {
@@ -202,14 +207,20 @@ test('selected option colors use CSS custom properties', async () => {
   const screen = render(html`<rc-listbox></rc-listbox>`);
   const $listbox = (await screen.getByRole('listbox').element()) as RCListbox;
 
-  $listbox.style.setProperty('--rc-listbox-selected-bg', 'rgb(1, 2, 3)');
-  $listbox.style.setProperty('--rc-listbox-selected-color', 'rgb(4, 5, 6)');
+  $listbox.style.setProperty('--rc-highlight', 'rgb(24, 32, 64)');
+  $listbox.style.setProperty('--rc-highlight-text', 'rgb(255, 254, 253)');
   $listbox.options = OPTIONS;
   $listbox.setSelectedValues(['apple']);
+  await $listbox.updateComplete;
 
   const $option = $listbox.querySelector('li[role="option"][aria-selected="true"]');
 
   expect($option).not.toBeNull();
+  expect(getComputedStyle($option!).backgroundColor).toBe('rgb(24, 32, 64)');
+  expect(getComputedStyle($option!).color).toBe('rgb(255, 254, 253)');
+
+  $listbox.style.setProperty('--rc-listbox-selected-bg', 'rgb(1, 2, 3)');
+  $listbox.style.setProperty('--rc-listbox-selected-color', 'rgb(4, 5, 6)');
   expect(getComputedStyle($option!).backgroundColor).toBe('rgb(1, 2, 3)');
   expect(getComputedStyle($option!).color).toBe('rgb(4, 5, 6)');
 });

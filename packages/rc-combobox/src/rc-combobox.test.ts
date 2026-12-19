@@ -151,6 +151,40 @@ test('dialog mode stages selection until Done and restores trigger focus', async
   expect($host.shadowRoot!.activeElement).toBe($host.renderRoot.querySelector('#trigger'));
 });
 
+test('dialog options remain readable on hover, keyboard navigation and selection', async () => {
+  const $host = await getHost(render(makeCombobox({ multiple: true, popupMode: 'dialog' })));
+
+  $host.style.setProperty('--rc-motion-effects-duration-default', '0ms');
+  $host.openPopup();
+  await $host.updateComplete;
+
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#dialog-input')!;
+  const $apple = $host.renderRoot.querySelector<HTMLElement>(
+    '#dialog-listbox [data-value="apple"]',
+  )!;
+
+  await vi.waitFor(() => expect($host.shadowRoot!.activeElement).toBe($input));
+  await userEvent.hover($apple);
+  expect($apple.matches(':hover')).toBe(true);
+  await expectNoA11yViolations($host);
+
+  await userEvent.hover($input);
+  await userEvent.keyboard('{ArrowDown}');
+  await $host.updateComplete;
+  expect(activeValue($host, $input)).toBe('apple');
+  expect($apple.matches(':hover')).toBe(false);
+  await expectNoA11yViolations($host);
+
+  await userEvent.keyboard('{Enter}{ArrowDown}');
+  await $host.updateComplete;
+  expect($apple.getAttribute('aria-selected')).toBe('true');
+  expect(activeValue($host, $input)).toBe('banana');
+  await expectNoA11yViolations($host);
+
+  $host.closePopup(false);
+  await $host.updateComplete;
+});
+
 test('dialog mode draws the cancel icon at 24px inside its 44px target', async () => {
   const screen = render(makeCombobox({ popupMode: 'dialog' }));
   const $host = await getHost(screen);

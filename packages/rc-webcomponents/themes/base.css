@@ -36,12 +36,12 @@
   /* Text */
   --rc-field-text: FieldText;
   --rc-button-text: ButtonText;
-  --rc-highlight-text: HighlightText;
+  --rc-highlight-text: Canvas;
   --rc-text-disabled: GrayText;
 
   /* Accent and selection */
   --rc-accent: Highlight;
-  --rc-highlight: Highlight;
+  --rc-highlight: CanvasText;
 
   /* Border and elevation */
   --rc-border-color: ButtonBorder;
