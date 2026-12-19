@@ -74,6 +74,37 @@ Case time was 3:42 and elapsed time was 8:27 with no aborts. Setup
 needed one, two and two retries respectively. All three transcripts
 differed and remain unbaselined. This result covers only the filter.
 
+### Chrome rerun after the fix
+
+Chrome ran the same filter case, bundle and scenario revision as Firefox.
+All three completed restores opened the empty filter, typed `ban` and
+submitted Banana. Activation delivered focus alone. The input and native
+select retained Banana during navigation to Submit. All three failed the
+speech requirement on Enter. The raw requests contained “ana” without
+the full option name, even before interruption filtering.
+
+The cases took 4:59 with no retries. Completed restores took 13:52.
+Total time was 17:55 including a restore that stopped during activation.
+The keyboard announcement arrived 10.44 s into capture and speech
+did not settle. The interrupted restore is excluded from the results.
+
+### Enter delivery and speech in Chrome
+
+In the three Chrome restores above and the three on December 18,
+composition changed `ban` to `Ban` before Enter keydown every time.
+The last six input traces show two delivery orders.
+
+| Order at the field        | Value at keyup | Full Banana request |
+| ------------------------- | -------------- | ------------------: |
+| Keydown followed by keyup | `Banana`       |                 2/2 |
+| Keyup followed by keydown | `ban` or `Ban` |                 0/4 |
+
+Use the order of events in the trace. Two events can share a rounded
+timestamp. Both full announcements came from the earlier series, which
+also ran the dialog before the filter. These data cannot establish that
+key order causes the speech difference. Keep the full-label check and
+compare key delivery with the same fixture and case order.
+
 ## Dialog shortcuts and combobox edits on December 18
 
 Commit `02a8672` leaves Alt+Enter, Control+Enter and Meta+Enter to
