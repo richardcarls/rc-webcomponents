@@ -102,8 +102,39 @@ The last six input traces show two delivery orders.
 Use the order of events in the trace. Two events can share a rounded
 timestamp. Both full announcements came from the earlier series, which
 also ran the dialog before the filter. These data cannot establish that
-key order causes the speech difference. Keep the full-label check and
-compare key delivery with the same fixture and case order.
+key order causes the speech difference.
+
+### Controlled Chrome Enter comparison
+
+On December 19, six fresh restores ran `filter-fruit` with driver
+`5dfc83c`, bundle `587e25f03a26` and scenarios `17b97013e66c`. Each
+opened and dismissed the keyboard on the Message fixture first. Only
+plain Enter varied. The split version waited 120 ms after the keydown
+request returned before sending keyup. Alt+Enter and the capture
+deadlines stayed the same.
+
+| Enter delivery | Keyup first | One keydown then keyup | Multiple keydowns then keyup | Full Banana request |
+| -------------- | ----------: | ---------------------: | ---------------------------: | ------------------: |
+| Single request |           2 |                      1 |                            0 |                 0/3 |
+| Split requests |           1 |                      1 |                            1 |                 0/3 |
+
+Composition changed `ban` to `Ban` before the first Enter keydown in
+all six cases. Each selected Banana, stayed closed and submitted
+`banana` only on Submit. All six failed only the required speech check.
+Raw TalkBack requests included “ana” without the full label.
+
+In two cases the field received one keydown at `Ban` and one keyup
+at `Banana`, 174 ms and 618 ms later. Both still produced the suffix.
+One split press produced nine trusted keydowns, all with `repeat=false`.
+The delay did not reliably order the events. Keep the single request
+and the full-label check.
+
+The six cases took 7:12 with no retries. Completed restores took
+30:47. Total time was 46:31 including four interruptions. Three
+restores without the Message setup stopped at activation. The keyboard
+layout request first appeared in the final poll, leaving no measured quiet
+interval. Another restore stopped before setup when TalkBack failed to
+rebind. Keep these diagnostics separate from the regular matrix.
 
 ## Dialog shortcuts and combobox edits on December 18
 
