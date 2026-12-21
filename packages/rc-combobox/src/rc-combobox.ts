@@ -285,9 +285,12 @@ export class RCCombobox extends RCSelect {
   private _handleInput(e: InputEvent) {
     const text = (e.target as HTMLInputElement).value;
 
-    // An Android keyboard can re-compose the word at the caret on an arrow key, sending an
-    // `input` with the same text; it changes nothing, so keep the active option.
-    if (text === this._filterText && this.open) {
+    // Gboard can repeat the word at the caret during navigation, including
+    // a final insertCompositionText with isComposing false. Keep the active
+    // option while open and leave a committed selection closed.
+    const composition = e.isComposing || e.inputType === 'insertCompositionText';
+
+    if (text === this._filterText && (this.open || composition)) {
       return;
     }
 

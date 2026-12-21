@@ -1540,6 +1540,53 @@ test('an input event that repeats the text keeps the active option', async () =>
   expect($host.selectedValues).toEqual(['banana']);
 });
 
+test('recomposing a committed label keeps the popover closed until the text changes', async () => {
+  const $host = await getHost(render(makeCombobox()));
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#trigger')!;
+  const $select = $host.querySelector('select')!;
+
+  const compose = (text: string, isComposing: boolean) => {
+    $input.value = text;
+
+    $input.dispatchEvent(
+      new InputEvent('input', {
+        inputType: 'insertCompositionText',
+        data: text,
+        isComposing,
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  };
+
+  $input.focus();
+  await $host.updateComplete;
+  compose('ban', false);
+  await $host.updateComplete;
+  await userEvent.keyboard('{Enter}');
+  await $host.updateComplete;
+
+  expect($input.value).toBe('Banana');
+  expect($host.open).toBe(false);
+
+  // Gboard repeats the word at the caret when navigating away from the field.
+  for (const composing of [true, false]) {
+    compose('Banana', composing);
+    await $host.updateComplete;
+
+    expect($host.open).toBe(false);
+    expect($input.getAttribute('aria-expanded')).toBe('false');
+    expect($input.hasAttribute('aria-activedescendant')).toBe(false);
+    expect($select.value).toBe('banana');
+    expect($host.shadowRoot?.activeElement).toBe($input);
+  }
+
+  compose('ap', true);
+  await $host.updateComplete;
+  expect($host.open).toBe(true);
+  expect(activeValue($host, $input)).toBe('apple');
+});
+
 test("typing the selected option's label keeps every option navigable", async () => {
   const $host = await getHost(render(makeAppleCombobox('popover')));
   const $input = $host.renderRoot.querySelector<HTMLInputElement>('#trigger')!;
