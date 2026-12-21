@@ -4,6 +4,74 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Firefox focus and keyboard input on December 20
+
+Driver `5a59b5e` and fixtures `ad908ae` recorded page state after each
+Tab in four tasks. The runner stopped on the first matching announcement
+or focus target and required both before continuing. Pickup recorded
+native clicks and toggles. The component bundle, keyboard driver, snapshot,
+speech deadline and quiet interval were unchanged.
+
+| Case          | Passed | Observation                                                  |
+| ------------- | -----: | ------------------------------------------------------------ |
+| List choice   |    2/3 | One repeat moved focus off the listbox.                      |
+| Dialog return |    2/3 | One repeat activated Cancel changes.                         |
+| Pickup        |    3/3 | Each activation clicked the summary once and opened it once. |
+| Save draft    |    0/3 | The message appeared without a speech request.               |
+| Message       |    0/3 | Each run announced “Cleared text” after keyboard dismissal.  |
+
+The subset passed 7/15 behavioral checks with 86.7% consistency. All
+seven passes remain unbaselined. Three cases had setup retries. The
+cases took 7:22, with 13:01 from restore through shutdown across
+three complete boots. No run aborted.
+
+Pickup produced one request for “expanded” on the first restore and two
+on each subsequent restore. Each activation had one trusted summary
+click and one native toggle to open. The earlier 25-request timeout
+did not recur. Two requests alone do not establish two activations.
+Each Save draft activation delivered Enter and one trusted click on
+the button. All three showed “Draft saved” with no raw requests.
+
+### Repeated keys moved focus
+
+On the second restore a single Tab request produced two trusted keydowns.
+The first moved focus from the heading to the listbox. A repeat there
+moved focus off the page. Keyup reached the body and the page no longer
+had focus. TalkBack named Apple. The runner failed the step and sent no
+ArrowDown.
+
+On the same restore Tab reached Edit settings. Enter clicked the opener
+and focused Cancel changes. A repeated Enter clicked Cancel before keyup.
+Escape then reached the opener with the dialog already closed. The two
+Tab keydowns had event timestamps 401 ms apart and the Enter pair
+400 ms apart. Both keyups carried the original keydown timestamp even
+though the page received them last. Use the recorded dispatch order.
+These events show how a single requested press can cause more than one
+action. They cannot establish the number of keydowns in the earlier
+12-press run.
+
+### Message input and speech
+
+All three restores reached the empty editor with one Tab. On the first
+and third restores a trusted `insertText` inserted H and the native
+textarea received H. Composition then started with H already present.
+The keyboard composed Hello. On Android Back the composition ended and
+the native value changed to HHello. The form submitted HHello. On the
+second restore composition started with an empty value and the form
+submitted Hello. TalkBack requested “Cleared text” for both submitted values.
+The trace records the native value and the editor's events. It does
+not show the range replaced in the shadow editor.
+
+### Separate stop controls
+
+A separate restore took 2:30 and was excluded from scoring. The dialog
+control deliberately expected focus on Cancel before the dialog opened.
+TalkBack named Edit settings while focus stayed on the opener. The
+runner stopped before Enter. The editor control first reached the empty
+editor, then sent one deliberate Tab with an impossible speech target.
+One trusted keydown inserted one tab. TalkBack requested “New line
+deleted”. The guard stopped before another Tab or any typing.
+
 ## Full pilot on December 19–20
 
 Each browser ran all 14 cases on three independent restores with bundle
