@@ -72,6 +72,25 @@ function checkTab(events, target) {
   );
 }
 
+function checkEditor({ events }, text, plain) {
+  const edits = events.filter((e) => e.type === 'beforeinput' && e.target === 'editor');
+
+  assert.equal(edits.length, text.length);
+
+  for (const [index, event] of edits.entries()) {
+    assert.ok(event.trusted);
+    assert.equal(event.data, text[index]);
+    assert.equal(event.editor.text, text.slice(0, index));
+    assert.deepEqual(event.editor.selected, [index, index]);
+
+    // Chromium can omit the target ranges in the shadow editor. Never
+    // substitute the current selection for an unreported edit range.
+    if (plain || event.editor.targets.length) {
+      assert.deepEqual(event.editor.targets, [[index, index]]);
+    }
+  }
+}
+
 function checkEdits({ events, heights }, text, started) {
   // Desktop typing inserts individual characters. An Android keyboard
   // can instead replace the whole composition on each edit.
@@ -194,7 +213,18 @@ try {
           checkEdits(state.trace, key.slice(5), started);
         }
 
-        if (item.name === 'message' && key === 'Tab') {
+        const message = item.name === 'message' || item.name === 'message-plain';
+
+        if (message && key === 'Tab') {
+          await page.waitForFunction(
+            () =>
+              JSON.parse(globalThis.document.body.dataset.observation).trace.events.some(
+                (e) => e.type === 'keyup' && e.key === 'Tab',
+              ),
+            null,
+            { timeout: 1800 },
+          );
+
           const { trace } = JSON.parse(await page.locator('body').getAttribute('data-observation'));
           const tabs = trace.events.filter((e) => e.key === 'Tab');
 
@@ -212,8 +242,11 @@ try {
           assert.ok(trace.events.some((e) => e.type === 'focusin' && e.target === 'editor'));
         }
 
-        if (item.name === 'message' && expected?.submitted) {
+        if (message && expected?.submitted) {
           const { trace } = JSON.parse(await page.locator('body').getAttribute('data-observation'));
+
+          checkEditor(trace, expected.submitted.note, item.name === 'message-plain');
+          assert.equal(trace.editor.text, expected.submitted.note);
 
           assert.ok(
             trace.events.some((e) => e.type === 'input' && e.target === 'editor' && e.trusted),

@@ -2,10 +2,11 @@ import './components.js';
 
 const { document, customElements, requestAnimationFrame, FormData } = globalThis;
 const { body } = document;
-const tags = body.dataset.tags.split(' ');
+const tags = body.dataset.tags.split(' ').filter(Boolean);
 const find = (selector) => document.querySelector(selector);
 const form = find('form');
-const host = find(tags[0]);
+const plain = body.dataset.case === 'message-plain';
+const host = plain ? find('#editor') : find(tags[0]);
 const native = find('select,textarea,input');
 const output = find('output');
 const error = find('#error');
@@ -29,6 +30,11 @@ form.addEventListener(
 );
 
 form.addEventListener('input', () => {
+  if (plain) {
+    // Mirror the plain editing surface for the same form submission check.
+    native.value = host.textContent;
+  }
+
   if (error) {
     error.textContent = '';
   }
@@ -53,6 +59,7 @@ const traceFocus = [
   'fruit-dialog',
   'dialog-return',
   'message',
+  'message-plain',
   'pickup',
 ].includes(body.dataset.case);
 const filter =
@@ -60,9 +67,44 @@ const filter =
     ? host.shadowRoot.querySelector('input[role="combobox"]')
     : null;
 const editField = filter ?? find('#message');
+const editor = plain ? host : host.shadowRoot?.querySelector('#editor[contenteditable]');
 const disclosure = find('details');
 const events = editField || traceFocus || body.dataset.case === 'file-menu' ? [] : undefined;
 const identify = (node) => node?.id || node?.localName;
+
+// The synthetic editor uses one line. Measure UTF-16 offsets in the
+// captured text, including when the range starts on an element boundary.
+function offsets(range) {
+  if (!range || !editor.contains(range.startContainer) || !editor.contains(range.endContainer)) {
+    return null;
+  }
+
+  const prefix = document.createRange();
+
+  prefix.selectNodeContents(editor);
+  prefix.setEnd(range.startContainer, range.startOffset);
+
+  const start = prefix.toString().length;
+
+  prefix.setEnd(range.endContainer, range.endOffset);
+
+  return [start, prefix.toString().length];
+}
+
+function editorState(event) {
+  const root = editor.getRootNode();
+  const selection = root.getSelection?.() ?? document.getSelection();
+  const current = selection?.rangeCount ? selection.getRangeAt(0) : null;
+  const selected =
+    offsets(current) ??
+    offsets(document.getSelection()?.getComposedRanges?.({ shadowRoots: plain ? [] : [root] })[0]);
+
+  return {
+    text: editor.textContent,
+    selected,
+    targets: event?.getTargetRanges?.().map(offsets),
+  };
+}
 
 function cursor() {
   let focus = document.activeElement;
@@ -112,6 +154,7 @@ if (events) {
       submitter: identify(event.submitter),
       oldState: event.oldState,
       newState: event.newState,
+      editor: editor ? editorState(event) : undefined,
       ...(editField && {
         inputType: event.inputType,
         data: event.data,
@@ -185,7 +228,7 @@ function observe() {
     : find('#error[role="alert"]');
   const observation = JSON.stringify({
     focus: focused.id || focused.localName,
-    trace: events && { ...cursor(), events, heights },
+    trace: events && { ...cursor(), events, heights, editor: editor ? editorState() : undefined },
     feedback: feedback?.textContent.trim(),
     trigger:
       focused === host && host.shadowRoot?.activeElement?.getAttribute('aria-expanded') === 'false',

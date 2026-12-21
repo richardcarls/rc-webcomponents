@@ -38,6 +38,23 @@ export async function fixtures() {
 
   writeFileSync(join(outDir, 'fixture.js'), runtime);
 
+  // Keep the plain editing control out of component coverage and the
+  // default pilot. Exercise the same keys and speech checks in both.
+  const plain = structuredClone(scenarios.find((item) => item.name === 'message'));
+
+  plain.name = 'message-plain';
+  plain.tags = [];
+
+  plain.markup =
+    '<div id="editor" contenteditable="true" role="textbox" aria-label="Message" ' +
+    'aria-multiline="true" spellcheck="false" autocorrect="off" autocapitalize="off"></div>' +
+    '<textarea hidden required id="message" name="note"></textarea>' +
+    '<button type="submit">Send message</button>';
+
+  plain.assertions.find((a) => a.step === 1).state.focus = 'editor';
+  scenarios.push(plain);
+  writeFileSync(join(outDir, 'diagnostics.json'), JSON.stringify(scenarios, null, 2));
+
   for (const { name, tags, markup } of scenarios) {
     writeFileSync(
       join(outDir, name + '.html'),

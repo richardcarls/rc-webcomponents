@@ -73,6 +73,27 @@ a tab character. The trace records the native value at event capture,
 before the editor may have synchronized it. Check the settled value
 after keyboard dismissal and the submitted note separately.
 
+The build also generates a `message-plain` control with a light DOM
+`contenteditable`. It mirrors text to a hidden textarea for the same
+required value and submission checks. The regular pilot still uses
+`scenarios.json`. To include the control, start the server as above
+and use the generated diagnostic list for both the matrix and its review.
+
+```bash
+export CASES_FILE="$PWD/test/assistive/dist/diagnostics.json"
+node "$driver/matrix.mjs" firefox list-choice dialog-return message message-plain
+```
+
+Keep these results separate from the pilot. For both editors,
+`state.trace.editor.text` is the settled text on the editing surface.
+Each editing event records the text and current `selected` range in
+`event.editor`. Check `beforeinput` for `targets`, the ranges the browser
+reported for replacement. An empty list means no reported ranges. A
+null range is unavailable or outside the editor. Offsets count UTF-16
+code units in the single line of synthetic text. Compare direct input,
+composition and native synchronization in dispatch order. For example,
+a composition starting at offset 1 after H can append Hello to that H.
+
 For `dialog-return`, follow Tab to `launch`, the Enter key and click,
 then Escape from `close` back to `launch`. For `pickup`, compare key
 repeats, clicks on the summary and native `toggle` events on the details
