@@ -4,6 +4,76 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Full pilot on December 19–20
+
+Each browser ran all 14 cases on three independent restores with bundle
+`6e7d417a782a`, scenarios `17b97013e66c` and the standard keyboard.
+Chrome used driver `8cb17a5`. Firefox used `a5800ee`, which also handles
+the Firefox startup prompt described below.
+
+| Browser | Behavioral passes | Consistency | Cases retried | Case time | Completed restores | Including interruptions |
+| ------- | ----------------: | ----------: | ------------: | --------: | -----------------: | ----------------------: |
+| Chrome  |             39/42 |        100% |             1 |     21:04 |              30:01 |                   37:10 |
+| Firefox |             29/42 |       97.6% |             3 |     23:09 |              28:28 |                   40:04 |
+
+Consistency counts repeated outcomes, including failures. All 68 passes
+remain unbaselined. Neither browser met the readiness criteria.
+
+### Selection and feedback
+
+The fruit dialog, listbox and file menu passed on all six restores.
+Each dialog recorded a Submit click and submitted Banana. The filter
+also submitted Banana every time but failed the speech check on Enter.
+
+- Chrome delivered one Enter keydown at `Ban` and one keyup at `Banana`
+  each time. All three raw captures included “ana” without the full label.
+- Firefox twice named Banana while describing the field as `ban`.
+  The other restore requested only “b deleted”. The field stayed closed
+  and retained Banana through navigation to Submit in all three cases.
+- In Firefox, Enter clicked Save draft and the status showed “Draft saved”
+  three times. The form alert showed “Name required” three times. Neither
+  message appeared in the corresponding raw speech requests. All six
+  Chrome feedback checks passed.
+
+### Firefox focus and keyboard input
+
+On one restore, TalkBack named Edit settings on the first Tab while DOM
+focus was on the body. Enter left the dialog closed. The other two
+restores moved focus to the launch button, opened the dialog and restored
+focus after Escape.
+
+On that same restore the runner pressed Tab 12 times seeking Message.
+The textarea ended focused with 13 tab characters and the runner stopped
+the case before typing Hello. The editor inserts a tab when already
+focused. The fixture only recorded the final observation for that group
+of presses. It cannot establish when focus first entered the editor.
+On the other two restores TalkBack said “Cleared text” on keyboard
+dismissal and the form still submitted Hello.
+
+### Interruptions and setup
+
+One Chrome restore lost the tab before the sheet case. In the previous
+case Tab reached browser suggestions and DOM focus ended on the body.
+One Firefox restore exhausted startup window checks. Two others stopped
+on unsettled speech. During Pickup, 25 requests included both “collapsed”
+and “expanded”. The last said “expanded” and a later page read found
+the disclosure closed. During Control+A the keyboard layout request left
+1.081 s of measured quiet. The later read found the filter open and empty.
+
+The following earlier attempts are outside the table.
+
+- Twelve Chrome restores on `27cc314` took 88:05. Only one completed.
+  Six stopped on unrecognized speech records. A redacted inspection
+  identified an uninterruptible queued request with a pitch bundle,
+  both null hints and no flags field. Driver `8cb17a5` retains that
+  complete format for speech checks. Truncated requests still stop capture.
+- Five Firefox startup failures and one diagnostic restore took 17:47.
+  A crash report prompt appeared behind Android's default-browser chooser.
+  Driver `a5800ee` checks the native Firefox controls and foreground
+  activity before tapping CLOSE once during setup. All three completed
+  restores recorded both dismissals and verified the page. No report
+  was sent. The prompt alone cannot establish when a crash occurred.
+
 ## Firefox activation and input on December 19
 
 Three restores paired the dialog with a plain button and the combobox
