@@ -47,11 +47,20 @@ await Promise.all(tags.map((tag) => find(tag).updateComplete));
 
 // Keep a cumulative trace so the runner can compare consecutive observations
 // without clearing the page or issuing another command between presses.
-const traceFocus = ['list-choice', 'live-save', 'fruit-dialog'].includes(body.dataset.case);
-const editField =
+const traceFocus = [
+  'list-choice',
+  'live-save',
+  'fruit-dialog',
+  'dialog-return',
+  'message',
+  'pickup',
+].includes(body.dataset.case);
+const filter =
   body.dataset.case === 'filter-fruit'
     ? host.shadowRoot.querySelector('input[role="combobox"]')
     : null;
+const editField = filter ?? find('#message');
+const disclosure = find('details');
 const events = editField || traceFocus || body.dataset.case === 'file-menu' ? [] : undefined;
 const identify = (node) => node?.id || node?.localName;
 
@@ -68,7 +77,7 @@ function cursor() {
     pageFocused: document.hasFocus(),
     focus: identify(focus),
     active: id ? focus.getRootNode().getElementById(id)?.textContent.trim() : undefined,
-    open: host.open,
+    open: disclosure?.open ?? host.open,
   };
 }
 
@@ -76,8 +85,9 @@ if (events) {
   const record = (event) => {
     if (
       !editField &&
+      !disclosure &&
       event.type.startsWith('key') &&
-      !['Enter', 'ArrowDown', 'Tab'].includes(event.key)
+      !['Enter', 'ArrowDown', 'Tab', 'Escape'].includes(event.key)
     ) {
       return;
     }
@@ -100,13 +110,15 @@ if (events) {
       target: identify(event.composedPath()[0]),
       related: identify(event.relatedTarget),
       submitter: identify(event.submitter),
+      oldState: event.oldState,
+      newState: event.newState,
       ...(editField && {
         inputType: event.inputType,
         data: event.data,
         composing: event.isComposing,
         value: editField.value,
-        selectionStart: editField.selectionStart,
-        selectionEnd: editField.selectionEnd,
+        selectionStart: filter?.selectionStart,
+        selectionEnd: filter?.selectionEnd,
       }),
       ...cursor(),
     });
@@ -118,8 +130,12 @@ if (events) {
     types.push('focusin', 'focusout', 'submit');
   }
 
+  if (disclosure) {
+    types.push('toggle');
+  }
+
   if (editField) {
-    // Capture the native edit before the combobox filters or Lit renders.
+    // Capture the native edit before the component handles it.
     types.push(
       'focus',
       'blur',
@@ -132,7 +148,9 @@ if (events) {
   }
 
   for (const type of types) {
-    (editField ?? globalThis).addEventListener(type, record, { capture: true, passive: true });
+    // Listen above the textarea host to see the previous target, the
+    // shadow editor's composed events and the light DOM submit button.
+    (filter ?? globalThis).addEventListener(type, record, { capture: true, passive: true });
   }
 }
 

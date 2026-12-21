@@ -213,7 +213,11 @@
     "assertions": [
       {
         "step": 1,
-        "speech": "Edit settings"
+        "speech": "Edit settings",
+        "state": {
+          "focus": "launch",
+          "open": false
+        }
       },
       {
         "step": 2,
@@ -290,7 +294,7 @@
     "name": "pickup",
     "tags": ["rc-disclosure"],
     "level": "Interaction",
-    "markup": "<rc-disclosure><details><summary>Pickup</summary><p>Front desk</p></details></rc-disclosure>",
+    "markup": "<rc-disclosure><details id='pickup'><summary>Pickup</summary><p>Front desk</p></details></rc-disclosure>",
     "steps": ["Alt+ArrowRight~Pickup", "Alt+Enter", "Alt+ArrowRight"],
     "assertions": [
       {
@@ -480,7 +484,11 @@
     "assertions": [
       {
         "step": 1,
-        "speech": "Message"
+        "speech": "Message",
+        "state": {
+          "focus": "rc-textarea",
+          "value": ""
+        }
       },
       {
         "step": 3,

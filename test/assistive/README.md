@@ -60,6 +60,24 @@ The DOM smoke test only exercises the keyboard equivalent of supported actions. 
 adding new gestures. The page publishes observations after component upgrades and Lit updates.
 Keep test data synthetic and labels stable. Changing a scenario requires no Android driver change.
 
+For a `Tab~pattern` step with a `state.focus` assertion, the runner saves
+page state in each attempt. Compare the new events with the preceding
+attempt. Navigation stops on the first matching announcement or DOM
+target. Both must match on that press to continue. A missing announcement
+is a speech failure even if focus is correct. A missing focus target
+blocks the next action even if TalkBack named it.
+
+For `message`, check the page focus on `rc-textarea`, the shadow focus
+on `editor` and the native textarea value. A Tab after entry can insert
+a tab character. The trace records the native value at event capture,
+before the editor may have synchronized it. Check the settled value
+after keyboard dismissal and the submitted note separately.
+
+For `dialog-return`, follow Tab to `launch`, the Enter key and click,
+then Escape from `close` back to `launch`. For `pickup`, compare key
+repeats, clicks on the summary and native `toggle` events on the details
+element with the final open state. Count speech requests separately.
+
 For `live-save` and `required-name`, `state.feedback` records the text inside
 the snackbar status or form alert. Both start empty. Check the message on
 the same step as the required speech and check that the alert clears when

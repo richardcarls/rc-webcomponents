@@ -12,6 +12,14 @@ const failures = [];
 // The desktop equivalent establishes that capture sees the actual key
 // target and virtual cursor before the component handles the key.
 const traced = {
+  'dialog-return': {
+    step: 2,
+    key: 'Enter',
+    target: 'launch',
+    initiallyOpen: false,
+    fromTab: true,
+    focus: 'close',
+  },
   'file-menu': {
     step: 2,
     key: 'Enter',
@@ -186,6 +194,74 @@ try {
           checkEdits(state.trace, key.slice(5), started);
         }
 
+        if (item.name === 'message' && key === 'Tab') {
+          const { trace } = JSON.parse(await page.locator('body').getAttribute('data-observation'));
+          const tabs = trace.events.filter((e) => e.key === 'Tab');
+
+          assert.equal(trace.focus, 'editor');
+          assert.ok(tabs.every((e) => e.trusted && !e.repeat && e.value === ''));
+
+          assert.deepEqual(
+            tabs.map((e) => [e.type, e.target]),
+            [
+              ['keydown', 'h1'],
+              ['keyup', 'editor'],
+            ],
+          );
+
+          assert.ok(trace.events.some((e) => e.type === 'focusin' && e.target === 'editor'));
+        }
+
+        if (item.name === 'message' && expected?.submitted) {
+          const { trace } = JSON.parse(await page.locator('body').getAttribute('data-observation'));
+
+          assert.ok(
+            trace.events.some((e) => e.type === 'input' && e.target === 'editor' && e.trusted),
+          );
+
+          assert.ok(trace.events.some((e) => e.type === 'submit' && e.value === 'Hello'));
+        }
+
+        if (item.name === 'dialog-return' && key === 'Escape') {
+          const { trace } = JSON.parse(await page.locator('body').getAttribute('data-observation'));
+
+          assert.ok(
+            trace.events.some(
+              (e) =>
+                e.key === 'Escape' && e.type === 'keydown' && e.target === 'close' && e.trusted,
+            ),
+          );
+
+          assert.equal(trace.events.filter((e) => e.type === 'focusin').at(-1).target, 'launch');
+        }
+
+        if (item.name === 'pickup' && key === 'Alt+Enter') {
+          await page.waitForFunction(
+            () =>
+              JSON.parse(globalThis.document.body.dataset.observation).trace.events.some(
+                (e) => e.type === 'toggle',
+              ),
+            null,
+            { timeout: 1800 },
+          );
+
+          const { trace } = JSON.parse(await page.locator('body').getAttribute('data-observation'));
+          const actions = trace.events.filter(
+            (e) => ['keydown', 'click', 'toggle'].includes(e.type) && e.key !== 'Tab',
+          );
+
+          assert.ok(actions.every((e) => e.trusted));
+
+          assert.deepEqual(
+            actions.map((e) => [e.type, e.target, e.open]),
+            [
+              ['keydown', 'summary', false],
+              ['click', 'summary', false],
+              ['toggle', 'pickup', true],
+            ],
+          );
+        }
+
         if (item.name === 'fruit-dialog' && expected?.submitted) {
           const { trace } = JSON.parse(await page.locator('body').getAttribute('data-observation'));
           const actions = trace.events.filter((e) => e.type === 'click' || e.type === 'submit');
@@ -233,8 +309,10 @@ try {
             checkTab(after.events.slice(start, after.events.indexOf(presses[0])), trace.target);
           }
 
-          if (item.name === 'live-save') {
-            const clicks = after.events.filter((e) => e.type === 'click' && e.target === 'notify');
+          if (item.name === 'live-save' || item.name === 'dialog-return') {
+            const clicks = after.events.filter(
+              (e) => e.type === 'click' && e.target === trace.target,
+            );
 
             assert.equal(clicks.length, 1);
             assert.ok(clicks[0].trusted);
