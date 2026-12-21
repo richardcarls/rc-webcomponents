@@ -93,6 +93,14 @@
         }
       },
       {
+        "step": 7,
+        "state": {
+          "open": false,
+          "inputText": "Banana",
+          "value": "banana"
+        }
+      },
+      {
         "step": 8,
         "state": {
           "submitted": {
