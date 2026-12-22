@@ -4,6 +4,41 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Filter completion and a native input on December 21
+
+`filter-fruit` and the `filter-plain` control ran on three independent
+restores per browser. The Windows emulator used driver `5df908c`, component
+bundle `25204cb1134b`, diagnostics `7e32ee0220c4` and keyboard `df632fe35e67`.
+
+| Browser | Combobox | Native input | Consistency | Case time | Completed restores | Including interruptions |
+| ------- | -------: | -----------: | ----------: | --------: | -----------------: | ----------------------: |
+| Chrome  |      2/3 |          0/3 |       83.3% |      5:15 |              13:21 |                   16:13 |
+| Firefox |      2/3 |          0/3 |       83.3% |      5:09 |               8:47 |                    8:47 |
+
+All twelve executions received one Enter keydown without a repeat, showed
+Banana and submitted `banana`. Every failure was a speech check on Enter.
+
+- In Chrome the keyboard changed `ban` to `Ban` just before Enter in both
+  fixtures. The native input requested “B replaced b” and “ana” each time.
+  The combobox made the same two requests on its failed run. It requested
+  “Banana replaced ban, Banana” on the other two.
+- In Firefox the native input requested only “b deleted”. The combobox
+  made that request too, then described the field as it closed. Two
+  descriptions gave Banana as the value. The third still gave `ban`.
+
+An earlier Firefox series on the same build gave 3/3 for the combobox and
+0/3 for the native input. Across both series the native input never
+produced the full label.
+
+A script that replaces the value of a native input is enough to lose the
+label. The combobox needs no change for this result. The native input
+never describes the field on Enter, so it cannot show whether the stale
+Firefox description also occurs outside the component. Keep both speech
+checks and report these failures as browser and TalkBack behavior.
+
+One further Chrome restore stopped before any case because an ADB port
+forward failed. The next restore replaced it. The cause is unknown.
+
 ## Firefox focus and keyboard input on December 20
 
 Driver `5a59b5e` and fixtures `ad908ae` recorded page state after each
