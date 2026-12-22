@@ -1,8 +1,8 @@
 # Screen-reader pilot
 
 The component project owns [interaction scenarios](scenarios.json), [manual evaluations](manual.json)
-and reviewed transcripts under `goldens/<browser>/`. The Android driver currently lives in the
-sibling Recipe Tome checkout. Keep unreviewed evidence in its private cache.
+and reviewed transcripts under `goldens/<browser>/`. The `at-baselines` tool
+drives the emulator. It isn't published yet, so run it from a local clone. Keep unreviewed evidence in its private cache.
 See [pilot observations](PILOT.md) for the measured results and unresolved issues.
 
 ## Running the checks
@@ -16,30 +16,27 @@ From the workspace root, build the packages with `yarn build` after changes. Run
 1. After Docker exits, run `yarn at:serve`. Leave this loopback server running for the emulator.
    Each generated HTML page loads a bundle built from the aggregate package's dist entry.
    The page records its SHA-256 in `data-build`. The runner records it with each case.
-1. Follow the emulator README to provision the image and verify a baseline. With the emulator
-   stopped, run the Android pilot from another terminal in this workspace.
+1. Follow the tool's README to install the command, then its Android guide to provision the image.
+   With the emulator stopped, run the pilot from `test/assistive` in another terminal.
 
 ```bash
-driver=../recipe-tome-pwa/test/device/emulator
-export CASES_FILE="$PWD/test/assistive/scenarios.json"
-export FIXTURE_URL=http://localhost:4319/
-node "$driver/matrix.mjs" chrome
+at-baselines matrix chrome
 ```
 
-Use `firefox` for the other profile. For iteration, boot with `emulator.mjs start`, enable
-`emulator.mjs talkback on`, run `cases.mjs save live-save`, then use `emulator.mjs stop`.
-Each command uses the driver directory above. Compare with `reliability.mjs` and the three
-local JSON paths from a single profile. Keep the same environment variables for that command.
+[The configuration](at-baselines.config.json) names the scenarios and fixture server and pins
+the tool version. Use `firefox` for the other profile. For iteration, run `at-baselines start`,
+`at-baselines talkback on` and `at-baselines run save live-save`, then `at-baselines stop`.
+Compare with `at-baselines summary` and the three local JSON paths from a single profile.
 Inspect actual speech, focus, action results, timings and any differences before accepting a
 transcript. Missing transcripts fail comparison until explicitly approved. Never commit raw logs.
 
-To repeat a few tasks on three independent restores, keep the variables above
-and pass the same names to both commands. Substitute the three evidence paths
+To repeat a few tasks on three independent restores, pass the same names to both
+commands. Substitute the three evidence paths
 printed by the matrix.
 
 ```bash
-node "$driver/matrix.mjs" firefox live-save required-name
-node "$driver/reliability.mjs" first.json second.json third.json live-save required-name
+at-baselines matrix firefox live-save required-name
+at-baselines summary first.json second.json third.json live-save required-name
 ```
 
 The summary checks the selected tasks in fixture order on each boot. A successful
@@ -80,8 +77,8 @@ required value and submission checks. The regular pilot still uses
 and use the generated diagnostic list for both the matrix and its review.
 
 ```bash
-export CASES_FILE="$PWD/test/assistive/dist/diagnostics.json"
-node "$driver/matrix.mjs" firefox list-choice dialog-return message message-plain
+at-baselines matrix --cases=dist/diagnostics.json firefox \
+  list-choice dialog-return message message-plain
 ```
 
 Keep these results separate from the pilot. For both editors,
@@ -182,8 +179,7 @@ Compare the two cases on independent restores with the generated diagnostic
 list. Use the same browser and fixture build for the whole series.
 
 ```bash
-export CASES_FILE="$PWD/test/assistive/dist/diagnostics.json"
-node "$driver/matrix.mjs" firefox filter-fruit filter-plain
+at-baselines matrix --cases=dist/diagnostics.json firefox filter-fruit filter-plain
 ```
 
 `type:` injects text through ADB. To press each letter on the emulator's
