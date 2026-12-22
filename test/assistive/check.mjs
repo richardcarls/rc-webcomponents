@@ -247,6 +247,7 @@ try {
 
           checkEditor(trace, expected.submitted.note, item.name === 'message-plain');
           assert.equal(trace.editor.text, expected.submitted.note);
+          assert.ok(trace.mutations.some((batch) => batch.editor.text === expected.submitted.note));
 
           assert.ok(
             trace.events.some((e) => e.type === 'input' && e.target === 'editor' && e.trusted),

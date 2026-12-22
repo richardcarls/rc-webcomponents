@@ -491,6 +491,10 @@
         }
       },
       {
+        "step": 2,
+        "forbid": "\\bcleared text\\b"
+      },
+      {
         "step": 3,
         "forbid": "\\bcleared text\\b",
         "state": {

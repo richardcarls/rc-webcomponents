@@ -197,6 +197,33 @@ if (events) {
   }
 }
 
+// Record text changes in batches to correlate accessibility announcements
+// with editor DOM replacement. Text belongs to the synthetic fixture only.
+const mutations = editor ? [] : undefined;
+
+if (editor) {
+  const observer = new globalThis.MutationObserver((records) => {
+    mutations.push({
+      epochMs: Date.now(),
+      editor: editorState(),
+      value: editField.value,
+      changes: records.map((record) => ({
+        type: record.type,
+        oldValue: record.oldValue,
+        added: Array.from(record.addedNodes, (node) => node.textContent),
+        removed: Array.from(record.removedNodes, (node) => node.textContent),
+      })),
+    });
+  });
+
+  observer.observe(editor, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    characterDataOldValue: true,
+  });
+}
+
 // A viewport resize is a clue about keyboard visibility, not a readiness check.
 const viewport = editField && globalThis.visualViewport;
 const heights = viewport ? [] : undefined;
@@ -228,7 +255,13 @@ function observe() {
     : find('#error[role="alert"]');
   const observation = JSON.stringify({
     focus: focused.id || focused.localName,
-    trace: events && { ...cursor(), events, heights, editor: editor ? editorState() : undefined },
+    trace: events && {
+      ...cursor(),
+      events,
+      heights,
+      mutations,
+      editor: editor ? editorState() : undefined,
+    },
     feedback: feedback?.textContent.trim(),
     trigger:
       focused === host && host.shadowRoot?.activeElement?.getAttribute('aria-expanded') === 'false',
