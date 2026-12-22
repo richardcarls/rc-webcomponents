@@ -6,13 +6,15 @@ TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in t
 
 ## Chrome baselines on December 22
 
-Thirteen tasks have reviewed Chrome transcripts in `goldens/chrome/`. Three
+All 14 tasks have reviewed Chrome transcripts in `goldens/chrome/`. Three
 more restores with bundle `b59b15372db8` passed 42/42 with no retries, and
-only approved wording that recurred was saved. A final comparison restore
-gave 13 `PASS`. Chrome has passed all 98 runs on this bundle.
+approved wording that recurred was saved for 13 tasks. A final comparison
+restore gave 13 `PASS`. Chrome has passed all 98 runs on this bundle.
 
-`filter-fruit` has no baseline yet. Its speech on Enter was the same on the
-first six restores but the echo of `ban` varied between “ban”, “an” and “n”.
+The `filter-fruit` baseline is the approved transcript from the first three
+restores. Its speech on Enter was the same on the first six restores but the
+echo of `ban` varied between “ban”, “an” and “n”. Typing echoes never fail a
+run. Replaying all seven restores against the baselines gave no failures.
 `message` echoes also vary. One of its three approved variants recurred, so
 other echoes report `REVIEW`.
 

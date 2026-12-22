@@ -191,6 +191,13 @@ hardware keyboard, run `filter-fruit-keys` and `filter-plain-keys`. In
 `filter-plain-typed` the keyboard enters the whole word and Enter changes
 nothing. It records how TalkBack echoes typing without a scripted value.
 
+TalkBack echoes typed text differently between identical runs, such as
+“ban”, “an” or “n”. Never require an echo in `speech` on a `type:` step.
+With a baseline in place a new echo reports `REVIEW` and exits 0. Check
+the typed value in `state` instead. `filter-fruit` reports `REVIEW` in
+Chrome even with the approved echo, because the optional “collapsed” is
+not spoken.
+
 Three scenarios list a Firefox issue under `known`. `live-save` and
 `required-name` match only when the message is on the page and TalkBack
 requests no speech for it. `filter-fruit` matches only the exact old-query
