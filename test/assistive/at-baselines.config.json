@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.1.1",
   "cases": "scenarios.json",
   "fixture": "http://localhost:4319/"
 }

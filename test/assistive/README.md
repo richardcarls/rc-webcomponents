@@ -2,7 +2,8 @@
 
 The component project owns [interaction scenarios](scenarios.json), [manual evaluations](manual.json)
 and reviewed transcripts under `goldens/<browser>/`. The `at-baselines` tool
-drives the emulator. It isn't published yet, so run it from a local clone. Keep unreviewed evidence in its private cache.
+drives the emulator. It isn't published yet, so run it from a local clone. Keep unreviewed
+evidence in its private cache.
 See [pilot observations](PILOT.md) for the measured results and unresolved issues.
 
 ## Running the checks
@@ -27,8 +28,10 @@ at-baselines matrix chrome
 the tool version. Use `firefox` for the other profile. For iteration, run `at-baselines start`,
 `at-baselines talkback on` and `at-baselines run save live-save`, then `at-baselines stop`.
 Compare with `at-baselines summary` and the three local JSON paths from a single profile.
-Inspect actual speech, focus, action results, timings and any differences before accepting a
-transcript. Missing transcripts fail comparison until explicitly approved. Never commit raw logs.
+Inspect actual speech, focus, action results, timings and any differences before running
+`at-baselines approve <report.json>` to add the reviewed transcript. Use `--update` on that
+command to replace approved variants. Missing transcripts fail comparison until explicitly
+approved. Never commit raw logs.
 
 To repeat a few tasks on three independent restores, pass the same names to both
 commands. Substitute the three evidence paths
@@ -144,9 +147,9 @@ A smaller viewport can indicate a visible keyboard. Neither the resize
 nor a keyboard announcement guarantees that composition is ready.
 
 Keep the array order. `at` is the browser event timestamp and `received`
-is the capture time in milliseconds on the page clock. A keyup can have
-an earlier timestamp than an intervening keydown. Check `repeat` and
-count the keydowns between releases before diagnosing a missed action.
+is the capture time in milliseconds on the page clock. A `keyup` event can have
+an earlier timestamp than an intervening `keydown` event. Check `repeat` and
+count the `keydown` events between releases before diagnosing a missed action.
 These diagnostics never supply expected speech.
 
 Strings in `speech` and `forbid` are case-insensitive regular expressions.
