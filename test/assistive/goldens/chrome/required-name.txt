@@ -1,0 +1,9 @@
+Tab~             Required. Editing. Edit box. Guest name
+Enter            Name required
+type:Ada         da
+Enter            (silent)
+--- or ---
+Tab~             Required. Editing. Edit box. Guest name
+Enter            Name required
+type:Ada         a
+Enter            (silent)

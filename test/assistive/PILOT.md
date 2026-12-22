@@ -4,6 +4,18 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Chrome baselines on December 22
+
+Thirteen tasks have reviewed Chrome transcripts in `goldens/chrome/`. Three
+more restores with bundle `b59b15372db8` passed 42/42 with no retries, and
+only approved wording that recurred was saved. A final comparison restore
+gave 13 `PASS`. Chrome has passed all 98 runs on this bundle.
+
+`filter-fruit` has no baseline yet. Its speech on Enter was the same on the
+first six restores but the echo of `ban` varied between “ban”, “an” and “n”.
+`message` echoes also vary. One of its three approved variants recurred, so
+other echoes report `REVIEW`.
+
 ## Firefox pilot with known issues on December 22
 
 `scenarios.json` now documents three Firefox issues as `KNOWN`. The full

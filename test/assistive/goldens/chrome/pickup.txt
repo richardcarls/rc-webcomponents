@@ -1,0 +1,3 @@
+Alt+ArrowRight~  collapsed. Pickup. disclosure triangle
+Alt+Enter        expanded | expanded. Pickup. disclosure triangle
+Alt+ArrowRight   Front desk
