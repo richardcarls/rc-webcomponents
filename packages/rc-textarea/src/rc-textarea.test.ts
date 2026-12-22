@@ -1733,6 +1733,35 @@ describe('RCTextarea — content language', () => {
     expect($lines().item(0).classList.contains('line--neutral')).toBe(false);
   });
 
+  test('preserves native plain text when composition commits', async () => {
+    const host = await renderTextarea(html`
+      <form>
+        <rc-textarea data-testid="host">
+          <textarea name="note" aria-label="Message"></textarea>
+        </rc-textarea>
+      </form>
+    `);
+    const $editor = getEditor(host);
+
+    await waitRender();
+
+    const $line = $editor.querySelector<HTMLElement>('.line')!;
+    const $text = document.createTextNode('Hello');
+
+    $editor.focus();
+    $editor.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    $line.replaceChildren($text);
+    placeCaretAtEnd($editor);
+    $editor.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+    $editor.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'Hello' }));
+
+    await waitRender();
+    expect($line.firstChild).toBe($text);
+    expect(host.value).toBe('Hello');
+    expect(getSlottedTextarea(host).value).toBe('Hello');
+    expect(new FormData(host.closest('form')!).get('note')).toBe('Hello');
+  });
+
   test('holds line marks and direction until composition ends', async () => {
     const host = await renderTextarea(html`
       <rc-textarea data-testid="host" line-direction="auto">
