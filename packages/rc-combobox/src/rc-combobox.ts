@@ -752,6 +752,7 @@ export class RCCombobox extends RCSelect {
           placeholder=${this._inputPlaceholder}
           .value=${this._filterText}
           autocomplete="off"
+          autocapitalize=${this.allowCreate ? nothing : 'none'}
           spellcheck="false"
           @input=${this._handleInput}
           @keydown=${this._handleInputKeyDown}
@@ -872,6 +873,7 @@ export class RCCombobox extends RCSelect {
             placeholder=${this._inputPlaceholder}
             .value=${this._filterText}
             autocomplete="off"
+            autocapitalize=${this.allowCreate ? nothing : 'none'}
             spellcheck="false"
             @input=${this._handleInput}
             @keydown=${this._handleInputKeyDown}

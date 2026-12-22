@@ -101,7 +101,7 @@ chips keep their full touch target.
 
 ## Create and validate options
 
-Add the `allow-create` attribute to show a **"Create 'X'"** option when typed text has no exact match in the option list. Activating it inserts the new option into the native `<select>`, selects it, and fires `rc-combobox-create`.
+Add the `allow-create` attribute to show a **"Create 'X'"** option when typed text has no exact match in the option list. Activating it inserts the new option into the native `<select>`, selects it, and fires `rc-combobox-create`. On-screen keyboards can capitalize the text, since it becomes the option's label. Without `allow-create` the filter input sets `autocapitalize="none"`.
 
 ```html
 <rc-combobox allow-create placeholder="Add a tag…">

@@ -532,6 +532,34 @@ test('Escape clears filter and closes popup', async () => {
   expect($input.value).toBe('');
 });
 
+test('the filter turns off automatic capitalization unless typed text can become a label', async () => {
+  for (const popupMode of ['popover', 'dialog'] as const) {
+    const screen = render(makeCombobox({ popupMode }));
+    const $host = await getHost(screen);
+
+    if (popupMode === 'dialog') {
+      $host.openPopup();
+      await $host.updateComplete;
+    }
+
+    const $input = $host.renderRoot.querySelector<HTMLInputElement>(
+      popupMode === 'dialog' ? '#dialog-input' : '#trigger',
+    )!;
+
+    expect($input.getAttribute('autocapitalize')).toBe('none');
+
+    $host.allowCreate = true;
+    await $host.updateComplete;
+    expect($input.hasAttribute('autocapitalize')).toBe(false);
+
+    $host.allowCreate = false;
+    await $host.updateComplete;
+    expect($input.getAttribute('autocapitalize')).toBe('none');
+
+    screen.unmount();
+  }
+});
+
 test('allowcreate: unmatched input dispatches and creates public native/listbox state', async () => {
   const screen = render(makeCombobox({ allowCreate: true }));
   const $host = await getHost(screen);
