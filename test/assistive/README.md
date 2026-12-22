@@ -191,6 +191,13 @@ hardware keyboard, run `filter-fruit-keys` and `filter-plain-keys`. In
 `filter-plain-typed` the keyboard enters the whole word and Enter changes
 nothing. It records how TalkBack echoes typing without a scripted value.
 
+Three scenarios list a Firefox issue under `known`. `live-save` and
+`required-name` match only when the message is on the page and TalkBack
+requests no speech for it. `filter-fruit` matches only the exact old-query
+wording on Enter, and is `intermittent` because most runs pass. Every other
+check in the case must pass. If Firefox starts announcing the messages, the
+run reports `FIXED` and the entry should be removed.
+
 Check that the popup stays closed and the selection survives the move to
 Submit fruit. An Android keyboard can repeat the committed label as a
 composition input during navigation. Activating Submit can close a reopened

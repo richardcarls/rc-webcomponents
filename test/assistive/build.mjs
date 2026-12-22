@@ -61,6 +61,9 @@ export async function fixtures() {
   plainFilter.name = 'filter-plain';
   plainFilter.tags = [];
 
+  // The known wording was documented for the combobox only.
+  delete plainFilter.known;
+
   plainFilter.markup =
     '<label for="trigger">Fruit</label><input id="trigger" type="text" autocomplete="off" spellcheck="false">' +
     '<input type="hidden" name="fruit" value=""><button type="submit">Submit fruit</button>';
@@ -89,6 +92,12 @@ export async function fixtures() {
     for (const assertion of keyed.assertions) {
       if (assertion.step > at) {
         assertion.step += query.length - 1;
+      }
+    }
+
+    for (const known of Object.values(keyed.known ?? {})) {
+      if (known.step > at) {
+        known.step += query.length - 1;
       }
     }
 

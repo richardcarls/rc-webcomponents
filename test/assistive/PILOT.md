@@ -4,6 +4,26 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Firefox pilot with known issues on December 22
+
+`scenarios.json` now documents three Firefox issues as `KNOWN`. The full
+series repeated on three restores with bundle `b59b15372db8`.
+
+| Result                          | Runs |
+| ------------------------------- | ---: |
+| Passed the behavior checks      |   35 |
+| `KNOWN`, silent live region     |    6 |
+| `KNOWN`, old query on the field |    1 |
+| `FAIL` or `ERROR`               |    0 |
+
+Consistency was 97.6% with 3 cases retried. Cases took 14:31 and restores
+18:45. `live-save` and `required-name` requested no speech for the visible
+message on every restore. On the second restore `filter-fruit` spoke Banana
+and submitted it but described the field as `b`. That makes three of 21
+Windows runs of the combobox, now including the current bundle.
+
+`KNOWN` does not count toward behavioral readiness, so Firefox stays advisory.
+
 ## Full pilot on Windows on December 21
 
 All 14 tasks ran on three restores per browser on the Windows emulator with

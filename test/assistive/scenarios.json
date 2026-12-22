@@ -62,6 +62,14 @@
       "Alt+ArrowRight~Submit fruit",
       "Alt+Enter"
     ],
+    "known": {
+      "firefox": {
+        "reason": "Firefox can describe the committed field with an earlier query",
+        "step": 6,
+        "heard": "^(collapsed|collapsed\\. Editing\\. Banana\\. Edit box\\. (b|ba|ban)\\. Fruit)$",
+        "intermittent": true
+      }
+    },
     "assertions": [
       {
         "step": 1,
@@ -406,6 +414,13 @@
     "level": "Interaction",
     "markup": "<button type='button' id='notify'>Save draft</button><rc-snackbar duration='0'></rc-snackbar>",
     "steps": ["Tab~Save draft", "Enter"],
+    "known": {
+      "firefox": {
+        "reason": "Firefox sends no announcement event for live regions",
+        "step": 2,
+        "silent": true
+      }
+    },
     "assertions": [
       {
         "step": 1,
@@ -433,6 +448,13 @@
     "level": "Extended",
     "markup": "<rc-field><label slot='label' for='name'>Guest name</label><input id='name' name='guest' required aria-describedby='error'></rc-field><p id='error' role='alert'></p><button type='submit'>Send form</button>",
     "steps": ["Tab~Guest name", "Enter", "type:Ada", "Enter"],
+    "known": {
+      "firefox": {
+        "reason": "Firefox sends no announcement event for live regions",
+        "step": 2,
+        "silent": true
+      }
+    },
     "assertions": [
       {
         "step": 1,
