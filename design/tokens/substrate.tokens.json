@@ -163,6 +163,35 @@
           }
         },
         {
+          "name": "color/computed/core-meter-suboptimal-fill-background",
+          "type": "COLOR",
+          "scopes": [
+            "FRAME_FILL",
+            "SHAPE_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-suboptimal-fill-background)"
+          },
+          "cssVar": "--rc-meter-suboptimal-fill-background",
+          "description": "Resolved from --rc-meter-suboptimal-fill-background, which composes a color at use time.",
+          "values": {
+            "Light": {
+              "r": 0.642975,
+              "g": 0.369572,
+              "b": 0,
+              "a": 1,
+              "hex": "#a45e00"
+            },
+            "Dark": {
+              "r": 0.934784,
+              "g": 0.693483,
+              "b": 0.331136,
+              "a": 1,
+              "hex": "#eeb154"
+            }
+          }
+        },
+        {
           "name": "color/computed/dialog-scrim",
           "type": "COLOR",
           "scopes": [
@@ -2825,6 +2854,96 @@
           }
         },
         {
+          "name": "core/bar-chart-baseline-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-baseline-color)"
+          },
+          "cssVar": "--rc-bar-chart-baseline-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface-muted",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-grid-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-grid-color)"
+          },
+          "cssVar": "--rc-bar-chart-grid-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/border-color",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-label-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-label-color)"
+          },
+          "cssVar": "--rc-bar-chart-label-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface-muted",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-reference-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-reference-color)"
+          },
+          "cssVar": "--rc-bar-chart-reference-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface-muted",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-tooltip-detail-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-tooltip-detail-color)"
+          },
+          "cssVar": "--rc-bar-chart-tooltip-detail-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface-muted",
+              "collection": "Color"
+            }
+          }
+        },
+        {
           "name": "core/border-color",
           "type": "COLOR",
           "scopes": [
@@ -3217,6 +3336,98 @@
           "cssVar": "--rc-line-height",
           "values": {
             "Value": 1.45
+          }
+        },
+        {
+          "name": "core/meter-mark-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-mark-color)"
+          },
+          "cssVar": "--rc-meter-mark-color",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface-muted",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/meter-mark-label-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-mark-label-color)"
+          },
+          "cssVar": "--rc-meter-mark-label-color",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface-muted",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/meter-poor-fill-background",
+          "type": "COLOR",
+          "scopes": [
+            "FRAME_FILL",
+            "SHAPE_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-poor-fill-background)"
+          },
+          "cssVar": "--rc-meter-poor-fill-background",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/error",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/meter-suboptimal-fill-background",
+          "type": "COLOR",
+          "scopes": [
+            "FRAME_FILL",
+            "SHAPE_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-suboptimal-fill-background)"
+          },
+          "cssVar": "--rc-meter-suboptimal-fill-background",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/computed/core-meter-suboptimal-fill-background",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/meter-value-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-value-color)"
+          },
+          "cssVar": "--rc-meter-value-color",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface-muted",
+              "collection": "Color"
+            }
           }
         },
         {
