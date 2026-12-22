@@ -4,6 +4,29 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Full pilot on Windows on December 21
+
+All 14 tasks ran on three restores per browser on the Windows emulator with
+scenarios `327670fc300c`. Chrome ran after `rc-combobox` turned off automatic
+capitalization. The full Firefox series ran before that change, so its last
+row repeats only the filter, with injected text and with hardware keys.
+
+| Browser and tasks | Bundle         | Passed | Consistency | Cases retried | Case time | Restore time |
+| ----------------- | -------------- | -----: | ----------: | ------------: | --------: | -----------: |
+| Chrome, all       | `b59b15372db8` |  42/42 |        100% |             1 |     14:11 |        22:58 |
+| Firefox, all      | `25204cb1134b` |  36/42 |        100% |             0 |     14:15 |        17:44 |
+| Firefox, filter   | `b59b15372db8` |    6/6 |        100% |             0 |      5:29 |         8:55 |
+
+No restore was interrupted. Firefox failed only Save draft and Name required,
+three times each. The page showed both messages and TalkBack requested no
+speech for them. Chrome kept the query as `ban` through Enter and requested
+“Banana replaced ban, Banana” on every restore.
+
+The six Firefox filter runs described the field as Banana. Across 18 Windows
+runs of the combobox, two described it with an old query. The attribute does
+not explain the difference, since Firefox never capitalized the query. All
+passes still need reviewed transcripts.
+
 ## Automatic capitalization in Chrome on December 21
 
 `filter-fruit-lower` and `filter-plain-lower` repeat the hardware-key cases
