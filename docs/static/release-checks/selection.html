@@ -25,6 +25,10 @@
     </main>
 
     <script type="module">
+      import build from '../rc-webcomponents-dist/build.js';
+
+      document.body.dataset.build = build;
+
       const modes = ['auto', 'popover', 'dialog'];
       const kinds = ['select', 'combobox'];
       const params = new URLSearchParams(location.search);

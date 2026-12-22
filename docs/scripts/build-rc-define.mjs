@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
@@ -71,3 +72,20 @@ for (const theme of themePackages) {
 
   console.log(`Built docs theme CSS -> ${theme.outFile}`);
 }
+
+// Identify the exact selection fixture, theme and runtime bundle in AT reports.
+const selectionBuild = createHash('sha256');
+const selectionFiles = [
+  join(docsRoot, 'static', 'release-checks', 'selection.html'),
+  join(docsRoot, 'static', 'rc-theme-material', 'theme.css'),
+  ...readdirSync(outDir)
+    .filter((file) => file.endsWith('.js'))
+    .sort()
+    .map((file) => join(outDir, file)),
+];
+
+for (const file of selectionFiles) {
+  selectionBuild.update(readFileSync(file));
+}
+
+writeFileSync(join(outDir, 'build.js'), `export default '${selectionBuild.digest('hex')}';\n`);
