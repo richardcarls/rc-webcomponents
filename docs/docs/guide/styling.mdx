@@ -30,6 +30,12 @@ adapts automatically:
 
 No class-based theming or JavaScript needed for basic color scheme support.
 
+Highlighted options use `CanvasText` for the background and `Canvas` for the
+text. This reverses the normal system colors to keep the label readable
+in both schemes. When customizing highlights, set `--rc-highlight` and
+`--rc-highlight-text` together and check the contrast on hovered, active
+and selected options.
+
 ## Global design tokens
 
 The optional `base.css` export defines semantic tokens that all components
@@ -86,8 +92,8 @@ and in the editor data described below.
 | Role                 | Tokens and defaults                                                                                                                                                                                                                                                                                                                                                                       |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Surfaces             | `--rc-surface: Canvas`; `--rc-field: Field`; `--rc-button-bg: ButtonFace`                                                                                                                                                                                                                                                                                                                 |
-| Text                 | `--rc-field-text: FieldText`; `--rc-button-text: ButtonText`; `--rc-highlight-text: HighlightText`; `--rc-text-disabled: GrayText`                                                                                                                                                                                                                                                        |
-| Accent and selection | `--rc-accent: Highlight` (`AccentColor` when supported); `--rc-highlight: Highlight`                                                                                                                                                                                                                                                                                                      |
+| Text                 | `--rc-field-text: FieldText`; `--rc-button-text: ButtonText`; `--rc-highlight-text: Canvas`; `--rc-text-disabled: GrayText`                                                                                                                                                                                                                                                               |
+| Accent and selection | `--rc-accent: Highlight` (`AccentColor` when supported); `--rc-highlight: CanvasText`                                                                                                                                                                                                                                                                                                     |
 | Border and elevation | `--rc-border-color: ButtonBorder`; `--rc-border-width: 1px`; `--rc-border-style: solid`; `--rc-border: var(--rc-border-width) var(--rc-border-style) var(--rc-border-color)`; `--rc-shadow: 0 2px 8px color-mix(in srgb, CanvasText 15%, transparent)`                                                                                                                                    |
 | Type                 | `--rc-font-size: 1em`; `--rc-font-weight: 400`; `--rc-line-height: normal` Unset: `--rc-font-family`.                                                                                                                                                                                                                                                                                     |
 | Controls             | `--rc-control-block-size: 2.25em`; `--rc-control-padding-block: 0.25em`; `--rc-control-padding-inline: 0.5em`; `--rc-control-gap: 0.25em`                                                                                                                                                                                                                                                 |

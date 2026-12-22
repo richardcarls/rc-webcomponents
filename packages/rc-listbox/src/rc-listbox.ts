@@ -136,8 +136,8 @@ const LIGHT_DOM_CSS = cssText`
   }
 
   rc-listbox li[role='option'][aria-selected='true'] {
-    background: var(--rc-listbox-selected-bg, Highlight);
-    color: var(--rc-listbox-selected-color, HighlightText);
+    background: var(--rc-listbox-selected-bg, ${rcToken('--rc-highlight')});
+    color: var(--rc-listbox-selected-color, ${rcToken('--rc-highlight-text')});
   }
 
   rc-listbox li[role='option'][aria-disabled='true'] {
@@ -228,8 +228,8 @@ declare module '@rcarls/rc-common' {
  * @cssprop [--rc-listbox-hover-color=inherit] - Text color of a hovered option.
  * @cssprop [--rc-listbox-active-bg=color-mix(in srgb, Highlight 8%, transparent)] - Background of the keyboard-active option.
  * @cssprop [--rc-listbox-active-color=var(--rc-listbox-hover-color, inherit)] - Text color of the keyboard-active option.
- * @cssprop [--rc-listbox-selected-bg=Highlight] - Background of a selected option.
- * @cssprop [--rc-listbox-selected-color=HighlightText] - Text color of a selected option.
+ * @cssprop [--rc-listbox-selected-bg=var(--rc-highlight)] - Background of a selected option.
+ * @cssprop [--rc-listbox-selected-color=var(--rc-highlight-text)] - Text color of a selected option.
  * @cssprop [--rc-listbox-disabled-color=GrayText] - Text color of a disabled option.
  * @cssprop [--rc-listbox-disabled-opacity=1] - Opacity of a disabled option.
  * @cssprop [--rc-item-font-family=inherit] - Option font family; shared with menu and adaptive-menu items.

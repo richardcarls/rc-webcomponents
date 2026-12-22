@@ -97,6 +97,13 @@ export interface RCSelectMessages {
   optionNotSelected: (label: string) => string;
 }
 
+/**
+ * Matches the touch input that `popup-mode="auto"` routes to the native select or the dialog: a
+ * coarse primary pointer, or one that can't hover. Firefox for Android reports a fine pointer
+ * for a touchscreen that also lists a stylus source, but no hover.
+ */
+export const TOUCH_POINTER_QUERY = '(pointer: coarse), (hover: none)';
+
 export const DEFAULT_SELECT_MESSAGES: Readonly<RCSelectMessages> = Object.freeze({
   options: 'Options',
   selectedItems: 'Selected items',
@@ -181,9 +188,9 @@ declare module '@rcarls/rc-common' {
  * @attr display - Controls how selected values appear in the trigger: `'auto'`,
  *   `'chips'`, or `'compact'`.
  * @attr popup-mode - Presents options in an anchored `popover`, a transactional modal
- *   `dialog`, or the `native` select and its own picker. `auto` (default) picks `popover` on a
- *   fine pointer; on a coarse pointer it picks `native` for a single select and `dialog` for
- *   a multiple one.
+ *   `dialog`, or the `native` select and its own picker. `auto` (default) picks `popover` for a
+ *   mouse or touchpad; on a touch screen (`TOUCH_POINTER_QUERY`) it picks `native` for a single
+ *   select and `dialog` for a multiple one.
  * @attr dialog-cancel-button - Shows or hides the leading cancel action.
  * @attr [has-value] - Present when one or more options are selected. Use with CSS
  *   selectors (e.g. `rc-select[has-value]`) for floating-label wrappers.
@@ -334,14 +341,14 @@ export class RCSelect extends LitElement {
 
   protected _activePopupMode: RCSelectOpenPopupMode = 'popover';
 
-  /** Whether the primary pointer is coarse; resolves `popup-mode="auto"`. */
+  /** Whether `TOUCH_POINTER_QUERY` matches; resolves `popup-mode="auto"`. */
   @state()
-  protected _coarsePointer = false;
+  protected _touchPointer = false;
 
   private _pointerQuery: MediaQueryList | undefined;
 
   private readonly _onPointerQueryChange = (e: MediaQueryListEvent): void => {
-    this._coarsePointer = e.matches;
+    this._touchPointer = e.matches;
   };
 
   private _lastResolvedPopupMode: RCSelectResolvedPopupMode | undefined;
@@ -354,7 +361,7 @@ export class RCSelect extends LitElement {
     // then re-resolve in the update that follows.
     return this._resolvePopupMode(
       this.popupMode,
-      !this._hydration.serverView && this._coarsePointer,
+      !this._hydration.serverView && this._touchPointer,
     );
   }
 
@@ -364,16 +371,16 @@ export class RCSelect extends LitElement {
   }
 
   /**
-   * Resolves `auto`. A fine pointer gets the anchored popover. A coarse pointer gets the
+   * Resolves `auto`. A mouse or touchpad gets the anchored popover. A touch screen gets the
    * native select and its OS picker for a single select, and the dialog for a multiple
    * one, which keeps chips and staged selection.
    */
-  protected _resolvePopupMode(mode: RCSelectPopupMode, coarse: boolean): RCSelectResolvedPopupMode {
+  protected _resolvePopupMode(mode: RCSelectPopupMode, touch: boolean): RCSelectResolvedPopupMode {
     if (mode !== 'auto') {
       return mode;
     }
 
-    if (!coarse) {
+    if (!touch) {
       return 'popover';
     }
 
@@ -389,7 +396,7 @@ export class RCSelect extends LitElement {
     console.warn(
       '[rc-select] popup-mode="popover" uses a select-only combobox trigger, which TalkBack ' +
         'in Firefox for Android does not reach. Use popup-mode="auto" (the default), ' +
-        '"dialog", or "native" unless every user has a fine pointer.',
+        '"dialog", or "native" unless every user has a mouse or touchpad.',
       this,
     );
   }
@@ -534,8 +541,8 @@ export class RCSelect extends LitElement {
 
     document.addEventListener('click', this._onDocClick, { capture: true });
     document.addEventListener('keydown', this._onDocKeyDown, { capture: true });
-    this._pointerQuery = window.matchMedia('(pointer: coarse)');
-    this._coarsePointer = this._pointerQuery.matches;
+    this._pointerQuery = window.matchMedia(TOUCH_POINTER_QUERY);
+    this._touchPointer = this._pointerQuery.matches;
     this._pointerQuery.addEventListener('change', this._onPointerQueryChange);
     this._labelClickRoot = this.getRootNode();
     this._labelClickRoot.addEventListener('click', this._onGuardedLabelClick);
@@ -733,6 +740,7 @@ export class RCSelect extends LitElement {
     this.open = true;
     // A listbox rendered after a switch out of native mode has never seen the selection.
     this._showListboxSelection(this.selectedValues);
+    this._activateSelectedOrFirst();
     this._popoverCtrl.sync(true);
     this._anchorCtrl.update();
 
@@ -1759,7 +1767,7 @@ export class RCSelect extends LitElement {
     });
   }
 
-  /** Resolved display mode after `auto` pointer-detection: `'chips'` on fine-pointer devices, `'compact'` on coarse. */
+  /** Resolved display mode: `auto` gives `'compact'` on a touch screen (`TOUCH_POINTER_QUERY`), else `'chips'`. */
   protected get _effectiveDisplay(): 'chips' | 'compact' {
     if (this.display === 'chips') {
       return 'chips';
@@ -1769,9 +1777,9 @@ export class RCSelect extends LitElement {
       return 'compact';
     }
 
-    // A server has no pointer and renders chips, as a fine pointer would; hydration keeps
+    // A server has no pointer and renders chips, as a mouse would; hydration keeps
     // that markup until the update that follows.
-    return !this._hydration.serverView && window.matchMedia('(pointer: coarse)').matches
+    return !this._hydration.serverView && window.matchMedia(TOUCH_POINTER_QUERY).matches
       ? 'compact'
       : 'chips';
   }
@@ -1838,7 +1846,6 @@ export class RCSelect extends LitElement {
 
         if (!this.open) {
           this.openPopup();
-          this._activeDescendantCtrl.navigateToFirst();
         } else {
           this._activeDescendantCtrl.navigate(1);
         }
@@ -1873,9 +1880,13 @@ export class RCSelect extends LitElement {
       case 'Enter':
         e.preventDefault();
 
+        // A dialog commit returns focus here before the Enter key is released.
+        if (e.key === 'Enter' && e.repeat) {
+          break;
+        }
+
         if (!this.open) {
           this.openPopup();
-          this._activeDescendantCtrl.navigateToFirst();
         } else {
           this._activateActive();
         }
@@ -1916,6 +1927,22 @@ export class RCSelect extends LitElement {
    * Prefers `pointerdown` over a direct call so listbox item click logic
    * (which is bound to `pointerdown`) fires through its normal path.
    */
+  /**
+   * Makes the first selected option active, or the first option, so the first arrow key
+   * moves on from the current value however the popup opened.
+   */
+  protected _activateSelectedOrFirst(): void {
+    const $selected = this._$listbox?.navigableItems.find(
+      ($item) => $item.getAttribute('aria-selected') === 'true',
+    );
+
+    if ($selected) {
+      this._activeDescendantCtrl.navigateToItem($selected);
+    } else {
+      this._activeDescendantCtrl.navigateToFirst();
+    }
+  }
+
   protected _activateActive() {
     const $item = this._activeDescendantCtrl.activeItem;
 
@@ -2166,8 +2193,24 @@ export class RCSelect extends LitElement {
         @pointerup=${this._onListboxPointer}
         @click=${this._onListboxPointer}
         @rc-listbox-change=${this._handleListboxChange}
+        @keydown=${this._handleDialogListboxKeyDown}
       ></rc-listbox>
     `;
+  }
+
+  /** Enter in a single select's dialog list commits the staged option, as Done does. */
+  protected _handleDialogListboxKeyDown(e: KeyboardEvent): void {
+    // Match rc-listbox's shortcut handling. TalkBack can send Alt+Enter
+    // to the list after its click has already opened the dialog.
+    if (e.key !== 'Enter' || this.multiple || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) {
+      return;
+    }
+
+    e.preventDefault();
+
+    if (!e.repeat) {
+      this._commitDialogSelection();
+    }
   }
 
   protected _renderDialogPopup() {

@@ -84,7 +84,7 @@ async function loadPage(
       // A touch device: the server cannot see the pointer, the client can.
       const matchMedia = window.matchMedia.bind(window);
       window.matchMedia = (query) =>
-        query === '(pointer: coarse)'
+        query === '(pointer: coarse), (hover: none)'
           ? { matches: true, media: query, addEventListener() {}, removeEventListener() {} }
           : matchMedia(query);
     }
@@ -179,7 +179,7 @@ test('every element has a server-render hydration fixture', () => {
   expect(tags.filter((tag) => !covered.has(tag))).toEqual([]);
 });
 
-// Packages whose rendering reads `(pointer: coarse)` also hydrate on a touch device.
+// Packages whose rendering reads the touch pointer query also hydrate on a touch device.
 const POINTER_PACKAGES = new Set(['rc-select', 'rc-combobox']);
 
 const runs = fixtures.flatMap((fixture) =>

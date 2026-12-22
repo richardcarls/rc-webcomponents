@@ -1,0 +1,4 @@
+Tab~             collapsed. File actions. menu pop up button
+Enter            New. menu item
+ArrowDown        Open file. menu item
+Enter            collapsed. File actions. menu pop up button

@@ -4,9 +4,12 @@
 ---
 
 **Breaking:** `popup-mode` defaults to the new `auto`, which picks the
-popover on a fine pointer. On a coarse pointer it picks the native select
-for a single `rc-select`, and the dialog for a multiple `rc-select` and for
-`rc-combobox`. The new `native` mode on `rc-select` leaves the slotted
+popover for a mouse or touchpad. On a touch screen, matched by the exported
+`TOUCH_POINTER_QUERY` (`(pointer: coarse), (hover: none)`), it picks the
+native select for a single `rc-select`, and the dialog for a multiple
+`rc-select` and for `rc-combobox`. The hover test covers Firefox for
+Android, which reports a fine pointer when the touch screen also lists a
+stylus. The new `native` mode on `rc-select` leaves the slotted
 select visible and in charge, with its own picker, and mirrors its changes
 to `value` and `rc-select-change`. `rc-combobox` has no `native` mode and
 uses `dialog` instead.

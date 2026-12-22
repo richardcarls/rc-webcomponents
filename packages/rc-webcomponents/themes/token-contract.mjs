@@ -92,7 +92,7 @@ export const tokens = {
   },
   '--rc-highlight-text': {
     group: 'text',
-    default: 'HighlightText',
+    default: 'Canvas',
     syntax: COLOR,
     description: 'Text color on selected items.',
   },
@@ -111,7 +111,9 @@ export const tokens = {
   },
   '--rc-highlight': {
     group: 'accent',
-    default: 'Highlight',
+    // Highlight and HighlightText can have low contrast as ordinary row colors.
+    // Invert the system canvas pair so the default follows the color scheme.
+    default: 'CanvasText',
     syntax: COLOR,
     description: 'Background of selected items.',
   },

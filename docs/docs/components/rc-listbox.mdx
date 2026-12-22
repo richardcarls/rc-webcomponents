@@ -115,6 +115,9 @@ Key presses with Alt, Ctrl, or Meta pass through to the surrounding component, s
 ## Theming
 
 Style the light-DOM rows with `rc-listbox li[role="option"]`.
+Selected rows use `--rc-highlight` and `--rc-highlight-text` by default.
+Set `--rc-listbox-selected-bg` and `--rc-listbox-selected-color` together
+to override the pair for a listbox.
 
 Base styles (layout, system-color selection, disabled state) are injected once
 per root node with a `style[data-rc-light-dom-base="rc-listbox"]` element in

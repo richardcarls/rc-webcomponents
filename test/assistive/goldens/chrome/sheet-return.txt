@@ -1,0 +1,3 @@
+Tab~             Open filters. button
+Enter            Clear filters. button | Filters
+Escape           Open filters. button

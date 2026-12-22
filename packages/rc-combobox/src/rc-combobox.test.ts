@@ -5,9 +5,12 @@ import { render } from 'vitest-browser-lit';
 
 import { registerMessages } from '@rcarls/rc-common';
 import './define.js';
+import type { RCListbox } from '@rcarls/rc-listbox';
 import type { RCCombobox, RCComboboxPopupMode } from './rc-combobox.js';
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
 import { expectIconBoxContract } from '../../../test-helpers/icon-slot.js';
+import { stubMediaFeatures } from '../../../test-helpers/media.js';
+import { expectFieldColorsToSwitchTogether } from '../../../test-helpers/transitions.js';
 
 function makeCombobox(opts?: {
   multiple?: boolean;
@@ -147,6 +150,40 @@ test('dialog mode stages selection until Done and restores trigger focus', async
 
   // The first chip moves the trigger beside the chips, so focus follows it to the new button.
   expect($host.shadowRoot!.activeElement).toBe($host.renderRoot.querySelector('#trigger'));
+});
+
+test('dialog options remain readable on hover, keyboard navigation and selection', async () => {
+  const $host = await getHost(render(makeCombobox({ multiple: true, popupMode: 'dialog' })));
+
+  $host.style.setProperty('--rc-motion-effects-duration-default', '0ms');
+  $host.openPopup();
+  await $host.updateComplete;
+
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#dialog-input')!;
+  const $apple = $host.renderRoot.querySelector<HTMLElement>(
+    '#dialog-listbox [data-value="apple"]',
+  )!;
+
+  await vi.waitFor(() => expect($host.shadowRoot!.activeElement).toBe($input));
+  await userEvent.hover($apple);
+  expect($apple.matches(':hover')).toBe(true);
+  await expectNoA11yViolations($host);
+
+  await userEvent.hover($input);
+  await userEvent.keyboard('{ArrowDown}');
+  await $host.updateComplete;
+  expect(activeValue($host, $input)).toBe('apple');
+  expect($apple.matches(':hover')).toBe(false);
+  await expectNoA11yViolations($host);
+
+  await userEvent.keyboard('{Enter}{ArrowDown}');
+  await $host.updateComplete;
+  expect($apple.getAttribute('aria-selected')).toBe('true');
+  expect(activeValue($host, $input)).toBe('banana');
+  await expectNoA11yViolations($host);
+
+  $host.closePopup(false);
+  await $host.updateComplete;
 });
 
 test('dialog mode draws the cancel icon at 24px inside its 44px target', async () => {
@@ -493,6 +530,34 @@ test('Escape clears filter and closes popup', async () => {
 
   expect($host.open).toBe(false);
   expect($input.value).toBe('');
+});
+
+test('the filter turns off automatic capitalization unless typed text can become a label', async () => {
+  for (const popupMode of ['popover', 'dialog'] as const) {
+    const screen = render(makeCombobox({ popupMode }));
+    const $host = await getHost(screen);
+
+    if (popupMode === 'dialog') {
+      $host.openPopup();
+      await $host.updateComplete;
+    }
+
+    const $input = $host.renderRoot.querySelector<HTMLInputElement>(
+      popupMode === 'dialog' ? '#dialog-input' : '#trigger',
+    )!;
+
+    expect($input.getAttribute('autocapitalize')).toBe('none');
+
+    $host.allowCreate = true;
+    await $host.updateComplete;
+    expect($input.hasAttribute('autocapitalize')).toBe(false);
+
+    $host.allowCreate = false;
+    await $host.updateComplete;
+    expect($input.getAttribute('autocapitalize')).toBe('none');
+
+    screen.unmount();
+  }
 });
 
 test('allowcreate: unmatched input dispatches and creates public native/listbox state', async () => {
@@ -1452,17 +1517,7 @@ test.for([
   ['auto', 'dialog'],
   ['native', 'dialog'],
 ] as const)('popup-mode=%s resolves to %s on a coarse pointer', async ([mode, expected]) => {
-  const matchMedia = window.matchMedia.bind(window);
-  const pointer = vi.spyOn(window, 'matchMedia').mockImplementation((query: string) =>
-    query === '(pointer: coarse)'
-      ? ({
-          matches: true,
-          media: query,
-          addEventListener: () => {},
-          removeEventListener: () => {},
-        } as unknown as MediaQueryList)
-      : matchMedia(query),
-  );
+  const pointer = stubMediaFeatures({ pointer: 'coarse', hover: 'none' });
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
   try {
@@ -1494,4 +1549,237 @@ test('an explicit popover does not warn: its editable input stays reachable', as
   } finally {
     warn.mockRestore();
   }
+});
+
+function makeAppleCombobox(popupMode: RCComboboxPopupMode, multiple = false) {
+  return html`
+    <rc-combobox popup-mode=${popupMode} ?multiple=${multiple}>
+      <select aria-label="Fruit" ?multiple=${multiple}>
+        <option value="apple" selected>Apple</option>
+        <option value="banana">Banana</option>
+        <option value="cherry" disabled>Cherry</option>
+      </select>
+    </rc-combobox>
+  `;
+}
+
+function activeValue($host: RCCombobox, $input: HTMLElement) {
+  const id = $input.getAttribute('aria-activedescendant');
+
+  return id ? $host.renderRoot.querySelector(`#${id}`)?.getAttribute('data-value') : undefined;
+}
+
+test.each(['popover', 'dialog'] as const)(
+  '%s field switches text and background together on a theme change',
+  async (mode) => {
+    const host = await getHost(render(makeAppleCombobox(mode)));
+    const field = host.renderRoot.querySelector('[part="anchor"]')!;
+    const label = host.renderRoot.querySelector('[part="input"]')!;
+
+    expectFieldColorsToSwitchTogether(host, field, label);
+  },
+);
+
+test('Alt+Enter after focus leaves the filter ready for typing without picking a match', async () => {
+  const $host = await getHost(
+    render(html`
+      <form>
+        ${makeCombobox()}
+        <button type="submit">Submit fruit</button>
+      </form>
+    `),
+  );
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#trigger')!;
+  const $select = $host.querySelector('select')!;
+  const change = vi.fn();
+  const submit = vi.fn((event: Event) => event.preventDefault());
+
+  $host.addEventListener('rc-select-change', change);
+  $select.form!.addEventListener('submit', submit);
+  $input.focus();
+  await $host.updateComplete;
+  expect($host.open).toBe(true);
+
+  await userEvent.keyboard('{Alt>}{Enter}{/Alt}');
+  await $host.updateComplete;
+  expect($host.open).toBe(true);
+  expect($host.shadowRoot!.activeElement).toBe($input);
+  expect($input.value).toBe('');
+  expect($select.value).toBe('');
+  expect(change).not.toHaveBeenCalled();
+  expect(submit).not.toHaveBeenCalled();
+
+  await userEvent.keyboard('ban{Enter}');
+  await $host.updateComplete;
+  expect($host.open).toBe(false);
+  expect($select.value).toBe('banana');
+  expect(change).toHaveBeenCalledOnce();
+  expect(submit).not.toHaveBeenCalled();
+});
+
+test('an input event that repeats the text keeps the active option', async () => {
+  const $host = await getHost(render(makeAppleCombobox('popover')));
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#trigger')!;
+
+  $input.focus();
+  await $host.updateComplete;
+
+  expect($input.value).toBe('Apple');
+
+  await userEvent.keyboard('{ArrowDown}');
+  await userEvent.keyboard('{ArrowDown}');
+
+  expect(activeValue($host, $input)).toBe('banana');
+
+  // An Android keyboard re-composes the word at the caret before each arrow key.
+  $input.dispatchEvent(
+    new InputEvent('input', {
+      inputType: 'insertCompositionText',
+      data: 'Apple',
+      bubbles: true,
+      composed: true,
+    }),
+  );
+
+  await $host.updateComplete;
+
+  expect(activeValue($host, $input)).toBe('banana');
+
+  await userEvent.keyboard('{Enter}');
+  await $host.updateComplete;
+
+  expect($host.selectedValues).toEqual(['banana']);
+});
+
+test('recomposing a committed label keeps the popover closed until the text changes', async () => {
+  const $host = await getHost(render(makeCombobox()));
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#trigger')!;
+  const $select = $host.querySelector('select')!;
+
+  const compose = (text: string, isComposing: boolean) => {
+    $input.value = text;
+
+    $input.dispatchEvent(
+      new InputEvent('input', {
+        inputType: 'insertCompositionText',
+        data: text,
+        isComposing,
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  };
+
+  $input.focus();
+  await $host.updateComplete;
+  compose('ban', false);
+  await $host.updateComplete;
+  await userEvent.keyboard('{Enter}');
+  await $host.updateComplete;
+
+  expect($input.value).toBe('Banana');
+  expect($host.open).toBe(false);
+
+  // Gboard repeats the word at the caret when navigating away from the field.
+  for (const composing of [true, false]) {
+    compose('Banana', composing);
+    await $host.updateComplete;
+
+    expect($host.open).toBe(false);
+    expect($input.getAttribute('aria-expanded')).toBe('false');
+    expect($input.hasAttribute('aria-activedescendant')).toBe(false);
+    expect($select.value).toBe('banana');
+    expect($host.shadowRoot?.activeElement).toBe($input);
+  }
+
+  compose('ap', true);
+  await $host.updateComplete;
+  expect($host.open).toBe(true);
+  expect(activeValue($host, $input)).toBe('apple');
+});
+
+test("typing the selected option's label keeps every option navigable", async () => {
+  const $host = await getHost(render(makeAppleCombobox('popover')));
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#trigger')!;
+  const $listbox = $host.renderRoot.querySelector<RCListbox>('rc-listbox')!;
+
+  $input.focus();
+  await $host.updateComplete;
+
+  for (const text of ['', 'Apple']) {
+    $input.value = text;
+    $input.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    await $host.updateComplete;
+  }
+
+  expect($listbox.navigableItems.map(($item) => $item.getAttribute('data-value'))).toEqual([
+    'apple',
+    'banana',
+  ]);
+});
+
+test('Enter in a single combobox dialog commits the picked option', async () => {
+  const $host = await getHost(render(makeAppleCombobox('dialog')));
+  const changeSpy = vi.fn();
+
+  $host.addEventListener('rc-select-change', changeSpy);
+  $host.openPopup();
+
+  await vi.waitFor(() => {
+    expect($host.renderRoot.querySelector<HTMLDialogElement>('#dialog')?.open).toBe(true);
+  });
+
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#dialog-input')!;
+
+  await vi.waitFor(() => expect(($host.renderRoot as ShadowRoot).activeElement).toBe($input));
+  await userEvent.keyboard('{ArrowDown}');
+  await userEvent.keyboard('{ArrowDown}');
+
+  expect(activeValue($host, $input)).toBe('banana');
+
+  for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+    const shortcut = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      [modifier]: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+
+    $input.dispatchEvent(shortcut);
+    await $host.updateComplete;
+    expect(shortcut.defaultPrevented).toBe(false);
+    expect($host.open).toBe(true);
+    expect(activeValue($host, $input)).toBe('banana');
+    expect($host.querySelector('select')!.value).toBe('apple');
+    expect(changeSpy).not.toHaveBeenCalled();
+  }
+
+  await userEvent.keyboard('{Enter}');
+  await $host.updateComplete;
+
+  expect($host.open).toBe(false);
+  expect($host.selectedValues).toEqual(['banana']);
+  expect(changeSpy).toHaveBeenCalledOnce();
+});
+
+test('Enter in a multiple combobox dialog stages the option and stays open', async () => {
+  const $host = await getHost(render(makeAppleCombobox('dialog', true)));
+
+  $host.openPopup();
+
+  await vi.waitFor(() => {
+    expect($host.renderRoot.querySelector<HTMLDialogElement>('#dialog')?.open).toBe(true);
+  });
+
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#dialog-input')!;
+
+  await vi.waitFor(() => expect(($host.renderRoot as ShadowRoot).activeElement).toBe($input));
+  await userEvent.keyboard('{ArrowDown}');
+  await userEvent.keyboard('{ArrowDown}');
+  await userEvent.keyboard('{Enter}');
+  await $host.updateComplete;
+
+  expect($host.open).toBe(true);
+  expect($host.selectedValues).toEqual(['apple']);
 });

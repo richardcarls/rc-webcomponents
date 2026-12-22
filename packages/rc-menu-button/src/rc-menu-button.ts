@@ -1,5 +1,5 @@
 import { LitElement, html, isServer } from 'lit';
-import { property, query, state } from 'lit/decorators.js';
+import { eventOptions, property, query, state } from 'lit/decorators.js';
 
 import {
   AnchorController,
@@ -553,6 +553,20 @@ export class RCMenuButton extends LitElement {
     }
   };
 
+  // Enter moves focus between the trigger and the menu before keyup.
+  // Catch repeats before either target can activate again or click natively.
+  @eventOptions({ capture: true })
+  private _guardRepeatedEnter(e: KeyboardEvent) {
+    if (
+      e.key === 'Enter' &&
+      e.repeat &&
+      (e.target === this._$trigger?.deref() || e.target === this._$menu?.deref())
+    ) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }
+
   /** Prevents the default button action and delegates to `toggleMenu`. */
   protected _handleTriggerClick(e: MouseEvent) {
     e.preventDefault();
@@ -637,7 +651,7 @@ export class RCMenuButton extends LitElement {
 
   protected override render() {
     return html`
-      <div id="root" part="root">
+      <div id="root" part="root" @keydown=${this._guardRepeatedEnter}>
         <div
           id="trigger-wrap"
           ${keyNavigation(this._onNavigate, {

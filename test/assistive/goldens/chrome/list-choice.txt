@@ -1,0 +1,2 @@
+Tab~             Apple. 1 of 2
+ArrowDown        selected. Banana. 2 of 2

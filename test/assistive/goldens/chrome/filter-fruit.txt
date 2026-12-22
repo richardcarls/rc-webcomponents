@@ -1,0 +1,8 @@
+Alt+ArrowRight~  collapsed. Edit box. Fruit
+Alt+Enter        expanded. Editing. Edit box. Fruit
+Control+a        (silent)
+type:ban         ban
+ArrowDown        (silent)
+Enter            Banana replaced ban. Banana | ana. End of field
+Alt+ArrowRight~  Submit fruit. button
+Alt+Enter        Submit fruit. button

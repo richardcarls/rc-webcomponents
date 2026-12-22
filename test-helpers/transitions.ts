@@ -1,5 +1,25 @@
 import { expect, vi } from 'vitest';
 
+/** Check the first computed colors after a theme change, before any transition can finish. */
+export function expectFieldColorsToSwitchTogether(
+  host: HTMLElement,
+  field: Element,
+  label: Element,
+): void {
+  const light = 'rgb(248, 249, 250)';
+  const dark = 'rgb(22, 23, 24)';
+
+  for (const scheme of ['light', 'dark', 'light']) {
+    const [background, color] = scheme === 'light' ? [light, dark] : [dark, light];
+
+    host.style.colorScheme = scheme;
+    host.style.setProperty('--rc-field', background);
+    host.style.setProperty('--rc-field-text', color);
+    expect(getComputedStyle(label).color).toBe(color);
+    expect(getComputedStyle(field).backgroundColor).toBe(background);
+  }
+}
+
 /**
  * Wait until a CSS transition on `property` reaches `value`.
  *

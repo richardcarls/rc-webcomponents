@@ -1,0 +1,3 @@
+Alt+ArrowRight~  collapsed. Delivery. disclosure triangle
+Alt+Enter        expanded | expanded. Delivery. disclosure triangle
+Alt+ArrowRight   Two days

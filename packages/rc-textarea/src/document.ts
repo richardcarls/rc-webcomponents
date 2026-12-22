@@ -244,6 +244,18 @@ export class RCDocument {
         continue;
       }
 
+      // A native edit may already have produced the canonical plain text node.
+      // Preserve it so committing composition does not announce a text deletion.
+      const preserveText =
+        !folded &&
+        !lineDecorations.length &&
+        !marks.length &&
+        !widgets.length &&
+        lineText.length > 0 &&
+        $existing?.childNodes.length === 1 &&
+        $existing.firstChild?.nodeType === Node.TEXT_NODE &&
+        $existing.firstChild.textContent === lineText;
+
       // Reuse an existing line element when available, otherwise create a new one.
       let $block: HTMLElement;
 
@@ -258,8 +270,10 @@ export class RCDocument {
         $block.className = 'line';
 
         // Clear children
-        while ($block.firstChild) {
-          $block.removeChild($block.firstChild);
+        if (!preserveText) {
+          while ($block.firstChild) {
+            $block.removeChild($block.firstChild);
+          }
         }
       } else {
         $block = RCBlockBlot.create() as HTMLElement;
@@ -287,7 +301,9 @@ export class RCDocument {
       }
 
       // Narrow decorations to those overlapping this line
-      buildLineContent($block, lineText, lineStart, marks, widgets);
+      if (!preserveText) {
+        buildLineContent($block, lineText, lineStart, marks, widgets);
+      }
 
       if (widgets.some((widget) => widget.layout === 'trailing')) {
         $block.classList.add('line--trailing-widget');

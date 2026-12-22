@@ -58,18 +58,22 @@ The text input has `role="combobox"` and `aria-autocomplete="list"`, and filters
 popup. Focus stays in the input, which tracks the active option with `aria-activedescendant`.
 In `popup-mode="dialog"`, a button named by the field label and the selection summary opens a
 modal that holds the filter input instead; Enter, Space, or Down Arrow on it opens the dialog.
-The default `popup-mode="auto"` uses the popover on a fine pointer and the dialog on a coarse
-one. `rc-combobox` has no `native` mode.
+The default `popup-mode="auto"` uses the popover with a mouse or touchpad and the dialog on a
+touch screen, by the same `(pointer: coarse), (hover: none)` test as `rc-select`. `rc-combobox`
+has no `native` mode.
 
 | Key        | Action                                                                                     |
 | ---------- | ------------------------------------------------------------------------------------------ |
 | Down Arrow | Opens the popup on the first match, or moves to the next match.                            |
 | Up Arrow   | Moves to the previous match while the popup is open.                                       |
 | Home, End  | Moves to the first or last match while the popup is open.                                  |
-| Enter      | Selects the active match, or the first match when none is active.                          |
+| Enter      | Selects the active match, or the first match. In a single dialog, it also commits as Done. |
 | Escape     | Closes the popup and restores the selected label.                                          |
 | Tab        | Commits the first typed match if present, closes the popover, and moves focus on.          |
 | Backspace  | In a multiple combobox with an empty filter, moves focus to the last chip's remove button. |
+
+The filter input leaves Alt+Enter, Control+Enter and Meta+Enter available to shortcut handlers.
+These keys leave the selection unchanged.
 
 In a multiple combobox, Left Arrow with the caret at the start of the input also moves to the
 last chip's remove button (Right Arrow in right-to-left text).
@@ -97,7 +101,7 @@ chips keep their full touch target.
 
 ## Create and validate options
 
-Add the `allow-create` attribute to show a **"Create 'X'"** option when typed text has no exact match in the option list. Activating it inserts the new option into the native `<select>`, selects it, and fires `rc-combobox-create`.
+Add the `allow-create` attribute to show a **"Create 'X'"** option when typed text has no exact match in the option list. Activating it inserts the new option into the native `<select>`, selects it, and fires `rc-combobox-create`. On-screen keyboards can capitalize the text, since it becomes the option's label. Without `allow-create` the filter input sets `autocapitalize="none"`.
 
 ```html
 <rc-combobox allow-create placeholder="Add a tag…">

@@ -384,6 +384,56 @@ test('RCMenuButton closes on menu item activation', async () => {
   await expect.element(trigger).toHaveFocus();
 });
 
+test('holding Enter cannot activate a newly opened menu or reopen it after activation', async () => {
+  const activate = vi.fn();
+  const toggle = vi.fn();
+  const screen = render(html`
+    <rc-menu-button data-testid="host" @rc-menu-button-toggle=${toggle}>
+      <button slot="trigger" data-testid="trigger">File actions</button>
+      <rc-menu label="File">
+        <button>New</button>
+        <button @click=${activate}>Open file</button>
+      </rc-menu>
+    </rc-menu-button>
+  `);
+  const { $host, $menu, $trigger } = await prepareKeyboardInteraction(screen, 2);
+
+  const repeat = (key: string) => {
+    const event = new KeyboardEvent('keydown', {
+      key,
+      repeat: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+
+    document.activeElement!.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  };
+
+  pressKey($trigger, 'Enter');
+  await $host.updateComplete;
+  await expectActiveMenuItem(screen.getByText('New'));
+  repeat('Enter');
+  await $host.updateComplete;
+  expect($host.open).toBe(true);
+  repeat('ArrowDown');
+  await expectActiveMenuItem(screen.getByText('Open file'));
+  pressKey($menu, 'Enter');
+  await $host.updateComplete;
+  expect($trigger).toHaveFocus();
+  repeat('Enter');
+  await $host.updateComplete;
+  expect($host.open).toBe(false);
+  expect($trigger).toHaveFocus();
+  expect(activate).toHaveBeenCalledOnce();
+  expect(toggle).toHaveBeenCalledTimes(2);
+
+  pressKey($trigger, 'Enter');
+  await $host.updateComplete;
+  expect($host.open).toBe(true);
+});
+
 test('RCMenuButton toggles on trigger click', async () => {
   const screen = render(html`
     <rc-menu-button data-testid="host">

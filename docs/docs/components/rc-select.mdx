@@ -102,15 +102,19 @@ it has `role="combobox"` and `aria-haspopup="listbox"`, and the popup is an `rc-
 with `aria-activedescendant`. The trigger takes its accessible name from the select's label or
 `aria-label` unless it has a label of its own.
 
-| Key                  | Action                                                                                                    |
-| -------------------- | --------------------------------------------------------------------------------------------------------- |
-| Down Arrow           | Opens the popup on the first option, or moves to the next option.                                         |
-| Up Arrow             | Opens the popup on the last option, or moves to the previous option.                                      |
-| Home, End            | Moves to the first or last option while the popup is open.                                                |
-| Enter, Space         | Opens the popup, or selects the active option. A single select then closes; a multiple select stays open. |
-| Escape               | Closes the popup.                                                                                         |
-| Tab                  | Closes the popup and moves focus on.                                                                      |
-| Printable characters | Moves to the first option whose label starts with the typed text; a closed single select selects it.      |
+| Key                  | Action                                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------------------------- |
+| Down Arrow           | Opens the popup on the selected option, or moves to the next option.                                 |
+| Up Arrow             | Opens the popup on the last option, or moves to the previous option.                                 |
+| Home, End            | Moves to the first or last option while the popup is open.                                           |
+| Enter, Space         | Opens the popup on the selected option, or selects the active option. A single select then closes.   |
+| Escape               | Closes the popup.                                                                                    |
+| Tab                  | Closes the popup and moves focus on.                                                                 |
+| Printable characters | Moves to the first option whose label starts with the typed text; a closed single select selects it. |
+
+A popup opened by a click, a tap, or Enter makes the selected option active, or the first one
+when nothing is selected, as the APG select-only combobox does. A multiple select stays open after
+a selection.
 
 In a multiple select, Left Arrow on a closed trigger moves focus into the selected chips (Right
 Arrow in right-to-left text). The same arrows move between chips, moving past the last chip
@@ -119,23 +123,24 @@ removes the focused chip.
 
 ## Popup modes
 
-`popup-mode` chooses how options are presented. The default, `auto`, picks per pointer:
+`popup-mode` chooses how options are presented. The default, `auto`, picks per input type:
 
-| Mode      | Presents                                                  | `auto` picks it for                   |
-| --------- | --------------------------------------------------------- | ------------------------------------- |
-| `popover` | An anchored listbox from a select-only combobox trigger   | A fine pointer                        |
-| `native`  | The slotted select itself, with the platform's own picker | A single select on a coarse pointer   |
-| `dialog`  | A fullscreen dialog from a button trigger                 | A multiple select on a coarse pointer |
+| Mode      | Presents                                                  | `auto` picks it for                 |
+| --------- | --------------------------------------------------------- | ----------------------------------- |
+| `popover` | An anchored listbox from a select-only combobox trigger   | A mouse or touchpad                 |
+| `native`  | The slotted select itself, with the platform's own picker | A single select on a touch screen   |
+| `dialog`  | A fullscreen dialog from a button trigger                 | A multiple select on a touch screen |
 
-`auto` follows `(pointer: coarse)` and re-resolves while the popup is closed. It never checks
-the browser.
+`auto` treats `(pointer: coarse), (hover: none)` as touch, exported as `TOUCH_POINTER_QUERY`,
+and re-resolves while the popup is closed. It never checks the browser. The hover test covers
+Firefox for Android, which reports a fine pointer for a touch screen that also lists a stylus.
 
 TalkBack in Firefox for Android skips a select-only combobox: only the value text is
 reachable, with no name, role, or state
 ([bug 1572595](https://bugzilla.mozilla.org/show_bug.cgi?id=1572595)). Touch devices therefore
 get the native picker or a dialog opened by a `<button aria-haspopup="dialog">`, which TalkBack
 in Firefox reads with its name, value, and state. An explicit `popup-mode="popover"` logs a development
-warning; keep it only where every user has a fine pointer.
+warning; keep it only where every user has a mouse or touchpad.
 
 In `native` mode the select is visible and in charge: `focus()` targets it, its changes update
 `value` and fire `rc-select-change`, and a multiple select keeps its own picker. Style it through
@@ -146,7 +151,11 @@ the select itself or the theme's native layer.
 The component-managed fullscreen dialog
 provides a leading close action, title, selected chips, option list, and Done action. Selection
 is staged: Done updates the native select and fires one change event, while close, Escape, or an
-imperative close discards the draft.
+imperative close discards the draft. In a single select, Enter on the list commits the active
+option as Done does. Space stages it. Holding Enter to open the dialog leaves it open
+until a fresh press commits the option. Holding Enter after committing leaves it closed.
+The list leaves Alt+Enter, Control+Enter and Meta+Enter available for shortcuts.
+This keeps the dialog open when TalkBack sends Alt+Enter after activating the trigger.
 
 The trigger is a button named by the field label and the selection summary, such as
 "Categories Quick meal, +1 more". Without chips, the button is the whole field and carries the
