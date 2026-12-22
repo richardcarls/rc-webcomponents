@@ -4,6 +4,25 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Automatic capitalization in Chrome on December 21
+
+`filter-fruit-lower` and `filter-plain-lower` repeat the hardware-key cases
+with `autocapitalize="none"` on the input. The fixture sets the attribute on
+the combobox input. Three Chrome restores used bundle `25204cb1134b`,
+diagnostics `ddddefea3c15` and keyboard `541c6024a41f`.
+
+| Input        | Default, injected text | Default, hardware keys | `autocapitalize="none"` |
+| ------------ | ---------------------: | ---------------------: | ----------------------: |
+| Combobox     |                    2/3 |                    1/3 |                     3/3 |
+| Native input |                    0/3 |                    1/3 |                     3/3 |
+
+All six executions kept `ban` through Enter and requested “Banana replaced
+ban, Banana”. Consistency was 100% with no retries. Cases took 5:45 and
+restores 14:31. By default the keyboard replaces `ban` with `Ban` just
+before Enter. TalkBack then announces either both edits together or only
+the last one as “ana”. The attribute was not tested in Firefox, where the
+query already stays lowercase.
+
 ## Filter input from hardware keys on December 21
 
 `type:ban` injects text through ADB in one burst. Three further controls
