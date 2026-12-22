@@ -154,11 +154,7 @@ try {
           if (i === 0 || step.includes('~')) {
             await page.keyboard.press('Tab');
           }
-        } else if (
-          ['filter-fruit', 'filter-plain'].includes(item.name) &&
-          key === 'Alt+Enter' &&
-          i === 1
-        ) {
+        } else if (item.name.startsWith('filter-') && key === 'Alt+Enter' && i === 1) {
           // Focus already opened the filter. TalkBack can also pass the shortcut through.
           await page.keyboard.press(key);
         } else if (key === 'Alt+Enter') {

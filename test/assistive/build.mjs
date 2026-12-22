@@ -77,6 +77,54 @@ export async function fixtures() {
   plainFilter.assertions.find((assertion) => assertion.step === 2).state.trigger = true;
   scenarios.push(plainFilter);
 
+  // Press each letter on the hardware keyboard. The standard cases inject
+  // the query as text, which the Android keyboard composes and can rewrite.
+  const press = (item, name, query) => {
+    const keyed = structuredClone(item);
+    const at = keyed.steps.findIndex((step) => step.startsWith('type:'));
+
+    keyed.name = name;
+    keyed.steps.splice(at, 1, ...query);
+
+    for (const assertion of keyed.assertions) {
+      if (assertion.step > at) {
+        assertion.step += query.length - 1;
+      }
+    }
+
+    scenarios.push(keyed);
+
+    return keyed;
+  };
+
+  press(
+    scenarios.find((item) => item.name === 'filter-fruit'),
+    'filter-fruit-keys',
+    'ban',
+  );
+
+  press(plainFilter, 'filter-plain-keys', 'ban');
+
+  // Type the whole label so that no script sets the value. The keyboard
+  // may capitalize it. Enter changes nothing and requires no speech.
+  const typed = press(plainFilter, 'filter-plain-typed', 'banana');
+
+  typed.assertions = typed.assertions
+    .filter((assertion) => assertion.state?.inputText !== 'ban')
+    .map(({ speech, ...assertion }) => {
+      const state = { ...assertion.state };
+
+      if (state.inputText === 'Banana') {
+        delete state.inputText;
+      }
+
+      return {
+        ...assertion,
+        ...(assertion.step === 1 && { speech }),
+        ...(assertion.state && { state }),
+      };
+    });
+
   writeFileSync(join(outDir, 'diagnostics.json'), JSON.stringify(scenarios, null, 2));
 
   for (const { name, tags, markup } of scenarios) {

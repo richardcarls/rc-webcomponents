@@ -186,6 +186,11 @@ export CASES_FILE="$PWD/test/assistive/dist/diagnostics.json"
 node "$driver/matrix.mjs" firefox filter-fruit filter-plain
 ```
 
+`type:` injects text through ADB. To press each letter on the emulator's
+hardware keyboard, run `filter-fruit-keys` and `filter-plain-keys`. In
+`filter-plain-typed` the keyboard enters the whole word and Enter changes
+nothing. It records how TalkBack echoes typing without a scripted value.
+
 Check that the popup stays closed and the selection survives the move to
 Submit fruit. An Android keyboard can repeat the committed label as a
 composition input during navigation. Activating Submit can close a reopened

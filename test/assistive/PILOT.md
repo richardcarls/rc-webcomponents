@@ -4,6 +4,35 @@ The pilot used an API 36 Google Play x86_64 emulator, Chrome `133.0.6943.137`, F
 TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in the
 [pilot guide](README.md) to reproduce. These observations apply to this configuration.
 
+## Filter input from hardware keys on December 21
+
+`type:ban` injects text through ADB in one burst. Three further controls
+press each letter on the emulator's hardware keyboard and wait for speech
+to settle between presses. Both `keys` cases still set Banana from script
+on Enter. In `filter-plain-typed` the keyboard enters the whole word and no
+script writes to the field. Each ran on three restores per browser with
+bundle `25204cb1134b`, diagnostics `2f6532955693` and keyboard `541c6024a41f`.
+
+| Browser | Combobox, `ban` keys | Native input, `ban` keys | Native input, whole word | Consistency | Case time | Restore time |
+| ------- | -------------------: | -----------------------: | -----------------------: | ----------: | --------: | -----------: |
+| Chrome  |                  1/3 |                      1/3 |                      3/3 |       77.8% |      8:45 |        17:28 |
+| Firefox |                  2/3 |                      0/3 |                      3/3 |       88.9% |      9:05 |        12:32 |
+
+- Hardware keys still pass through the Android keyboard. Both browsers
+  reported composition, and Chrome still changed `ban` to `Ban` just
+  before each Enter.
+- In Chrome the native input and the combobox failed with the same two
+  requests, “B replaced b” and “ana”. Each also passed once with
+  “Banana replaced ban, Banana”. The native input varies in the same way.
+- In Firefox the native input requested only “b deleted”. The combobox
+  described its field as `ba` on one restore after the page showed Banana.
+- For the whole word TalkBack announced each letter and never the word.
+  Enter added “B replaced b” in Chrome and no speech in Firefox. That case
+  requires no speech on Enter, so its passes cover the value only.
+
+The injected text did not cause the intermittent failure. All 18
+executions submitted `banana`.
+
 ## Filter completion and a native input on December 21
 
 `filter-fruit` and the `filter-plain` control ran on three independent
@@ -27,8 +56,8 @@ Banana and submitted `banana`. Every failure was a speech check on Enter.
   descriptions gave Banana as the value. The third still gave `ban`.
 
 An earlier Firefox series on the same build gave 3/3 for the combobox and
-0/3 for the native input. Across both series the native input never
-produced the full label.
+0/3 for the native input. Neither series produced the full label from the
+native input. A later Chrome run with hardware keys did so once.
 
 A script that replaces the value of a native input is enough to lose the
 label. The combobox needs no change for this result. The native input

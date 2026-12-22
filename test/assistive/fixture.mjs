@@ -6,7 +6,7 @@ const tags = body.dataset.tags.split(' ').filter(Boolean);
 const find = (selector) => document.querySelector(selector);
 const form = find('form');
 const plain = body.dataset.case === 'message-plain';
-const plainFilter = body.dataset.case === 'filter-plain';
+const plainFilter = body.dataset.case.startsWith('filter-plain');
 const host = plain ? find('#editor') : plainFilter ? find('#trigger') : find(tags[0]);
 const native = plainFilter ? find('input[type=hidden]') : find('select,textarea,input');
 const output = find('output');
@@ -40,6 +40,13 @@ form.addEventListener('input', () => {
     error.textContent = '';
   }
 });
+
+if (body.dataset.case === 'filter-plain-typed') {
+  // Submit what the keyboard entered without writing to the visible field.
+  host.addEventListener('input', () => {
+    native.value = host.value.toLowerCase();
+  });
+}
 
 if (plainFilter) {
   host.addEventListener('keydown', (event) => {
@@ -81,12 +88,11 @@ const traceFocus = [
   'message-plain',
   'pickup',
 ].includes(body.dataset.case);
-const filter =
-  body.dataset.case === 'filter-fruit'
-    ? host.shadowRoot.querySelector('input[role="combobox"]')
-    : plainFilter
-      ? host
-      : null;
+const filter = body.dataset.case.startsWith('filter-fruit')
+  ? host.shadowRoot.querySelector('input[role="combobox"]')
+  : plainFilter
+    ? host
+    : null;
 const editField = filter ?? find('#message');
 const editor = plain ? host : host.shadowRoot?.querySelector('#editor[contenteditable]');
 const disclosure = find('details');
