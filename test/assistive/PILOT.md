@@ -7,8 +7,8 @@ TalkBack `16.0.0.738667889`, en-US and font scale 1.3. Run the instructions in t
 ## Automatic capitalization in Chrome on December 21
 
 `filter-fruit-lower` and `filter-plain-lower` repeat the hardware-key cases
-with `autocapitalize="none"` on the input. The fixture sets the attribute on
-the combobox input. Three Chrome restores used bundle `25204cb1134b`,
+with `autocapitalize="none"` on the input. The fixture set the attribute on
+the combobox input. The component has since adopted it. Three Chrome restores used bundle `25204cb1134b`,
 diagnostics `ddddefea3c15` and keyboard `541c6024a41f`.
 
 | Input        | Default, injected text | Default, hardware keys | `autocapitalize="none"` |

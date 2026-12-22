@@ -105,15 +105,11 @@ export async function fixtures() {
 
   press(plainFilter, 'filter-plain-keys', 'ban');
 
-  // Turn off automatic capitalization to stop the keyboard from replacing
-  // the query on Enter. The fixture sets it on the input in the shadow root.
-  for (const name of ['filter-fruit', 'filter-plain']) {
-    const lower = structuredClone(scenarios.find((item) => item.name === name + '-keys'));
+  // Match the combobox, which turns off automatic capitalization. The other
+  // native controls keep the default and let the keyboard rewrite the query.
+  const lower = press(plainFilter, 'filter-plain-lower', 'ban');
 
-    lower.name = name + '-lower';
-    lower.markup = lower.markup.replace('type="text"', 'type="text" autocapitalize="none"');
-    scenarios.push(lower);
-  }
+  lower.markup = lower.markup.replace('type="text"', 'type="text" autocapitalize="none"');
 
   // Type the whole label so that no script sets the value. The keyboard
   // may capitalize it. Enter changes nothing and requires no speech.

@@ -94,10 +94,6 @@ const filter = body.dataset.case.startsWith('filter-fruit')
     ? host
     : null;
 
-if (body.dataset.case === 'filter-fruit-lower') {
-  filter.setAttribute('autocapitalize', 'none');
-}
-
 const editField = filter ?? find('#message');
 const editor = plain ? host : host.shadowRoot?.querySelector('#editor[contenteditable]');
 const disclosure = find('details');
