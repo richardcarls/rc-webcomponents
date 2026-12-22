@@ -6,8 +6,9 @@ const tags = body.dataset.tags.split(' ').filter(Boolean);
 const find = (selector) => document.querySelector(selector);
 const form = find('form');
 const plain = body.dataset.case === 'message-plain';
-const host = plain ? find('#editor') : find(tags[0]);
-const native = find('select,textarea,input');
+const plainFilter = body.dataset.case === 'filter-plain';
+const host = plain ? find('#editor') : plainFilter ? find('#trigger') : find(tags[0]);
+const native = plainFilter ? find('input[type=hidden]') : find('select,textarea,input');
 const output = find('output');
 const error = find('#error');
 let submitted;
@@ -40,6 +41,24 @@ form.addEventListener('input', () => {
   }
 });
 
+if (plainFilter) {
+  host.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' || event.key === 'Enter') {
+      event.preventDefault();
+    }
+
+    if (
+      event.key === 'Enter' &&
+      !event.altKey &&
+      !event.repeat &&
+      host.value.toLowerCase() === 'ban'
+    ) {
+      host.value = 'Banana';
+      native.value = 'banana';
+    }
+  });
+}
+
 find('#launch')?.addEventListener('click', () => host.showModal());
 find('#close')?.addEventListener('click', () => host.close());
 find('#notify')?.addEventListener('click', () => host.show('Draft saved'));
@@ -65,7 +84,9 @@ const traceFocus = [
 const filter =
   body.dataset.case === 'filter-fruit'
     ? host.shadowRoot.querySelector('input[role="combobox"]')
-    : null;
+    : plainFilter
+      ? host
+      : null;
 const editField = filter ?? find('#message');
 const editor = plain ? host : host.shadowRoot?.querySelector('#editor[contenteditable]');
 const disclosure = find('details');
@@ -264,9 +285,10 @@ function observe() {
     },
     feedback: feedback?.textContent.trim(),
     trigger:
-      focused === host && host.shadowRoot?.activeElement?.getAttribute('aria-expanded') === 'false',
+      focused === host &&
+      (plainFilter || host.shadowRoot?.activeElement?.getAttribute('aria-expanded') === 'false'),
     open: find('dialog,details')?.open ?? host.open,
-    inputText: root.querySelector('input[role="combobox"]')?.value,
+    inputText: filter?.value ?? root.querySelector('input[role="combobox"]')?.value,
     value: native?.value ?? host.value,
     checked: native?.checked,
     valid: native?.validity.valid,

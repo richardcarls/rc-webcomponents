@@ -53,6 +53,30 @@ export async function fixtures() {
 
   plain.assertions.find((a) => a.step === 1).state.focus = 'editor';
   scenarios.push(plain);
+
+  // The native input isolates programmatic completion speech from the popup.
+  // Keep the same keys, label, displayed value and submitted value checks.
+  const plainFilter = structuredClone(scenarios.find((item) => item.name === 'filter-fruit'));
+
+  plainFilter.name = 'filter-plain';
+  plainFilter.tags = [];
+
+  plainFilter.markup =
+    '<label for="trigger">Fruit</label><input id="trigger" type="text" autocomplete="off" spellcheck="false">' +
+    '<input type="hidden" name="fruit" value=""><button type="submit">Submit fruit</button>';
+
+  plainFilter.assertions = plainFilter.assertions.filter((assertion) => assertion.step !== 5);
+
+  for (const assertion of plainFilter.assertions) {
+    if (assertion.state) {
+      delete assertion.state.open;
+      delete assertion.state.options;
+    }
+  }
+
+  plainFilter.assertions.find((assertion) => assertion.step === 2).state.trigger = true;
+  scenarios.push(plainFilter);
+
   writeFileSync(join(outDir, 'diagnostics.json'), JSON.stringify(scenarios, null, 2));
 
   for (const { name, tags, markup } of scenarios) {

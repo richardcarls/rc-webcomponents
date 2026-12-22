@@ -154,7 +154,11 @@ try {
           if (i === 0 || step.includes('~')) {
             await page.keyboard.press('Tab');
           }
-        } else if (item.name === 'filter-fruit' && key === 'Alt+Enter' && i === 1) {
+        } else if (
+          ['filter-fruit', 'filter-plain'].includes(item.name) &&
+          key === 'Alt+Enter' &&
+          i === 1
+        ) {
           // Focus already opened the filter. TalkBack can also pass the shortcut through.
           await page.keyboard.press(key);
         } else if (key === 'Alt+Enter') {
@@ -207,7 +211,7 @@ try {
             });
         }
 
-        if (item.name === 'filter-fruit' && key.startsWith('type:')) {
+        if (['filter-fruit', 'filter-plain'].includes(item.name) && key.startsWith('type:')) {
           const state = JSON.parse(await page.locator('body').getAttribute('data-observation'));
 
           checkEdits(state.trace, key.slice(5), started);

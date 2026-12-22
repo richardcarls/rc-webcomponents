@@ -170,6 +170,22 @@ description so it allows the latter. Require the complete field value
 between delimiters. “Banana split” would be incorrect. Check each
 utterance on Enter and on every press while seeking Submit fruit.
 
+The generated `filter-plain` diagnostic uses a native text input with the
+same label and key sequence. ArrowDown leaves the query unchanged and
+Enter replaces a case-insensitive ban query with Banana, retaining focus.
+A hidden input mirrors the committed fruit for the same submission check.
+The diagnostic retains the full spoken Banana requirement and the stale
+field-description prohibition. The popup-specific state checks apply only
+to the actual combobox.
+
+Compare the two cases on independent restores with the generated diagnostic
+list. Use the same browser and fixture build for the whole series.
+
+```bash
+export CASES_FILE="$PWD/test/assistive/dist/diagnostics.json"
+node "$driver/matrix.mjs" firefox filter-fruit filter-plain
+```
+
 Check that the popup stays closed and the selection survives the move to
 Submit fruit. An Android keyboard can repeat the committed label as a
 composition input during navigation. Activating Submit can close a reopened
