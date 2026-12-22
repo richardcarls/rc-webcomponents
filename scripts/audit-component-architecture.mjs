@@ -30,7 +30,6 @@ export const MARKER_CONTRACTS = {
   'data-rc-page': 'authored-behavior',
   'data-rc-partial': 'authored-structure',
   'data-rc-popover-fallback-open': 'internal-controller',
-  'data-rc-range-slider-reflector': 'internal-component',
   'data-rc-reorder-handle': 'authored-behavior',
   'data-rc-resize-corner': 'internal-controller',
   'data-rc-sort-first': 'authored-behavior',

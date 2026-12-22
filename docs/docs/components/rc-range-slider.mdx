@@ -27,8 +27,8 @@ Two-thumb range slider backed by native range inputs for min/max values, followi
 
 ## Usage
 
-Wrap two native range inputs, the low value first. They stay in the page as the form values and
-the no-JavaScript fallback. Name the group and each input.
+Wrap two native range inputs, the low value first. They are the sliders people use,
+the form values and the no-JavaScript fallback. Name the group and each input.
 
 ```html
 <rc-range-slider aria-label="Price range">
@@ -43,11 +43,10 @@ the no-JavaScript fallback. Name the group and each input.
 
 ## Accessibility
 
-After upgrade, two thumbs with `role="slider"` in a `group` replace the native inputs for
-keyboard and assistive technology, while the hidden inputs keep their `name` and `value` for
-form submission. Each thumb's `aria-valuemin` and `aria-valuemax` follow the other thumb, so the
-low value cannot pass the high value. `low-value-text` and `high-value-text` set
-`aria-valuetext`.
+The native inputs stay the focusable sliders after upgrade, inside a `group`. Each one is
+transparent and fills its visual thumb, so touch exploration finds the value where it is drawn
+and screen reader gestures can adjust it. Both inputs report the full range, and each thumb stops
+at the other one. `low-value-text` and `high-value-text` set `aria-valuetext`.
 
 | Key                    | Action                                                     |
 | ---------------------- | ---------------------------------------------------------- |
@@ -62,7 +61,8 @@ and Right swap in right-to-left text. A `readonly` or disabled slider ignores th
 
 ## Theming
 
-Style both thumbs with `::part(thumb)` or use the thumb-specific parts.
+Style both thumbs with `::part(thumb)` or use the thumb-specific parts. `:hover` and `:active`
+work on them. Focus is on the input inside, so use `::part(thumb):focus-within`.
 
 ## Localization
 
