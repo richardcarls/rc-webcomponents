@@ -24,10 +24,14 @@ export function coverage(manifest, scenarios, manual) {
     }
 
     if (scenarios.includes(entry)) {
+      // A scenario can list its steps once or per browser.
+      const lists = Array.isArray(entry.steps) ? [entry.steps] : Object.values(entry.steps ?? {});
+
       if (
         !/^[a-z][a-z0-9-]*$/.test(name ?? '') ||
         seen.has(name) ||
-        !entry.steps?.length ||
+        !lists.length ||
+        !lists.every((steps) => steps.length) ||
         !entry.assertions?.some((a) => a.speech) ||
         !entry.assertions.some((a) => a.state)
       ) {
@@ -37,7 +41,10 @@ export function coverage(manifest, scenarios, manual) {
       seen.add(name);
 
       for (const assertion of entry.assertions) {
-        if (!Number.isInteger(assertion.step) || !entry.steps[assertion.step - 1]) {
+        if (
+          !Number.isInteger(assertion.step) ||
+          !lists.every((steps) => steps[assertion.step - 1])
+        ) {
           throw new Error('Unknown step in ' + name);
         }
       }

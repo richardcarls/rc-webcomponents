@@ -845,7 +845,10 @@
     "tags": ["rc-popover"],
     "level": "Interaction",
     "markup": "<rc-popover placement='block-end-start'><button slot='trigger' type='button' id='help' popovertarget='panel' aria-haspopup='dialog'>Help</button><section slot='content' id='panel' popover role='dialog' aria-labelledby='title'><h2 id='title'>About exports</h2><p>Changes affect future exports</p></section></rc-popover>",
-    "steps": ["touch:help", "double-tap", "swipe:right~future exports", "Escape"],
+    "steps": {
+      "default": ["touch:help", "double-tap", "swipe:right~future exports", "AndroidBack"],
+      "firefox": ["touch:help", "double-tap", "swipe:right~future exports", "Escape"]
+    },
     "assertions": [
       {
         "step": 1,
