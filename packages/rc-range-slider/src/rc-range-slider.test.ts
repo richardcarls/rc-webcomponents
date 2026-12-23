@@ -1,4 +1,5 @@
 import { test, expect, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-lit';
 import { html } from 'lit';
 
@@ -18,50 +19,16 @@ function getInputs(host: RCRangeSlider): [HTMLInputElement, HTMLInputElement] {
   return [inputs[0], inputs[1]];
 }
 
-function getThumbs(host: RCRangeSlider): [HTMLElement, HTMLElement] {
-  const thumbs = Array.from(
-    host.shadowRoot?.querySelectorAll<HTMLElement>('[role="slider"]') ?? [],
-  );
-
-  if (thumbs.length !== 2) {
-    throw new Error(`Expected 2 slider thumbs, got ${thumbs.length}`);
-  }
-
-  return [thumbs[0], thumbs[1]];
+function getThumb(host: RCRangeSlider, name: 'low' | 'high'): HTMLElement {
+  return host.shadowRoot!.querySelector<HTMLElement>(`[data-thumb="${name}"]`)!;
 }
 
-test('rc-range-slider renders custom thumbs with stable tab order and dynamic ARIA bounds', async () => {
-  const screen = render(html`
-    <rc-range-slider data-testid="host" aria-label="Price range">
-      <input type="range" min="0" max="100" value="20" aria-label="Minimum price" />
-      <input type="range" min="0" max="100" value="80" aria-label="Maximum price" />
-    </rc-range-slider>
-  `);
-  const host = screen.getByTestId('host').element() as RCRangeSlider;
-
-  await host.updateComplete;
-
-  const [lowThumb, highThumb] = getThumbs(host);
-
-  expect(lowThumb.getAttribute('aria-label')).toBe('Minimum price');
-  expect(highThumb.getAttribute('aria-label')).toBe('Maximum price');
-  expect(lowThumb.getAttribute('tabindex')).toBe('0');
-  expect(highThumb.getAttribute('tabindex')).toBe('0');
-  expect(lowThumb.compareDocumentPosition(highThumb)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  expect(lowThumb.getAttribute('aria-valuemin')).toBe('0');
-  expect(lowThumb.getAttribute('aria-valuemax')).toBe('80');
-  expect(lowThumb.getAttribute('aria-valuenow')).toBe('20');
-  expect(highThumb.getAttribute('aria-valuemin')).toBe('20');
-  expect(highThumb.getAttribute('aria-valuemax')).toBe('100');
-  expect(highThumb.getAttribute('aria-valuenow')).toBe('80');
-});
-
-test('rc-range-slider keeps native inputs in the DOM as hidden form reflectors', async () => {
+test('rc-range-slider keeps its native inputs as the accessible sliders', async () => {
   const screen = render(html`
     <form data-testid="form">
-      <rc-range-slider data-testid="host">
-        <input type="range" name="price-min" min="10" max="500" value="50" aria-label="Minimum" />
-        <input type="range" name="price-max" min="10" max="500" value="400" aria-label="Maximum" />
+      <rc-range-slider data-testid="host" aria-label="Price range">
+        <input type="range" name="price-min" min="10" max="500" value="50" aria-label="From" />
+        <input type="range" name="price-max" min="10" max="500" value="400" aria-label="To" />
       </rc-range-slider>
     </form>
   `);
@@ -69,17 +36,194 @@ test('rc-range-slider keeps native inputs in the DOM as hidden form reflectors',
 
   await host.updateComplete;
 
-  const [lowInput, highInput] = getInputs(host);
-  const form = screen.getByTestId('form').element() as HTMLFormElement;
-  const data = new FormData(form);
+  const inputs = getInputs(host);
+  const data = new FormData(screen.getByTestId('form').element() as HTMLFormElement);
 
-  expect(lowInput.isConnected).toBe(true);
-  expect(lowInput.getAttribute('name')).toBe('price-min');
-  expect(lowInput.tabIndex).toBe(-1);
-  expect(lowInput.getAttribute('aria-hidden')).toBe('true');
-  expect(data.get('price-min')).toBe('50');
-  expect(data.get('price-max')).toBe('400');
-  expect(highInput.getAttribute('data-rc-range-slider-reflector')).toBe('');
+  expect(host.shadowRoot!.querySelector('[role="slider"], [tabindex]')).toBeNull();
+  expect(inputs.map((input) => input.parentElement)).toEqual([host, host]);
+  expect(inputs.map((input) => input.tabIndex)).toEqual([0, 0]);
+  expect(inputs.map((input) => input.getAttribute('aria-hidden'))).toEqual([null, null]);
+  expect(inputs.map((input) => input.max)).toEqual(['500', '500']);
+  expect([data.get('price-min'), data.get('price-max')]).toEqual(['50', '400']);
+
+  await expect.element(screen.getByRole('slider', { name: 'From' })).toHaveValue('50');
+  await expect.element(screen.getByRole('slider', { name: 'To' })).toHaveValue('400');
+});
+
+test('rc-range-slider places each native input over its visual thumb', async () => {
+  const screen = render(html`
+    <rc-range-slider data-testid="host">
+      <input type="range" min="0" max="100" value="20" aria-label="Minimum" />
+      <input type="range" min="0" max="100" value="80" aria-label="Maximum" />
+    </rc-range-slider>
+  `);
+  const host = screen.getByTestId('host').element() as RCRangeSlider;
+
+  await host.updateComplete;
+
+  getInputs(host).forEach((input, index) => {
+    const inputRect = input.getBoundingClientRect();
+    const thumbRect = getThumb(host, index === 0 ? 'low' : 'high').getBoundingClientRect();
+    const x = thumbRect.x + thumbRect.width / 2;
+    const y = thumbRect.y + thumbRect.height / 2;
+
+    expect(inputRect.x + inputRect.width / 2).toBeCloseTo(x, 0);
+    expect(inputRect.y + inputRect.height / 2).toBeCloseTo(y, 0);
+    expect(document.elementFromPoint(x, y)).toBe(input);
+    // Firefox for Android hides fully transparent elements from TalkBack.
+    expect(Number(getComputedStyle(input).opacity)).toBeGreaterThan(0);
+  });
+});
+
+test('rc-range-slider stops a native edit at the other thumb', async () => {
+  const screen = render(html`
+    <rc-range-slider data-testid="host">
+      <input type="range" min="0" max="100" value="20" aria-label="Minimum" />
+      <input type="range" min="0" max="100" value="80" aria-label="Maximum" />
+    </rc-range-slider>
+  `);
+  const host = screen.getByTestId('host').element() as RCRangeSlider;
+
+  await host.updateComplete;
+
+  const [low, high] = getInputs(host);
+
+  low.value = '95';
+  low.dispatchEvent(new Event('input', { bubbles: true }));
+  expect(host.value).toEqual([80, 80]);
+  expect(low.valueAsNumber).toBe(80);
+
+  low.value = '30';
+  low.dispatchEvent(new Event('input', { bubbles: true }));
+  high.value = '10';
+  high.dispatchEvent(new Event('input', { bubbles: true }));
+  expect(host.value).toEqual([30, 30]);
+});
+
+test('rc-range-slider shows keyboard focus on the visual thumb', async () => {
+  const screen = render(html`
+    <rc-range-slider data-testid="host">
+      <input type="range" min="0" max="100" value="20" aria-label="Minimum" />
+      <input type="range" min="0" max="100" value="80" aria-label="Maximum" />
+    </rc-range-slider>
+  `);
+  const host = screen.getByTestId('host').element() as RCRangeSlider;
+
+  await host.updateComplete;
+  await userEvent.tab();
+  await host.updateComplete;
+
+  expect(document.activeElement).toBe(getInputs(host)[0]);
+  expect(getComputedStyle(getThumb(host, 'low')).outlineStyle).not.toBe('none');
+  expect(getComputedStyle(getThumb(host, 'high')).outlineStyle).toBe('none');
+
+  getInputs(host)[0].blur();
+  await host.updateComplete;
+  expect(getComputedStyle(getThumb(host, 'low')).outlineStyle).toBe('none');
+});
+
+test('rc-range-slider thumb parts match hover and focus on the input inside', async () => {
+  const screen = render(html`
+    <style>
+      rc-range-slider::part(thumb):hover {
+        letter-spacing: 3px;
+      }
+      rc-range-slider::part(thumb):focus-within {
+        word-spacing: 5px;
+      }
+    </style>
+    <rc-range-slider data-testid="host">
+      <input type="range" min="0" max="100" value="20" aria-label="Minimum" />
+      <input type="range" min="0" max="100" value="80" aria-label="Maximum" />
+    </rc-range-slider>
+  `);
+  const host = screen.getByTestId('host').element() as RCRangeSlider;
+
+  await host.updateComplete;
+  await userEvent.hover(getInputs(host)[0]);
+  getInputs(host)[1].focus();
+
+  const low = getComputedStyle(getThumb(host, 'low'));
+  const high = getComputedStyle(getThumb(host, 'high'));
+
+  expect([low.letterSpacing, high.letterSpacing]).toEqual(['3px', 'normal']);
+  expect([low.wordSpacing, high.wordSpacing]).toEqual(['0px', '5px']);
+});
+
+test('rc-range-slider moves once per drag step with a real pointer', async () => {
+  const inputSpy = vi.fn();
+  const changeSpy = vi.fn();
+  const screen = render(html`
+    <rc-range-slider
+      data-testid="host"
+      style="inline-size: 300px"
+      @rc-range-slider-input=${inputSpy}
+      @rc-range-slider-change=${changeSpy}
+    >
+      <input type="range" min="0" max="100" value="20" aria-label="Minimum" />
+      <input type="range" min="0" max="100" value="80" aria-label="Maximum" />
+    </rc-range-slider>
+  `);
+  const host = screen.getByTestId('host').element() as RCRangeSlider;
+
+  await host.updateComplete;
+  await userEvent.click(getInputs(host)[1]);
+  await host.updateComplete;
+
+  expect(Math.abs(host.value[1] - 80)).toBeLessThanOrEqual(2);
+  expect(host.value[0]).toBe(20);
+  expect(inputSpy).toHaveBeenCalledOnce();
+  expect(changeSpy).toHaveBeenCalledOnce();
+  expect(document.activeElement).toBe(getInputs(host)[1]);
+});
+
+test('rc-range-slider restores the inputs on disconnect and enhances them on reconnect', async () => {
+  const screen = render(html`
+    <rc-range-slider data-testid="host" low-value-text="$20">
+      <input type="range" min="0" max="100" value="20" />
+      <input type="range" min="0" max="100" value="80" aria-label="To" />
+    </rc-range-slider>
+  `);
+  const host = screen.getByTestId('host').element() as RCRangeSlider;
+
+  await host.updateComplete;
+
+  const parent = host.parentElement!;
+  const [low, high] = getInputs(host);
+
+  host.remove();
+  expect(low.getAttributeNames().sort()).toEqual(['max', 'min', 'type', 'value']);
+  expect(high.getAttribute('aria-label')).toBe('To');
+
+  parent.append(host);
+  await host.updateComplete;
+  expect(low.getAttribute('aria-label')).toBe('Minimum');
+  expect(low.getAttribute('aria-valuetext')).toBe('$20');
+  low.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  expect(host.value).toEqual([21, 80]);
+});
+
+test('rc-range-slider enhances a replaced high input', async () => {
+  const screen = render(html`
+    <rc-range-slider data-testid="host">
+      <input type="range" min="0" max="100" value="20" aria-label="Minimum" />
+      <input type="range" min="0" max="100" value="80" aria-label="Maximum" />
+    </rc-range-slider>
+  `);
+  const host = screen.getByTestId('host').element() as RCRangeSlider;
+
+  await host.updateComplete;
+
+  const [, high] = getInputs(host);
+  const next = high.cloneNode() as HTMLInputElement;
+
+  next.removeAttribute('slot');
+  high.replaceWith(next);
+
+  await vi.waitFor(() => expect(next.slot).toBe('high'));
+  expect(high.hasAttribute('slot')).toBe(false);
+  next.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+  expect(host.value).toEqual([20, 79]);
 });
 
 test('rc-range-slider low thumb ArrowRight increments low value', async () => {
@@ -94,13 +238,13 @@ test('rc-range-slider low thumb ArrowRight increments low value', async () => {
 
   await host.updateComplete;
 
-  const [lowThumb] = getThumbs(host);
+  const [lowThumb] = getInputs(host);
 
   lowThumb.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   await host.updateComplete;
 
   expect(host.value[0]).toBe(21);
-  expect(lowThumb.getAttribute('aria-valuenow')).toBe('21');
+  expect(lowThumb.valueAsNumber).toBe(21);
   expect(inputSpy).toHaveBeenCalledOnce();
 });
 
@@ -116,7 +260,7 @@ test('rc-range-slider high thumb ArrowLeft decrements high value', async () => {
 
   await host.updateComplete;
 
-  const [, highThumb] = getThumbs(host);
+  const [, highThumb] = getInputs(host);
 
   highThumb.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
   await host.updateComplete;
@@ -137,7 +281,7 @@ test('rc-range-slider keyboard clamps low and high thumbs at each other', async 
 
   await host.updateComplete;
 
-  const [lowThumb, highThumb] = getThumbs(host);
+  const [lowThumb, highThumb] = getInputs(host);
 
   lowThumb.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   await host.updateComplete;
@@ -163,7 +307,7 @@ test('rc-range-slider Page and Home/End keys follow the APG bounds', async () =>
 
   await host.updateComplete;
 
-  const [lowThumb, highThumb] = getThumbs(host);
+  const [lowThumb, highThumb] = getInputs(host);
 
   lowThumb.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }));
   expect(host.value[0]).toBe(0);
@@ -196,7 +340,7 @@ test('rc-range-slider pointer drag updates nearest thumb without swapping tab or
   await host.updateComplete;
 
   const group = host.shadowRoot?.querySelector<HTMLElement>('.rc-range-slider-group');
-  const [lowThumb, highThumb] = getThumbs(host);
+  const [lowThumb, highThumb] = getInputs(host);
 
   if (!group) {
     throw new Error('Expected slider group');
@@ -241,7 +385,7 @@ test('rc-range-slider pointer drag updates nearest thumb without swapping tab or
   expect(changeSpy).toHaveBeenCalledOnce();
 });
 
-test('rc-range-slider fires input and change events via native input reflector', async () => {
+test('rc-range-slider fires input and change events from native input edits', async () => {
   const inputSpy = vi.fn();
   const changeSpy = vi.fn();
   const screen = render(html`
@@ -269,7 +413,7 @@ test('rc-range-slider fires input and change events via native input reflector',
   expect(changeSpy).toHaveBeenCalledOnce();
 });
 
-test('rc-range-slider exposes aria-valuetext on each custom thumb', async () => {
+test('rc-range-slider exposes aria-valuetext on each native input', async () => {
   const screen = render(html`
     <rc-range-slider data-testid="host" low-value-text="$20" high-value-text="$80">
       <input type="range" min="0" max="100" value="20" aria-label="Minimum" />
@@ -280,7 +424,7 @@ test('rc-range-slider exposes aria-valuetext on each custom thumb', async () => 
 
   await host.updateComplete;
 
-  const [lowThumb, highThumb] = getThumbs(host);
+  const [lowThumb, highThumb] = getInputs(host);
 
   expect(lowThumb.getAttribute('aria-valuetext')).toBe('$20');
   expect(highThumb.getAttribute('aria-valuetext')).toBe('$80');
@@ -388,13 +532,13 @@ test('rc-range-slider consumer-provided aria-label is not overwritten by low-lab
 
   await host.updateComplete;
 
-  const [lowThumb, highThumb] = getThumbs(host);
+  const [lowThumb, highThumb] = getInputs(host);
 
   expect(lowThumb.getAttribute('aria-label')).toBe('From');
   expect(highThumb.getAttribute('aria-label')).toBe('To');
 });
 
-test('rc-range-slider disabled syncs to both native inputs and custom thumbs', async () => {
+test('rc-range-slider disabled syncs to both native inputs', async () => {
   const screen = render(html`
     <rc-range-slider data-testid="host" .disabled=${true}>
       <input type="range" min="0" max="100" value="20" aria-label="Minimum" />
@@ -406,12 +550,9 @@ test('rc-range-slider disabled syncs to both native inputs and custom thumbs', a
   await host.updateComplete;
 
   const [lowInput, highInput] = getInputs(host);
-  const [lowThumb, highThumb] = getThumbs(host);
 
   expect(lowInput.disabled).toBe(true);
   expect(highInput.disabled).toBe(true);
-  expect(lowThumb.getAttribute('aria-disabled')).toBe('true');
-  expect(highThumb.getAttribute('tabindex')).toBe('-1');
 });
 
 test('rc-range-slider readonly suppresses value updates on low thumb', async () => {
@@ -426,7 +567,7 @@ test('rc-range-slider readonly suppresses value updates on low thumb', async () 
 
   await host.updateComplete;
 
-  const [lowThumb] = getThumbs(host);
+  const [lowThumb] = getInputs(host);
 
   lowThumb.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
 
@@ -445,7 +586,7 @@ test('rc-range-slider applies default low-label and high-label when no label sou
 
   await host.updateComplete;
 
-  const [lowThumb, highThumb] = getThumbs(host);
+  const [lowThumb, highThumb] = getInputs(host);
 
   expect(lowThumb.getAttribute('aria-label')).toBe('Minimum');
   expect(highThumb.getAttribute('aria-label')).toBe('Maximum');
@@ -559,7 +700,7 @@ test('rc-range-slider raises the low thumb with ArrowLeft in RTL', async () => {
 
   await host.updateComplete;
 
-  const [lowThumb] = getThumbs(host);
+  const [lowThumb] = getInputs(host);
 
   lowThumb.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
   await host.updateComplete;
@@ -717,7 +858,7 @@ async function deltaFor(host: RCRangeSlider, thumb: 0 | 1, key: string): Promise
 
   const before = host.value[thumb];
 
-  getThumbs(host)[thumb].dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  getInputs(host)[thumb].dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
   await host.updateComplete;
 
   return host.value[thumb] - before;
@@ -754,7 +895,7 @@ test.each(
       throw new Error('Expected slider track');
     }
 
-    expect(getThumbs(host)[thumb].getAttribute('aria-orientation')).toBe(rendered);
+    expect(getInputs(host)[thumb].getAttribute('aria-orientation')).toBe(rendered);
     expect(trackRect.width).toBeGreaterThan(0);
     expect(trackRect.height).toBeGreaterThan(0);
 
@@ -798,8 +939,8 @@ test('names unnamed thumbs in its own locale; low-label wins', async () => {
 
   await host.updateComplete;
 
-  const thumb = (name: string) => host.shadowRoot?.querySelector(`[data-thumb="${name}"]`);
+  const [low, high] = getInputs(host);
 
-  await vi.waitFor(() => expect(thumb('high')?.getAttribute('aria-label')).toBe('الحد الأقصى'));
-  expect(thumb('low')?.getAttribute('aria-label')).toBe('أقل سعر');
+  await vi.waitFor(() => expect(high.getAttribute('aria-label')).toBe('الحد الأقصى'));
+  expect(low.getAttribute('aria-label')).toBe('أقل سعر');
 });

@@ -1,15 +1,5 @@
 [
   {
-    "level": "Foundation",
-    "tags": ["rc-app-bar", "rc-breadcrumbs", "rc-card", "rc-list", "rc-list-item"],
-    "reason": "Read a populated page in context. Check landmark and item order, the current crumb, and distinct link names across cards."
-  },
-  {
-    "level": "Foundation",
-    "tags": ["rc-bar-chart", "rc-data-table", "rc-meter", "rc-progress"],
-    "reason": "Compare spoken values, units and row and column associations to the source dataset. Include the nonvisual chart alternative."
-  },
-  {
     "level": "Interaction",
     "tags": [
       "rc-adaptive-menu",
@@ -18,20 +8,13 @@
       "rc-menubar",
       "rc-navigation-bar",
       "rc-navigation-rail",
-      "rc-pagination",
-      "rc-toolbar"
+      "rc-pagination"
     ],
     "reason": "Exercise each navigation layout with a hardware keyboard and touch. Verify roving focus, current destination and return from nested actions."
   },
   {
     "level": "Interaction",
-    "tags": [
-      "rc-chip",
-      "rc-chip-group",
-      "rc-search-bar",
-      "rc-segmented-button",
-      "rc-transfer-list"
-    ],
+    "tags": ["rc-chip", "rc-chip-group", "rc-search-bar", "rc-transfer-list"],
     "reason": "Listen for selection and result counts as items are filtered, moved and removed. Check the next focus target after removal."
   },
   {
@@ -49,17 +32,12 @@
   },
   {
     "level": "Extended",
-    "tags": ["rc-editor-toolbar", "rc-markdown-editor"],
-    "reason": "Use a real IME and reader to edit a selection, apply formatting, undo it and verify caret restoration."
-  },
-  {
-    "level": "Interaction",
-    "tags": ["rc-popover", "rc-tooltip"],
-    "reason": "Check that the description is heard in context and that dismissal and focus return work during touch exploration."
+    "tags": ["rc-splitter"],
+    "reason": "Test reader adjustment gestures in both directions, identifying the active thumb or pane and listening for boundary feedback."
   },
   {
     "level": "Extended",
-    "tags": ["rc-range-slider", "rc-splitter"],
-    "reason": "Test reader adjustment gestures in both directions, identifying the active thumb or pane and listening for boundary feedback."
+    "tags": ["rc-editor-toolbar"],
+    "reason": "The Markdown editor renders this toolbar, so notes-touch reaches it without naming it. Apply formatting to a selection, undo it and check that the caret returns."
   }
 ]

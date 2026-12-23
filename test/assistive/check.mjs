@@ -127,6 +127,21 @@ function checkEdits({ events, heights }, text, started) {
   }
 }
 
+// Find the control that a swipe or touch announced.
+async function announced(page, target) {
+  assert.ok(target, 'The step needs an announced control');
+
+  for (const role of ['button', 'link', 'radio', 'slider', 'textbox']) {
+    const control = page.getByRole(role, { name: target }).first();
+
+    if (await control.count()) {
+      return { role, control };
+    }
+  }
+
+  assert.fail('No control named ' + target);
+}
+
 try {
   if (!server.listening) {
     await once(server, 'listening');
@@ -145,12 +160,38 @@ try {
       assert.equal(await page.locator('body').getAttribute('data-build'), identity);
       await page.locator('h1').focus();
 
+      let target;
+
       for (const [i, step] of item.steps.entries()) {
         // Only exercise the DOM half of each contract here. Browser keyboard
         // events cannot establish TalkBack focus or produce reader evidence.
-        const key = step.split('~')[0];
+        const [key, pattern] = step.split('~');
 
-        if (key === 'Alt+ArrowRight') {
+        if (key === 'swipe:up' || key === 'swipe:down') {
+          const { control } = await announced(page, target);
+
+          await control.press(key === 'swipe:up' ? 'ArrowUp' : 'ArrowDown');
+        } else if (/^(swipe|scroll):/.test(key)) {
+          // Reading has no keyboard equivalent. Remember where the reader stopped.
+          target = pattern && new RegExp(pattern, 'i');
+        } else if (key.startsWith('touch:')) {
+          target = new RegExp(await page.locator('#' + key.slice(6)).innerText(), 'i');
+        } else if (key === 'double-tap') {
+          const { role, control } = await announced(page, target);
+
+          // TalkBack sends a click to the control under its own focus.
+          await control.evaluate(
+            (node, edit) => (edit ? node.focus() : node.click()),
+            role === 'textbox',
+          );
+        } else if (key.startsWith('keyboard:')) {
+          // The Android keyboard capitalizes the first letter of a note.
+          const letter = key.slice(9);
+
+          await page.keyboard.press(
+            item.steps[i - 1].startsWith('keyboard:') ? letter : letter.toUpperCase(),
+          );
+        } else if (key === 'Alt+ArrowRight') {
           if (i === 0 || step.includes('~')) {
             await page.keyboard.press('Tab');
           }

@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { html } from 'lit';
 import { render } from 'vitest-browser-lit';
 
@@ -301,4 +302,99 @@ test('names a populated editor from its wrapping label without including the Mar
   );
 
   expect($host.querySelector('textarea')!.value).toBe('# Shopping list');
+});
+
+describe('RCMarkdownEditor form submission before the delayed sync', () => {
+  async function setup(textarea = html`<textarea name="notes" aria-label="Notes"></textarea>`) {
+    const screen = render(html`
+      <form data-testid="form" @submit=${(e: Event) => e.preventDefault()}>
+        <rc-markdown-editor data-testid="host">${textarea}</rc-markdown-editor>
+        <button>Send</button>
+      </form>
+    `);
+    const host = screen.getByTestId('host').element() as RCMarkdownEditor;
+    const form = screen.getByTestId('form').element() as HTMLFormElement;
+
+    await host.updateComplete;
+    // Let the sync scheduled by the initial render finish.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    const changes = vi.fn();
+
+    const edit = (text: string) => {
+      host.shadowRoot!.querySelector('#rich-view')!.innerHTML = `<p>${text}</p>`;
+    };
+
+    host.addEventListener('rc-change', changes);
+
+    return { host, form, edit, changes, textarea: host.querySelector('textarea')! };
+  }
+
+  test('submits an edit made in the same task', async () => {
+    const { form, edit, changes } = await setup();
+    let submitted: FormDataEntryValue | null = null;
+
+    form.addEventListener('submit', () => (submitted = new FormData(form).get('notes')));
+    edit('Hello');
+    form.requestSubmit();
+
+    expect(submitted).toBe('Hello');
+    expect(changes).toHaveBeenCalledOnce();
+
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(changes).toHaveBeenCalledOnce();
+  });
+
+  test('updates form data collected without a submit event', async () => {
+    const { form, edit } = await setup();
+    const other = document.createElement('input');
+
+    other.name = 'notes';
+    other.value = 'other';
+    form.append(other);
+    edit('Hello');
+
+    expect(new FormData(form).getAll('notes')).toEqual(['Hello', 'other']);
+  });
+
+  test('leaves a disabled textarea out of the form data', async () => {
+    const { form, edit } = await setup(
+      html`<textarea name="notes" aria-label="Notes" disabled></textarea>`,
+    );
+
+    edit('Hello');
+    expect(new FormData(form).has('notes')).toBe(false);
+  });
+
+  test('satisfies required validation when focus moves to the submit button', async () => {
+    const { host, form, edit, textarea } = await setup(
+      html`<textarea name="notes" aria-label="Notes" required></textarea>`,
+    );
+    const submit = vi.fn();
+
+    form.addEventListener('submit', submit);
+    host.shadowRoot!.querySelector<HTMLElement>('#rich-view')!.focus();
+    edit('Hello');
+    await userEvent.click(form.querySelector('form > button')!);
+
+    expect(textarea.value).toBe('Hello');
+    expect(submit).toHaveBeenCalledOnce();
+  });
+
+  test('ignores other forms and stops listening after disconnect', async () => {
+    const { host, form, edit, textarea } = await setup();
+    const otherForm = document.createElement('form');
+
+    // Firefox submits a form for a scripted submit event too.
+    otherForm.addEventListener('submit', (e) => e.preventDefault());
+    document.body.append(otherForm);
+    edit('Hello');
+    otherForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(textarea.value).toBe('');
+
+    host.remove();
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(textarea.value).toBe('');
+    otherForm.remove();
+  });
 });

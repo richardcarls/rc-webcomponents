@@ -25,7 +25,7 @@ declare global {
 type DisplayValue = 'inline-start' | 'inline-end' | 'overlay' | null;
 
 /**
- * Normalises the `display` attribute.
+ * Normalizes the `display` attribute.
  * A bare boolean attribute (`display` with no value) maps to `'overlay'` so
  * the reflected attribute is always an explicit string, never an empty string.
  */
@@ -179,7 +179,8 @@ export class RCProgress extends LitElement {
       inline-size: 100%;
       block-size: 100%;
       margin: 0;
-      opacity: 0;
+      /* Not 0: Firefox for Android hides fully transparent elements from TalkBack. */
+      opacity: 0.01;
       z-index: 2;
     }
 

@@ -60,6 +60,17 @@ The DOM smoke test only exercises the keyboard equivalent of supported actions. 
 adding new gestures. The page publishes observations after component upgrades and Lit updates.
 Keep test data synthetic and labels stable. Changing a scenario requires no Android driver change.
 
+Touch steps such as `swipe:right`, `double-tap`, `touch:save` and `keyboard:h` need
+the at-baselines version with touch support. The desktop smoke test clicks the control
+that the last swipe or touch announced. Write each `keyboard:` letter as its own step.
+
+Put questions that need a listener in the scenario's `manual` list. Print the tasks
+with their steps, required speech and approved transcripts for an assisted check.
+
+```bash
+at-baselines script price-range save-hint
+```
+
 For a `Tab~pattern` step with a `state.focus` assertion, the runner saves
 page state in each attempt. Compare the new events with the preceding
 attempt. Navigation stops on the first matching announcement or DOM
@@ -197,7 +208,10 @@ the typed value in `state` instead. `filter-fruit` reports `REVIEW` in
 Chrome even with the approved echo, because the optional “collapsed” is
 not spoken.
 
-Three scenarios list a Firefox issue under `known`. `live-save` and
+Five scenarios list a Firefox issue under `known`. `usage-meter` matches only when swiping
+passes the meter, reaches Done and leaves the page unchanged. `sync-progress` matches only when
+Firefox reads the raw value instead of the value text. Plain `<meter>` and `<progress>`
+elements behave the same way. `live-save` and
 `required-name` match only when the message is on the page and TalkBack
 requests no speech for it. `filter-fruit` matches only the exact old-query
 wording on Enter, and is `intermittent` because most runs pass. Every other

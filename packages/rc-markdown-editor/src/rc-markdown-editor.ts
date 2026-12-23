@@ -472,12 +472,19 @@ export class RCMarkdownEditor extends LitElement {
   protected _linkPopoverHref = '';
 
   private _$labels: HTMLLabelElement[] = [];
+  private _$formRoot: Node | null = null;
 
   override connectedCallback() {
     super.connectedCallback();
     document.addEventListener('selectionchange', this._onSelectionChange);
     document.addEventListener('click', this._onDocumentClick);
     this.addEventListener('keydown', this._onKeyDown);
+    this.addEventListener('focusout', this._flushRichView);
+    // On the root, to follow the textarea when its form owner changes. Capture
+    // updates the textarea before the form's own handlers read it.
+    this._$formRoot = this.getRootNode();
+    this._$formRoot.addEventListener('submit', this._onFormSubmit, true);
+    this._$formRoot.addEventListener('formdata', this._onFormData, true);
 
     if (this.hasUpdated) {
       this._connectLabel();
@@ -489,6 +496,10 @@ export class RCMarkdownEditor extends LitElement {
     document.removeEventListener('selectionchange', this._onSelectionChange);
     document.removeEventListener('click', this._onDocumentClick);
     this.removeEventListener('keydown', this._onKeyDown);
+    this.removeEventListener('focusout', this._flushRichView);
+    this._$formRoot?.removeEventListener('submit', this._onFormSubmit, true);
+    this._$formRoot?.removeEventListener('formdata', this._onFormData, true);
+    this._$formRoot = null;
     this._$richView?.removeEventListener('click', this._onRichViewClick);
     this._observer?.disconnect();
     this._disconnectLabels();
@@ -705,6 +716,10 @@ export class RCMarkdownEditor extends LitElement {
       return;
     }
 
+    this._commitRichView();
+  }
+
+  private _commitRichView(): void {
     const md = _turndown.turndown(this._$richView.innerHTML);
 
     if (md === this.value) {
@@ -716,27 +731,69 @@ export class RCMarkdownEditor extends LitElement {
     this._dispatchChange(md);
   }
 
+  /**
+   * Commits a rich edit that is still waiting for its delayed sync, including
+   * one the observer has not reported yet.
+   */
+  private readonly _flushRichView = (): void => {
+    const unreported = this._observer?.takeRecords().length;
+
+    if (this._syncTimer !== null) {
+      clearTimeout(this._syncTimer);
+      this._syncTimer = null;
+    } else if (!unreported) {
+      return;
+    }
+
+    // Only an edit made in the rich view is pending, even when a mode change
+    // has already set `sourceMode`.
+    if (this._renderedMode === 'rich') {
+      this._commitRichView();
+    }
+  };
+
+  private readonly _onFormSubmit = (e: Event): void => {
+    if (e.target === this.querySelector('textarea')?.form) {
+      this._flushRichView();
+    }
+  };
+
+  /**
+   * Covers `form.submit()` and `new FormData(form)`, which fire no `submit`.
+   * The entries were collected before this event, so update ours in place.
+   */
+  private readonly _onFormData = (e: Event): void => {
+    const $textarea = this.querySelector('textarea');
+
+    if (!$textarea || e.target !== $textarea.form) {
+      return;
+    }
+
+    const { formData } = e as FormDataEvent;
+    const { name, value } = $textarea;
+    const entries = formData.getAll(name);
+    const index = entries.indexOf(value);
+
+    this._flushRichView();
+
+    if (index < 0 || $textarea.value === value || $textarea.matches(':disabled')) {
+      return;
+    }
+
+    entries[index] = $textarea.value;
+    formData.delete(name);
+
+    for (const entry of entries) {
+      formData.append(name, entry);
+    }
+  };
+
   protected _switchToSource() {
     if (!this._$richView || !this._$sourceEditor) {
       return;
     }
 
-    // Flush any pending rich-view sync. _syncMarkdownFromRichView() guards on
-    // `this.sourceMode`, which is already `true` by the time updated() calls
-    // this method, so it would bail immediately — inline the flush instead.
-    if (this._syncTimer !== null) {
-      clearTimeout(this._syncTimer);
-      this._syncTimer = null;
-
-      const md = _turndown.turndown(this._$richView.innerHTML);
-
-      if (md !== this.value) {
-        this._value = md;
-        this._syncNativeTextarea();
-        this._dispatchChange(md);
-      }
-    }
-
+    this._flushRichView();
     this._$sourceEditor.value = this.value;
     // Reset undo history so the first Ctrl+Z undoes to the pre-edit state
     // rather than to the end of a previous source-mode session.

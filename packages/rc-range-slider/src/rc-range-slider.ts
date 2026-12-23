@@ -15,6 +15,7 @@ import {
   renderedOrientation,
   resolveFlow,
   snapToStep,
+  syncDefaultAttribute,
   valueToPercent,
   warnMissingDirectChild,
   MorphRecoveryController,
@@ -41,7 +42,7 @@ type DisplayValue = 'float' | 'inline-start' | 'inline-end' | null;
 type RangeThumb = 'low' | 'high';
 
 /**
- * Normalises the `display` attribute.
+ * Normalizes the `display` attribute.
  * A bare boolean attribute (`display` with no value) maps to `'float'` so
  * the reflected attribute is always an explicit string, never an empty string.
  */
@@ -85,6 +86,14 @@ function parseAttr(s: string, defaultVal: number): number {
   return isNaN(n) ? defaultVal : n;
 }
 
+/** ARIA attributes the component supplies when the author has not. */
+const SYNCED_ATTRIBUTES = [
+  'aria-label',
+  'aria-valuetext',
+  'aria-orientation',
+  'aria-readonly',
+] as const;
+
 /** Built-in text of `rc-range-slider`. */
 export interface RCRangeSliderMessages {
   /** Default name of the low thumb, when neither its input nor `low-label` names it. */
@@ -108,10 +117,9 @@ declare module '@rcarls/rc-common' {
  * Two-thumb range slider backed by native range inputs for min/max values, following the
  * WAI-ARIA Multi-Thumb Slider pattern.
  *
- * Consumers provide two direct child `<input type="range">` elements. Before
- * upgrade, those inputs are the usable progressive-enhancement fallback. After
- * upgrade, the inputs remain in light DOM as hidden form reflectors while the
- * shadow thumbs become the focusable, accessible interaction surface.
+ * Consumers provide two direct child `<input type="range">` elements, the low
+ * value first. They stay the focusable, accessible sliders after upgrade. Each
+ * one is transparent and fills the visual thumb that shows its value.
  *
  * Form participation is handled natively by each input's `name` attribute.
  *
@@ -133,7 +141,7 @@ declare module '@rcarls/rc-common' {
  * @attr min - Minimum slider value.
  * @attr max - Maximum slider value.
  * @attr step - Slider step.
- * @attr disabled - Disables both thumbs and their hidden native input reflectors.
+ * @attr disabled - Disables both native inputs.
  * @attr readonly - Prevents edits while preserving normal focus and display.
  * @attr low-label - Accessible label for the low (min) thumb when the input does not provide one.
  *   Defaults to the `low` message.
@@ -146,7 +154,7 @@ declare module '@rcarls/rc-common' {
  * @attr display - Controls the live value display: absent (none), `float`, `inline-start`, or
  *   `inline-end`.
  * @attr orientation - `horizontal` runs along the inline axis like a native range input: right to
- *   left in RTL, and vertical in vertical text, where the thumbs report `aria-orientation` of
+ *   left in RTL, and vertical in vertical text, where the inputs report `aria-orientation` of
  *   `vertical`. `vertical` runs along the block axis, so it renders horizontally in vertical text.
  *
  * @cssprop [--rc-range-slider-accent=Highlight] - Accent color for selected range, thumb border, focus, hover, and active states.
@@ -180,9 +188,9 @@ declare module '@rcarls/rc-common' {
  * @csspart group - Slider group wrapper.
  * @csspart track - Visual slider track.
  * @csspart range - Filled selected range segment.
- * @csspart thumb - Shared custom slider thumb.
- * @csspart low-thumb - Low-value custom slider thumb.
- * @csspart high-thumb - High-value custom slider thumb.
+ * @csspart thumb - Shared visual thumb, which contains the native input.
+ * @csspart low-thumb - Low-value visual thumb.
+ * @csspart high-thumb - High-value visual thumb.
  * @csspart value-display - Shared rendered value text.
  * @csspart low-value-display - Rendered low value text.
  * @csspart high-value-display - Rendered high value text.
@@ -190,8 +198,11 @@ declare module '@rcarls/rc-common' {
 export class RCRangeSlider extends LitElement {
   /** Writes the element's attributes again after a DOM morph removes them. */
   protected readonly _morphRecovery = new MorphRecoveryController(this, {
-    attributes: ['data-rc-range-slider-reflector'],
-    resync: () => this._syncHostRole(),
+    attributes: ['slot', ...SYNCED_ATTRIBUTES],
+    resync: () => {
+      this._syncHostRole();
+      this._syncInputs();
+    },
   });
 
   protected readonly _hydration = new HydrationController(this);
@@ -301,7 +312,7 @@ export class RCRangeSlider extends LitElement {
         transform ${rcToken('--rc-motion-duration')} ease;
     }
 
-    .rc-range-slider-thumb:focus-visible {
+    .rc-range-slider-thumb[data-focus-visible] {
       outline: ${rcToken('--rc-focus-ring')};
       outline-offset: ${rcToken('--rc-focus-ring-offset')};
     }
@@ -323,8 +334,8 @@ export class RCRangeSlider extends LitElement {
       background: color-mix(in srgb, var(--rc-range-slider-track-background) 70%, CanvasText);
     }
 
-    .rc-range-slider-thumb[aria-disabled='true'],
-    .rc-range-slider-thumb[aria-readonly='true'] {
+    :host([disabled]) .rc-range-slider-thumb,
+    :host([readonly]) .rc-range-slider-thumb {
       cursor: default;
     }
 
@@ -332,17 +343,19 @@ export class RCRangeSlider extends LitElement {
       opacity: 0.65;
     }
 
-    ::slotted(input[type='range']) {
+    /* Fills the thumb, so touch exploration finds each value where it is drawn. */
+    .rc-range-slider-thumb ::slotted(input[type='range']) {
       position: absolute;
-      inline-size: 1px;
-      block-size: 1px;
+      inset: 0;
+      box-sizing: border-box;
+      inline-size: 100%;
+      min-inline-size: 0;
+      block-size: 100%;
       margin: 0;
       padding: 0;
-      border: 0;
-      clip-path: inset(50%);
-      opacity: 0;
-      overflow: hidden;
-      pointer-events: none;
+      cursor: inherit;
+      /* Not 0: Firefox for Android hides fully transparent elements from TalkBack. */
+      opacity: 0.01;
     }
 
     .rc-range-slider-values {
@@ -464,7 +477,7 @@ export class RCRangeSlider extends LitElement {
     this.requestUpdate('defaultValue', old);
   }
 
-  /** Disable both thumbs and their hidden native input reflectors. */
+  /** Disables both native inputs. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
   /** Prevents edits while preserving normal focus and display. */
@@ -512,7 +525,7 @@ export class RCRangeSlider extends LitElement {
   @property({ reflect: true, converter: displayConverter })
   display: DisplayValue = null;
 
-  /** Orientation; reflected as an attribute and forwarded to custom thumbs. */
+  /** Orientation; reflected as an attribute and forwarded to the native inputs. */
   @property({ reflect: true, useDefault: true }) orientation: 'horizontal' | 'vertical' =
     'horizontal';
 
@@ -521,16 +534,21 @@ export class RCRangeSlider extends LitElement {
 
   @state() private _lowValue = 0;
   @state() private _highValue = 100;
+  @state() private _focusVisibleThumb: RangeThumb | null = null;
 
   private _$lowInput: HTMLInputElement | null = null;
   private _$highInput: HTMLInputElement | null = null;
   private _dragThumb: RangeThumb | null = null;
   private _dragPointerId: number | null = null;
   private _addedHostRole = false;
+
+  /** Attribute values written to each input, removed again on teardown. */
+  private readonly _writtenAttributes = new WeakMap<HTMLInputElement, Map<string, string>>();
+
   private readonly _rangeInputController = new NativeChildController<HTMLInputElement>(this, {
     selector: ':scope > input[type="range"]',
     observe: true,
-    onChange: () => this._resetInputs(),
+    onChange: () => this._findInputs(),
     onMissing: () => {
       if (import.meta.env.DEV) {
         warnMissingDirectChild(this, {
@@ -559,7 +577,7 @@ export class RCRangeSlider extends LitElement {
   }
 
   override updated(): void {
-    this._syncInputReflectors();
+    this._syncInputs();
   }
 
   override render() {
@@ -603,6 +621,9 @@ export class RCRangeSlider extends LitElement {
           @pointermove=${this._onGroupPointerMove}
           @pointerup=${this._onGroupPointerUp}
           @pointercancel=${this._onGroupPointerCancel}
+          @mousedown=${this._preventNativeDrag}
+          @touchstart=${this._preventNativeDrag}
+          @touchmove=${this._preventNativeDrag}
         >
           <span part="track" class="rc-range-slider-track" aria-hidden="true">
             <slot name="track-background"></slot>
@@ -610,7 +631,7 @@ export class RCRangeSlider extends LitElement {
           </span>
 
           ${this._renderThumb('low')} ${this._renderThumb('high')}
-          <slot @slotchange=${this._onDefaultSlotChange}></slot>
+          <slot @slotchange=${this._onSlotChange}></slot>
           ${this.display === 'float' ? valuesContainer : nothing}
         </div>
 
@@ -620,39 +641,23 @@ export class RCRangeSlider extends LitElement {
   }
 
   private _renderThumb(thumb: RangeThumb) {
-    const isLow = thumb === 'low';
-    const $input = isLow ? this._$lowInput : this._$highInput;
-    const value = isLow ? this._lowValue : this._highValue;
-    const valueText = isLow ? this.lowValueText : this.highValueText;
-    const label = this._thumbLabel(thumb);
-    const labelledBy = $input?.getAttribute('aria-labelledby');
+    const value = thumb === 'low' ? this._lowValue : this._highValue;
 
     return html`
       <span
-        part=${isLow ? 'thumb low-thumb' : 'thumb high-thumb'}
+        part=${thumb === 'low' ? 'thumb low-thumb' : 'thumb high-thumb'}
         class="rc-range-slider-thumb"
         data-thumb=${thumb}
-        role="slider"
-        tabindex=${this.disabled ? '-1' : '0'}
-        aria-label=${label ?? nothing}
-        aria-labelledby=${labelledBy ?? nothing}
-        aria-valuemin=${String(isLow ? this._min() : this._lowValue)}
-        aria-valuemax=${String(isLow ? this._highValue : this._max())}
-        aria-valuenow=${String(value)}
-        aria-valuetext=${valueText || nothing}
-        aria-orientation=${renderedOrientation(this.orientation, this._flow.flow)}
-        aria-disabled=${this.disabled ? 'true' : nothing}
-        aria-readonly=${this.readonly ? 'true' : nothing}
+        ?data-focus-visible=${this._focusVisibleThumb === thumb}
         style=${this._thumbStyle(value)}
-        @keydown=${isLow ? this._onLowKeydown : this._onHighKeydown}
+        ><slot name=${thumb} @slotchange=${this._onSlotChange}></slot
       ></span>
     `;
   }
 
   /**
    * Finds the first two child `<input type="range">` elements and wires them.
-   * Inputs remain in the DOM permanently as form/progressive-enhancement
-   * reflectors.
+   * Each input stays a direct child and is slotted into its visual thumb.
    */
   private _findInputs(): void {
     const $inputs = getDirectChildren<HTMLInputElement>(this, ':scope > input[type="range"]').slice(
@@ -678,26 +683,25 @@ export class RCRangeSlider extends LitElement {
       this.disabled = true;
     }
 
-    this._$lowInput = $lo;
-    this._$highInput = $hi;
+    if ($lo !== this._$lowInput || $hi !== this._$highInput) {
+      this._unwireInputs();
+      this._restoreInputs();
+      this._$lowInput = $lo;
+      this._$highInput = $hi;
+    }
+
     this._applyInitialValueToInputs($lo, $hi);
 
     this._wireInput($lo, this._onLowInput, this._onLowChange);
     this._wireInput($hi, this._onHighInput, this._onHighChange);
-    this._syncInputReflectors();
-  }
-
-  private _onDefaultSlotChange = (): void => {
-    this._rangeInputController.sync();
-    this._resetInputs();
-  };
-
-  private _resetInputs(): void {
-    this._unwireInputs();
-    this._restoreInputs();
-    this._findInputs();
+    this._syncInputs();
     this.requestUpdate();
   }
+
+  private readonly _onSlotChange = (): void => {
+    this._rangeInputController.sync();
+    this._findInputs();
+  };
 
   private get _nativeInputValue(): [number, number] {
     const low = this._$lowInput?.valueAsNumber;
@@ -765,6 +769,9 @@ export class RCRangeSlider extends LitElement {
   ): void {
     $input.addEventListener('input', onInput);
     $input.addEventListener('change', onChange);
+    $input.addEventListener('keydown', this._onKeydown);
+    $input.addEventListener('focus', this._syncFocusVisible);
+    $input.addEventListener('blur', this._syncFocusVisible);
   }
 
   private _unwireInputs(): void {
@@ -773,30 +780,90 @@ export class RCRangeSlider extends LitElement {
 
     this._$highInput?.removeEventListener('input', this._onHighInput);
     this._$highInput?.removeEventListener('change', this._onHighChange);
+
+    for (const $input of [this._$lowInput, this._$highInput]) {
+      $input?.removeEventListener('keydown', this._onKeydown);
+      $input?.removeEventListener('focus', this._syncFocusVisible);
+      $input?.removeEventListener('blur', this._syncFocusVisible);
+    }
+
+    this._focusVisibleThumb = null;
   }
 
   private _restoreInputs(): void {
     for (const $input of [this._$lowInput, this._$highInput]) {
-      $input?.removeAttribute('aria-hidden');
-      $input?.removeAttribute('tabindex');
-      $input?.removeAttribute('data-rc-range-slider-reflector');
-      $input?.style.removeProperty('display');
+      if (!$input) {
+        continue;
+      }
+
+      $input.removeAttribute('slot');
+
+      for (const name of SYNCED_ATTRIBUTES) {
+        this._syncAttribute($input, name, null);
+      }
     }
   }
 
-  private _syncInputReflectors(): void {
+  private _syncInputs(): void {
     const $lo = this._$lowInput;
     const $hi = this._$highInput;
 
-    if (!$lo || !$hi) {
+    // A pending update can run after disconnect, once the inputs are restored.
+    if (!$lo || !$hi || !this.isConnected) {
       return;
     }
 
-    for (const $input of [$lo, $hi]) {
+    const orientation = renderedOrientation(this.orientation, this._flow.flow);
+
+    for (const [thumb, $input] of [
+      ['low', $lo],
+      ['high', $hi],
+    ] as const) {
+      const valueText = thumb === 'low' ? this.lowValueText : this.highValueText;
+
+      if ($input.slot !== thumb) {
+        $input.slot = thumb;
+      }
+
       $input.disabled = this.disabled;
-      $input.tabIndex = -1;
-      $input.setAttribute('aria-hidden', 'true');
-      $input.setAttribute('data-rc-range-slider-reflector', '');
+      this._syncAttribute($input, 'aria-label', this._defaultLabel(thumb, $input));
+      this._syncAttribute($input, 'aria-valuetext', valueText || null);
+      this._syncAttribute($input, 'aria-orientation', orientation);
+      this._syncAttribute($input, 'aria-readonly', this.readonly ? 'true' : null);
+    }
+  }
+
+  /** Writes a default the author has not set; `null` removes only our own value. */
+  private _syncAttribute(
+    $input: HTMLInputElement,
+    name: (typeof SYNCED_ATTRIBUTES)[number],
+    value: string | null,
+  ): void {
+    let attributes = this._writtenAttributes.get($input);
+
+    if (!attributes) {
+      attributes = new Map();
+      this._writtenAttributes.set($input, attributes);
+    }
+
+    const previous = attributes.get(name) ?? null;
+
+    if (value === null) {
+      if (previous !== null && $input.getAttribute(name) === previous) {
+        $input.removeAttribute(name);
+      }
+
+      attributes.delete(name);
+
+      return;
+    }
+
+    const written = syncDefaultAttribute($input, name, value, previous);
+
+    if (written === null) {
+      attributes.delete(name);
+    } else {
+      attributes.set(name, written);
     }
   }
 
@@ -818,7 +885,7 @@ export class RCRangeSlider extends LitElement {
 
     const $input = e.currentTarget as HTMLInputElement;
 
-    this._setCurrentValue([$input.valueAsNumber, this._highValue]);
+    this._setThumbValue('low', $input.valueAsNumber);
     this._dispatch('rc-range-slider-input', this.value);
   };
 
@@ -831,7 +898,7 @@ export class RCRangeSlider extends LitElement {
 
     const $input = e.currentTarget as HTMLInputElement;
 
-    this._setCurrentValue([$input.valueAsNumber, this._highValue]);
+    this._setThumbValue('low', $input.valueAsNumber);
     this._dispatch('rc-range-slider-change', this.value);
   };
 
@@ -844,7 +911,7 @@ export class RCRangeSlider extends LitElement {
 
     const $input = e.currentTarget as HTMLInputElement;
 
-    this._setCurrentValue([this._lowValue, $input.valueAsNumber]);
+    this._setThumbValue('high', $input.valueAsNumber);
     this._dispatch('rc-range-slider-input', this.value);
   };
 
@@ -857,18 +924,25 @@ export class RCRangeSlider extends LitElement {
 
     const $input = e.currentTarget as HTMLInputElement;
 
-    this._setCurrentValue([this._lowValue, $input.valueAsNumber]);
+    this._setThumbValue('high', $input.valueAsNumber);
     this._dispatch('rc-range-slider-change', this.value);
   };
 
-  /** APG keyboard contract for the low thumb. */
-  private readonly _onLowKeydown = (e: KeyboardEvent): void => {
-    this._handleThumbKeydown(e, 'low');
+  /** Shows the focus ring on the thumb whose input has visible focus. */
+  private readonly _syncFocusVisible = (): void => {
+    if (this._$lowInput?.matches(':focus-visible')) {
+      this._focusVisibleThumb = 'low';
+    } else if (this._$highInput?.matches(':focus-visible')) {
+      this._focusVisibleThumb = 'high';
+    } else {
+      this._focusVisibleThumb = null;
+    }
   };
 
-  /** APG keyboard contract for the high thumb. */
-  private readonly _onHighKeydown = (e: KeyboardEvent): void => {
-    this._handleThumbKeydown(e, 'high');
+  /** APG keyboard contract, the same in every browser and writing mode. */
+  private readonly _onKeydown = (e: KeyboardEvent): void => {
+    this._syncFocusVisible();
+    this._handleThumbKeydown(e, e.currentTarget === this._$lowInput ? 'low' : 'high');
   };
 
   private _handleThumbKeydown(e: KeyboardEvent, thumb: RangeThumb): void {
@@ -922,6 +996,14 @@ export class RCRangeSlider extends LitElement {
 
     this._setThumbValue(thumb, nextValue);
     this._dispatch('rc-range-slider-input', this.value);
+    this._dispatch('rc-range-slider-change', this.value);
+  }
+
+  /** The group moves the thumbs, so stop the inputs from also starting a drag. */
+  private _preventNativeDrag(e: Event): void {
+    if (this._dragThumb !== null) {
+      e.preventDefault();
+    }
   }
 
   private _onGroupPointerDown(e: PointerEvent): void {
@@ -930,7 +1012,6 @@ export class RCRangeSlider extends LitElement {
     }
 
     const thumb = this._nearestThumb(e);
-    const $thumbEl = this._$thumbElement(thumb);
 
     this._dragThumb = thumb;
     this._dragPointerId = e.pointerId;
@@ -943,7 +1024,7 @@ export class RCRangeSlider extends LitElement {
       // Synthetic browser-test PointerEvents are not active pointer streams.
     }
 
-    $thumbEl?.focus();
+    this._$thumbInput(thumb)?.focus();
     this._setThumbValue(thumb, this._valueFromPointer(e, thumb));
     this._dispatch('rc-range-slider-input', this.value);
   }
@@ -975,7 +1056,7 @@ export class RCRangeSlider extends LitElement {
     }
 
     this._dispatch('rc-range-slider-change', this.value);
-    this._$thumbElement(thumb)?.focus();
+    this._$thumbInput(thumb)?.focus();
   }
 
   private _onGroupPointerCancel(e: PointerEvent): void {
@@ -988,13 +1069,14 @@ export class RCRangeSlider extends LitElement {
   }
 
   private _setThumbValue(thumb: RangeThumb, value: number): void {
+    // Native inputs keep the full range, so stop each thumb at the other one.
     if (thumb === 'low') {
-      this._setCurrentValue([value, this._highValue]);
+      this._setCurrentValue([Math.min(value, this._highValue), this._highValue]);
 
       return;
     }
 
-    this._setCurrentValue([this._lowValue, value]);
+    this._setCurrentValue([this._lowValue, Math.max(value, this._lowValue)]);
   }
 
   private _valueFromPointer(e: PointerEvent, thumb: RangeThumb): number {
@@ -1138,28 +1220,22 @@ export class RCRangeSlider extends LitElement {
     );
   }
 
-  private _$thumbElement(thumb: RangeThumb): HTMLElement | null {
-    return this.shadowRoot?.querySelector<HTMLElement>(`[data-thumb="${thumb}"]`) ?? null;
+  private _$thumbInput(thumb: RangeThumb): HTMLInputElement | null {
+    return thumb === 'low' ? this._$lowInput : this._$highInput;
   }
 
-  private _thumbLabel(thumb: RangeThumb): string | null {
-    const $input = thumb === 'low' ? this._$lowInput : this._$highInput;
+  /** Name for an input that has no `aria-labelledby` or `<label>`, else `null`. */
+  private _defaultLabel(thumb: RangeThumb, $input: HTMLInputElement): string | null {
+    if ($input.hasAttribute('aria-labelledby') || $input.labels?.length) {
+      return null;
+    }
+
     const messages = this._messages.value;
-    const fallback =
-      thumb === 'low' ? (this.lowLabel ?? messages.low) : (this.highLabel ?? messages.high);
-    const explicitLabel = $input?.getAttribute('aria-label');
 
-    if (explicitLabel) {
-      return explicitLabel;
-    }
-
-    const nativeLabel = $input?.labels?.[0]?.textContent?.trim();
-
-    if (nativeLabel) {
-      return nativeLabel;
-    }
-
-    return fallback || null;
+    return (
+      (thumb === 'low' ? (this.lowLabel ?? messages.low) : (this.highLabel ?? messages.high)) ||
+      null
+    );
   }
 
   private _dispatch(

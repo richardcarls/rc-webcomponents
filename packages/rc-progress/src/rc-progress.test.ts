@@ -425,3 +425,17 @@ test('formats the default percentage for its own locale', async () => {
   host.lang = 'en';
   await vi.waitFor(() => expect(host.shadowRoot?.textContent).toContain('25%'));
 });
+
+test('rc-progress keeps its native progress exposed to TalkBack in Firefox', async () => {
+  const screen = render(html`
+    <rc-progress data-testid="host">
+      <progress value="40" max="100" aria-label="Sync"></progress>
+    </rc-progress>
+  `);
+  const host = screen.getByTestId('host').element() as RCProgress;
+
+  await host.updateComplete;
+
+  // Firefox for Android hides fully transparent elements from TalkBack.
+  expect(Number(getComputedStyle(host.querySelector('progress')!).opacity)).toBeGreaterThan(0);
+});

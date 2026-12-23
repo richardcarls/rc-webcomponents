@@ -71,6 +71,8 @@ find('#close')?.addEventListener('click', () => host.close());
 find('#notify')?.addEventListener('click', () => host.show('Draft saved'));
 
 find('[data-result]')?.addEventListener('click', (event) => {
+  // Following a link would change the address that identifies the fixture.
+  event.preventDefault();
   output.value = event.currentTarget.dataset.result;
 });
 
