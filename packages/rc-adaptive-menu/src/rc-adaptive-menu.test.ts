@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-lit';
 
 import { registerMessages } from '@rcarls/rc-common';
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
+import { withFakeCloseWatcher } from '../../../test-helpers/close-watcher.js';
 import { expectIconBoxContract } from '../../../test-helpers/icon-slot.js';
 import './define.js';
 import type { RCAdaptiveMenu } from './rc-adaptive-menu.js';
@@ -322,6 +323,46 @@ test('keeps the outer popup open for a demoted submenu trigger and restores its 
 
   host.remove();
   expect(submenu).not.toHaveAttribute('orientation');
+});
+
+test('a close request such as Android Back closes the overflow popup and returns focus', async () => {
+  await withFakeCloseWatcher(async (watchers) => {
+    const toggles: boolean[] = [];
+    const screen = render(html`
+      <rc-adaptive-menu
+        data-testid="host"
+        max-shown="1"
+        @rc-adaptive-menu-toggle=${(event: CustomEvent<{ open: boolean }>) =>
+          toggles.push(event.detail.open)}
+      >
+        <button type="button">First</button>
+        <button type="button" data-testid="second">Second</button>
+      </rc-adaptive-menu>
+    `);
+    const host = (await screen.getByTestId('host').element()) as RCAdaptiveMenu;
+    const second = (await screen.getByTestId('second').element()) as HTMLButtonElement;
+
+    await settle(host);
+    host.openMenu();
+    await settle(host);
+    second.focus();
+    expect(watchers).toHaveLength(1);
+
+    watchers[0].onclose?.();
+    await settle(host);
+
+    expect(host.open).toBe(false);
+    expect(toggles).toEqual([false]);
+    expect(document.activeElement).toBe(host);
+    expect(host.shadowRoot?.activeElement).toHaveAttribute('aria-expanded', 'false');
+
+    host.openMenu();
+    await settle(host);
+    host.closeMenu();
+    await settle(host);
+    expect(watchers).toHaveLength(2);
+    expect(watchers[1].destroyed).toBe(true);
+  });
 });
 
 test('dismisses the overflow popup when a promoted action is pressed', async () => {

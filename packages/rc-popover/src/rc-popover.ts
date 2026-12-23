@@ -219,7 +219,10 @@ export class RCPopover extends LitElement {
     disabled: () => !this.open,
   });
 
-  private readonly _popover = new PopoverController(this, { element: () => this._$content });
+  private readonly _popover = new PopoverController(this, {
+    element: () => this._$content,
+    onCloseRequest: () => this._dismiss(),
+  });
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -566,10 +569,13 @@ export class RCPopover extends LitElement {
   };
 
   private _onDocumentKeyDown = (event: KeyboardEvent): void => {
-    if (!this.open || event.key !== 'Escape') {
-      return;
+    if (this.open && event.key === 'Escape') {
+      this._dismiss();
     }
+  };
 
+  /** Closes for Escape or a close request, and returns focus from the panel to the trigger. */
+  private _dismiss(): void {
     this._pinnedByClick = false;
     this._dismissedUntilLeave = true;
     this._requestOpen(false);
@@ -577,7 +583,7 @@ export class RCPopover extends LitElement {
     if (this._$content?.contains(this.ownerDocument.activeElement)) {
       this._$trigger?.focus();
     }
-  };
+  }
 }
 
 export default RCPopover;

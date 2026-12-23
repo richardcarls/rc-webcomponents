@@ -8,6 +8,7 @@ import './define.js';
 import type { RCListbox } from '@rcarls/rc-listbox';
 import type { RCSelect, RCSelectPopupMode } from './rc-select.js';
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
+import { withFakeCloseWatcher } from '../../../test-helpers/close-watcher.js';
 import { expectIconBoxContract } from '../../../test-helpers/icon-slot.js';
 import { stubMediaFeatures } from '../../../test-helpers/media.js';
 import { expectFieldColorsToSwitchTogether } from '../../../test-helpers/transitions.js';
@@ -2043,24 +2044,7 @@ test('a reset button adopts the native selection after the default action', asyn
 });
 
 test('a close request such as Android Back closes the popover list', async () => {
-  const watchers: { onclose: (() => void) | null; destroyed: boolean }[] = [];
-  const global = globalThis as { CloseWatcher?: unknown };
-  const original = global.CloseWatcher;
-
-  global.CloseWatcher = class {
-    onclose: (() => void) | null = null;
-    destroyed = false;
-
-    constructor() {
-      watchers.push(this);
-    }
-
-    destroy() {
-      this.destroyed = true;
-    }
-  };
-
-  try {
+  await withFakeCloseWatcher(async (watchers) => {
     const screen = render(makeSelect());
     const host = await getHost(screen);
     const $trigger = host.renderRoot.querySelector<HTMLElement>('#trigger')!;
@@ -2081,9 +2065,7 @@ test('a close request such as Android Back closes the popover list', async () =>
 
     expect(watchers).toHaveLength(2);
     expect(watchers[1].destroyed).toBe(true);
-  } finally {
-    global.CloseWatcher = original;
-  }
+  });
 });
 
 const twoFrames = () =>

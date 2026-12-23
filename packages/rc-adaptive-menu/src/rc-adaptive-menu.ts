@@ -386,7 +386,10 @@ export class RCAdaptiveMenu extends LitElement {
     disabled: () => !this.open || !this._hasOverflow,
   });
 
-  private readonly _popover = new PopoverController(this, { element: () => this._$popup });
+  private readonly _popover = new PopoverController(this, {
+    element: () => this._$popup,
+    onCloseRequest: () => this._requestUserOpen(false, true),
+  });
 
   override connectedCallback(): void {
     super.connectedCallback();

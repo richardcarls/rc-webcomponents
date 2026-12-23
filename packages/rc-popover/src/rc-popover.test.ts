@@ -3,6 +3,7 @@ import { expect, test, vi } from 'vitest';
 import { render } from 'vitest-browser-lit';
 
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
+import { withFakeCloseWatcher } from '../../../test-helpers/close-watcher.js';
 import { inFlow } from '../../../test-helpers/flow.js';
 import './define.js';
 import type { RCPopover } from './rc-popover.js';
@@ -93,6 +94,35 @@ test('missing native Popover API uses the shared fallback marker', async () => {
   trigger.click();
   await vi.waitFor(() => expect(host.open).toBe(false));
   expect(panel).not.toHaveAttribute('data-rc-popover-fallback-open');
+});
+
+test('a close request such as Android Back closes the panel and returns focus', async () => {
+  await withFakeCloseWatcher(async (watchers) => {
+    const { host, trigger, panel, action } = await setup();
+    const toggles: boolean[] = [];
+
+    host.addEventListener('rc-popover-toggle', (event) => toggles.push(event.detail.open));
+    trigger.click();
+    await host.updateComplete;
+    expect(watchers).toHaveLength(1);
+
+    action.focus();
+    watchers[0].onclose?.();
+    await host.updateComplete;
+
+    expect(host.open).toBe(false);
+    expect(panel.matches(':popover-open')).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+    expect(toggles).toEqual([true, false]);
+
+    // Closing any other way releases the watcher, so Back can navigate again.
+    trigger.click();
+    await host.updateComplete;
+    trigger.click();
+    await host.updateComplete;
+    expect(watchers).toHaveLength(2);
+    expect(watchers[1].destroyed).toBe(true);
+  });
 });
 
 test('rejected native opening falls back and an outside pointer dismisses', async () => {
