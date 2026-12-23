@@ -208,7 +208,10 @@ the typed value in `state` instead. `filter-fruit` reports `REVIEW` in
 Chrome even with the approved echo, because the optional “collapsed” is
 not spoken.
 
-Three scenarios list a Firefox issue under `known`. `live-save` and
+Five scenarios list a Firefox issue under `known`. `usage-meter` matches only when swiping
+passes the meter, reaches Done and leaves the page unchanged. `sync-progress` matches only when
+Firefox reads the raw value instead of the value text. Plain `<meter>` and `<progress>`
+elements behave the same way. `live-save` and
 `required-name` match only when the message is on the page and TalkBack
 requests no speech for it. `filter-fruit` matches only the exact old-query
 wording on Enter, and is `intermittent` because most runs pass. Every other

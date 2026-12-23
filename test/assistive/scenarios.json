@@ -704,6 +704,12 @@
     "level": "Foundation",
     "markup": "<rc-meter display='inline-end' value-text='1,240 of 2,000'><meter value='1240' max='2000' low='1000' high='1600' optimum='0' aria-label='Requests today' aria-valuetext='1,240 of 2,000'></meter></rc-meter><button type='button' data-result='read'>Done</button><output></output>",
     "steps": ["swipe:right~Requests today", "swipe:right~Done", "double-tap"],
+    "known": {
+      "firefox": {
+        "reason": "Firefox does not expose meters to TalkBack",
+        "missed": "Requests today"
+      }
+    },
     "assertions": [
       {
         "step": 1,
@@ -724,10 +730,18 @@
     "level": "Foundation",
     "markup": "<rc-progress display='inline-end' value-text='4 of 10 recipes'><progress value='4' max='10' aria-label='Sync progress'></progress></rc-progress><button type='button' data-result='read'>Done</button><output></output>",
     "steps": ["swipe:right~Sync progress", "swipe:right~Done", "double-tap"],
+    "known": {
+      "firefox": {
+        "reason": "Firefox reads the raw value instead of aria-valuetext",
+        "step": 1,
+        "heard": "^(Reader check, (Webview|heading level 1)|4, Sync progress, Progress bar)$"
+      }
+    },
     "assertions": [
       {
         "step": 1,
-        "speech": "4 of 10 recipes.*Sync progress"
+        "speech": "\\b4\\b.*Sync progress",
+        "forbid": "^(?!.*4 of 10 recipes).*Sync progress"
       },
       {
         "step": 3,
@@ -736,7 +750,7 @@
         }
       }
     ],
-    "manual": ["Is the value announced once, with its unit?"]
+    "manual": ["Is the value announced once, as 4 of 10 recipes?"]
   },
   {
     "name": "price-range",
