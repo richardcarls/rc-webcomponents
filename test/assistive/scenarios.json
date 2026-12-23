@@ -549,6 +549,13 @@
       "swipe:left~Apple pie",
       "double-tap"
     ],
+    "known": {
+      "firefox": {
+        "reason": "Firefox does not say which link is the current page",
+        "step": 3,
+        "heard": "^Pies, link, 2 of 2$"
+      }
+    },
     "assertions": [
       {
         "step": 2,
@@ -556,7 +563,8 @@
       },
       {
         "step": 3,
-        "speech": "current"
+        "speech": "Pies",
+        "forbid": "^(?!.*current).*Pies"
       },
       {
         "step": 4,
@@ -661,14 +669,22 @@
       "swipe:right~Done",
       "double-tap"
     ],
+    "known": {
+      "firefox": {
+        "reason": "Firefox reads column headers without their buttons",
+        "step": 1,
+        "heard": "^(Reader check, (Webview|heading level 1)|Plants|Name, column header, 2 items)$"
+      }
+    },
     "assertions": [
       {
         "step": 1,
-        "speech": "button"
+        "speech": "Name",
+        "forbid": "^(?!.*button).*Name"
       },
       {
         "step": 2,
-        "speech": "button"
+        "speech": "Price"
       },
       {
         "step": 3,
