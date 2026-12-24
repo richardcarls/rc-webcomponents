@@ -41,7 +41,8 @@ document.querySelector('#snackbar').show({
 
 `rc-snackbar` does not move focus. It announces through a polite status live region
 and queues messages by default. Every message has a dismiss button. Positive `duration`
-values also close the message on a timer; use `0` to keep it until someone dismisses it.
+values also close the message on a timer, which runs only while the pointer and focus are
+outside the snackbar; use `0` to keep it until someone dismisses it.
 `rc-snackbar-close` reports `dismiss` as its reason when the button closes a message.
 
 `open` reflects visibility and follows the library's controlled/uncontrolled
@@ -64,10 +65,16 @@ shape, spacing, and action treatment.
 Messages appear in a `role="status"` live region with `aria-live="polite"` and
 `aria-atomic="true"`, so screen readers announce them without moving focus. The action is a
 native button, present only when the message has an action label. The dismiss button is named
-“Dismiss” and sits outside the live region, so it isn't read with every message. Translate it
-with `messages` or [registered text](../guide/localization.mdx). A positive `duration` closes the message on a timer that pauses while the
-pointer is over the snackbar or focus is inside it, and resumes with the time that was left, so
-people can reach the action ([WCAG 2.2.1](https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable)).
+“Dismiss” and sits outside the live region, so it isn't read with every message. Closing a
+message while focus is on one of its buttons moves focus to the next queued message, or back to
+where it was. Translate the name
+with `messages` or [registered text](../guide/localization.mdx). A positive `duration` closes the message on a timer that stops while the
+pointer is over the snackbar or focus is inside it, and starts over when they leave. Switching
+windows with focus inside doesn't restart it.
+
+A screen reader's own position isn't focus, and browsers don't report it. The timer keeps running
+while someone using TalkBack reads the message or swipes to its buttons. Use a `duration` of `0` for a message whose action isn't available elsewhere
+([WCAG 2.2.1](https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable)).
 
 ## API
 

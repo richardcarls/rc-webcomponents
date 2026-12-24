@@ -93,8 +93,8 @@ export interface RCSnackbarCloseDetail {
  * @attr default-open - Initial visible state for uncontrolled usage.
  * @attr message - Visible snackbar message.
  * @attr action-label - Optional action button label.
- * @attr duration - Auto-close duration in milliseconds. The timer pauses while the pointer is
- *   over the snackbar or focus is inside it.
+ * @attr duration - Auto-close duration in milliseconds. The timer stops while the pointer is
+ *   over the snackbar or focus is inside it, and starts over when they leave.
  * @attr queue-policy - `queue` appends while open; `replace` closes the current message.
  *
  * @cssprop [--rc-snackbar-inset-inline=1rem] - Inline-axis inset from the viewport edge.
@@ -138,12 +138,16 @@ export class RCSnackbar extends LitElement {
   private _timer: number | undefined;
   private _lastMessage = '';
 
-  // The auto-close timer pauses while the pointer is over the snackbar or focus is inside it,
-  // so a message with an action stays until the person can use it (WCAG 2.2.1).
-  private _remaining = 0;
-  private _deadline = 0;
+  // The auto-close timer only runs while the pointer and focus are both outside the snackbar, and
+  // starts over when they leave, so nobody loses a message they are using (WCAG 2.2.1).
+  private _currentDuration = 0;
   private _pointerInside = false;
   private _focusInside = false;
+
+  /** Where focus was before it entered the snackbar, or when the message appeared. */
+  private _$returnTarget: HTMLElement | null = null;
+  /** Whether the message closed with focus on one of its buttons, which hides or removes it. */
+  private _restoreFocus = false;
 
   private _open: boolean | undefined;
   private _defaultOpen = false;
@@ -204,8 +208,8 @@ export class RCSnackbar extends LitElement {
   actionLabel = '';
 
   /**
-   * Auto-close duration in milliseconds. Set to 0 to keep open. The timer pauses while the
-   * pointer is over the snackbar or focus is inside it.
+   * Auto-close duration in milliseconds. Set to 0 to keep open. The timer stops while the
+   * pointer is over the snackbar or focus is inside it, and starts over when they leave.
    */
   @property({ type: Number })
   duration = 4000;
@@ -236,6 +240,11 @@ export class RCSnackbar extends LitElement {
   protected override updated(changed: PropertyValues<this>): void {
     if (changed.has('open') && !this.open) {
       this._clearTimer();
+    }
+
+    if (this._restoreFocus) {
+      this._restoreFocus = false;
+      this._returnFocus();
     }
   }
 
@@ -314,16 +323,20 @@ export class RCSnackbar extends LitElement {
     this._lastMessage = next.message;
     this.open = true;
 
+    if (!this._focusInside) {
+      this._rememberFocus(this.ownerDocument.activeElement);
+    }
+
     if (duration > 0) {
-      this._remaining = duration;
-      this._resumeTimer();
+      this._currentDuration = duration;
+      this._startTimer();
     }
   }
 
-  private _resumeTimer(): void {
+  private _startTimer(): void {
     if (
       !this.open ||
-      this._remaining <= 0 ||
+      this._currentDuration <= 0 ||
       this._timer !== undefined ||
       this._pointerInside ||
       this._focusInside
@@ -331,33 +344,34 @@ export class RCSnackbar extends LitElement {
       return;
     }
 
-    this._deadline = Date.now() + this._remaining;
-    this._timer = window.setTimeout(() => this._closeCurrent('timeout', true), this._remaining);
+    this._timer = window.setTimeout(
+      () => this._closeCurrent('timeout', true),
+      this._currentDuration,
+    );
   }
 
-  private _pauseTimer(): void {
-    if (this._timer === undefined) {
-      return;
-    }
-
+  private _stopTimer(): void {
     window.clearTimeout(this._timer);
     this._timer = undefined;
-    this._remaining = Math.max(0, this._deadline - Date.now());
   }
 
   private readonly _onPointerEnter = (): void => {
     this._pointerInside = true;
-    this._pauseTimer();
+    this._stopTimer();
   };
 
   private readonly _onPointerLeave = (): void => {
     this._pointerInside = false;
-    this._resumeTimer();
+    this._startTimer();
   };
 
-  private readonly _onFocusIn = (): void => {
+  private readonly _onFocusIn = (event: FocusEvent): void => {
+    if (!this._focusInside) {
+      this._rememberFocus(event.relatedTarget);
+    }
+
     this._focusInside = true;
-    this._pauseTimer();
+    this._stopTimer();
   };
 
   private readonly _onFocusOut = (event: FocusEvent): void => {
@@ -367,9 +381,50 @@ export class RCSnackbar extends LitElement {
       return;
     }
 
+    // Switching to another window keeps the element focused.
+    if (this.shadowRoot?.activeElement) {
+      return;
+    }
+
     this._focusInside = false;
-    this._resumeTimer();
+    this._startTimer();
   };
+
+  private _rememberFocus($from: EventTarget | null): void {
+    if ($from instanceof HTMLElement && $from !== this.ownerDocument.body && $from !== this) {
+      this._$returnTarget = $from;
+    }
+  }
+
+  /**
+   * Moves focus off a closed message's button: to the next message's dismiss button, or
+   * back to where it was. Otherwise focus is lost and TalkBack jumps to the top of the page.
+   */
+  private _returnFocus(): void {
+    const { activeElement, body } = this.ownerDocument;
+
+    // An event listener may have moved focus already.
+    if (activeElement && activeElement !== body && activeElement !== this) {
+      return;
+    }
+
+    if (this.open) {
+      // The button the next message shares with this one keeps focus.
+      if (!this.shadowRoot?.activeElement) {
+        this.shadowRoot?.querySelector<HTMLElement>('[part="dismiss"]')?.focus();
+      }
+
+      return;
+    }
+
+    this._focusInside = false;
+
+    if (this._$returnTarget?.isConnected) {
+      this._$returnTarget.focus({ preventScroll: true });
+    }
+
+    this._$returnTarget = null;
+  }
 
   private _closeCurrent(reason: RCSnackbarCloseReason, showNext: boolean): void {
     if (!this.open) {
@@ -377,6 +432,11 @@ export class RCSnackbar extends LitElement {
     }
 
     const message = this.message;
+    const hadFocus = this._focusInside;
+
+    if (!hadFocus) {
+      this._$returnTarget = null;
+    }
 
     this._clearTimer();
     this.open = false;
@@ -391,12 +451,17 @@ export class RCSnackbar extends LitElement {
       }),
     );
 
-    if (showNext) {
-      const next = this._queue.shift();
+    // Read after the event, whose listeners can clear the queue.
+    const next = showNext ? this._queue.shift() : undefined;
 
-      if (next) {
-        queueMicrotask(() => this._showNow(next));
-      }
+    // A waiting message opens a moment later, so focus waits for it too.
+    this._restoreFocus = hadFocus && !next;
+
+    if (next) {
+      queueMicrotask(() => {
+        this._showNow(next);
+        this._restoreFocus = hadFocus;
+      });
     }
   }
 
@@ -417,9 +482,8 @@ export class RCSnackbar extends LitElement {
   }
 
   private _clearTimer(): void {
-    window.clearTimeout(this._timer);
-    this._timer = undefined;
-    this._remaining = 0;
+    this._stopTimer();
+    this._currentDuration = 0;
   }
 }
 
