@@ -1,5 +1,5 @@
-Tab~             Editing, New line, Edit box, New line, Message
-type:Hello       H replaced New line | He | e | Hel | l | Hell | l | Hello | o
+Tab~             Required, Editing, Edit box, Message
+type:Hello       capital H | He | e | Hel | l | Hell | l | Hello | o
 AndroidBack      (silent)
 Alt+ArrowRight~  Send message, button
 Alt+Enter        Send message, button
