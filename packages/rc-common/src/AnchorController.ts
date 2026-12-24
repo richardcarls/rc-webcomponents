@@ -536,6 +536,11 @@ export class AnchorController implements ReactiveController {
     (anchor as HTMLElement).style.setProperty('anchor-name', anchorName);
     floating.setAttribute('data-rc-anchor', uid);
 
+    // The script sets the sides and the gap itself, so the native rules would add to them.
+    if (!this._usesNativeAnchor()) {
+      return true;
+    }
+
     const flipPlacement = FLIP_PLACEMENT[placement];
     const inlineFlipPlacement = INLINE_FLIP_PLACEMENT[placement];
     const bothFlipPlacement = FLIP_PLACEMENT[inlineFlipPlacement];
@@ -636,10 +641,11 @@ export class AnchorController implements ReactiveController {
     floating.style.position = 'fixed';
     floating.style.boxSizing = 'border-box';
     floating.style.minWidth = `${rect.width / floatingZoom}px`;
-    floating.style.top = '';
-    floating.style.bottom = '';
-    floating.style.left = '';
-    floating.style.right = '';
+    // Not '': the browser's own `inset: 0` for popovers would win over the side set below.
+    floating.style.top = 'auto';
+    floating.style.bottom = 'auto';
+    floating.style.left = 'auto';
+    floating.style.right = 'auto';
 
     const popupWidthViewportPx = (floating.offsetWidth || rect.width / floatingZoom) * floatingZoom;
     const popupHeightViewportPx = floating.offsetHeight * floatingZoom;

@@ -18,6 +18,7 @@ import {
   refocusForReader,
   resolveFlow,
   warnMissingDirectChild,
+  TOUCH_POINTER_QUERY,
 } from '@rcarls/rc-common';
 import type {
   RCListbox,
@@ -100,12 +101,7 @@ export interface RCSelectMessages {
   required: string;
 }
 
-/**
- * Matches the touch input that `popup-mode="auto"` routes to the native select or the dialog: a
- * coarse primary pointer, or one that can't hover. Firefox for Android reports a fine pointer
- * for a touchscreen that also lists a stylus source, but no hover.
- */
-export const TOUCH_POINTER_QUERY = '(pointer: coarse), (hover: none)';
+export { TOUCH_POINTER_QUERY };
 
 export const DEFAULT_SELECT_MESSAGES: Readonly<RCSelectMessages> = Object.freeze({
   options: 'Options',

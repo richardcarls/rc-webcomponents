@@ -8,6 +8,7 @@ import {
   PopoverController,
   defineLightDomBaseStyles,
   rcToken,
+  TOUCH_POINTER_QUERY,
 } from '@rcarls/rc-common';
 
 import tooltipStyles from './rc-tooltip.styles.js';
@@ -18,7 +19,8 @@ declare global {
   }
 }
 
-export type RCTooltipPlacement = AnchorPlacement;
+/** Where the tooltip opens. `auto` is above the trigger on a touch screen, else below. */
+export type RCTooltipPlacement = AnchorPlacement | 'auto';
 
 type ContentState = {
   id: string | null;
@@ -37,6 +39,8 @@ const LIGHT_DOM_CSS = cssText`
     position: fixed;
     display: block;
     box-sizing: border-box;
+    /* Browsers give popovers auto margins, which beat anchor alignment in some of them. */
+    margin: 0;
     max-inline-size: var(--rc-tooltip-max-inline-size, 20rem);
     padding-block: var(--rc-tooltip-padding-block, 0.25em);
     padding-inline: var(--rc-tooltip-padding-inline, 0.5em);
@@ -93,15 +97,19 @@ const ensureLightDomBaseStyles = defineLightDomBaseStyles('rc-tooltip', LIGHT_DO
  * @cssprop [--rc-tooltip-line-height=normal] - Tooltip line height.
  * @cssprop [--rc-tooltip-z-index=1] - Tooltip stacking order in the fallback mode.
  *
- * @attr placement - Preferred logical placement relative to the trigger.
+ * @attr placement - Preferred logical placement relative to the trigger. `auto` (default) is
+ *   `block-start` on a touch screen, where a finger hides what is below, and `block-end` elsewhere.
  * @attr [open] - Reflects the tooltip's visible state; set by the component.
  */
 export class RCTooltip extends LitElement {
   static override styles = tooltipStyles;
 
-  /** Preferred logical placement relative to the trigger. */
+  /**
+   * Preferred logical placement relative to the trigger. `auto` is `block-start` on a touch
+   * screen and `block-end` elsewhere.
+   */
   @property({ type: String })
-  placement: RCTooltipPlacement = 'block-end';
+  placement: RCTooltipPlacement = 'auto';
 
   @query("slot[name='trigger']")
   private _$triggerSlot!: HTMLSlotElement;
@@ -125,7 +133,7 @@ export class RCTooltip extends LitElement {
   private readonly _anchor = new AnchorController(this, {
     anchor: () => this._$trigger,
     floating: () => this._$content,
-    placement: this.placement,
+    placement: 'block-end',
     offset: 4,
     disabled: () => !this._visible,
   });
@@ -187,7 +195,7 @@ export class RCTooltip extends LitElement {
 
   protected override updated(changed: Map<PropertyKey, unknown>): void {
     if (changed.has('placement')) {
-      this._anchor.setOptions({ placement: this.placement });
+      this._anchor.setOptions({ placement: this._resolvedPlacement });
     }
   }
 
@@ -199,6 +207,14 @@ export class RCTooltip extends LitElement {
         <slot @slotchange=${this._onSlotChange}></slot>
       </div>
     `;
+  }
+
+  private get _resolvedPlacement(): AnchorPlacement {
+    if (this.placement !== 'auto') {
+      return this.placement;
+    }
+
+    return window.matchMedia(TOUCH_POINTER_QUERY).matches ? 'block-start' : 'block-end';
   }
 
   private static _ensureBaseStyles(root: Document | ShadowRoot): void {
@@ -466,7 +482,8 @@ export class RCTooltip extends LitElement {
 
     this._popover.sync(true);
 
-    this._anchor.update();
+    // Resolved on every opening, since the pointer can change.
+    this._anchor.setOptions({ placement: this._resolvedPlacement });
   }
 
   private _closeTooltip(): void {
