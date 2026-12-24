@@ -445,6 +445,48 @@ test('a sheet without a handle shows a keyboard grip at its top edge, last in ta
   await expectNoA11yViolations($host);
 });
 
+test('Enter, Space and a tap on the grip step through the snap points', async () => {
+  const snapSpy = vi.fn();
+  const screen = render(html`
+    <rc-bottom-sheet
+      data-testid="host"
+      snap-points="150px 250px 350px"
+      @rc-bottom-sheet-snap=${snapSpy}
+    >
+      <dialog aria-label="Filters"><p>Filters</p></dialog>
+    </rc-bottom-sheet>
+  `);
+  const $host = (await screen.getByTestId('host').element()) as RCBottomSheet;
+  const $dialog = $host.querySelector('dialog')!;
+
+  await $host.updateComplete;
+  $host.show();
+  $host.snapTo(0, 'instant');
+  await vi.waitFor(() => expect($dialog.querySelector('[data-rc-resize-corner]')).not.toBeNull());
+
+  const $grip = $dialog.querySelector<HTMLElement>('[data-rc-resize-corner]')!;
+
+  $grip.focus();
+  await userEvent.keyboard('{Enter}');
+  await vi.waitFor(() => expect(sheetHeight($dialog)).toBe(250));
+
+  await vi.waitFor(() =>
+    expect(snapSpy.mock.calls.at(-1)?.[0].detail).toEqual({
+      index: 1,
+      height: 250,
+      trigger: 'activate',
+    }),
+  );
+
+  await userEvent.keyboard(' ');
+  await vi.waitFor(() => expect(sheetHeight($dialog)).toBe(350));
+
+  await userEvent.click($grip);
+  await vi.waitFor(() => expect(sheetHeight($dialog)).toBe(250));
+
+  $host.close();
+});
+
 test('rc-bottom-sheet has no automated accessibility violations while open', async () => {
   const screen = renderSheet();
   const $host = (await screen.getByTestId('host').element()) as RCBottomSheet;

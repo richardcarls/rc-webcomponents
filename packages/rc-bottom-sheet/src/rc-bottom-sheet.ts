@@ -535,12 +535,19 @@ export class RCBottomSheet extends RCDialog {
   private readonly _onClick = (event: MouseEvent): void => {
     const $dialog = this._$dialog;
 
-    if (event.defaultPrevented || !this.open || !$dialog || !this.resizeHandle) {
+    if (event.defaultPrevented || !this.open || !$dialog) {
       return;
     }
 
+    const $target = event.target instanceof Element ? event.target : null;
+    // Without an authored handle, the injected grip is the sheet's own direct child.
+    const $grip = $target?.closest('[data-rc-resize-corner]');
     const $handle =
-      event.target instanceof Element ? event.target.closest(this.resizeHandle) : null;
+      $grip?.parentElement === $dialog
+        ? $grip
+        : this.resizeHandle
+          ? $target?.closest(this.resizeHandle)
+          : null;
 
     if (!$handle || !$dialog.contains($handle) || $handle.closest('rc-bottom-sheet') !== this) {
       return;
