@@ -2,6 +2,8 @@ import { LitElement, html, nothing } from 'lit';
 import type { PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 
+import { MessagesController } from '@rcarls/rc-common';
+
 import snackbarStyles from './rc-snackbar.styles.js';
 
 declare global {
@@ -15,11 +17,27 @@ declare global {
   }
 }
 
+/** Built-in text of `rc-snackbar`. */
+export interface RCSnackbarMessages {
+  /** Accessible name of the dismiss button. */
+  dismiss: string;
+}
+
+export const DEFAULT_SNACKBAR_MESSAGES: Readonly<RCSnackbarMessages> = Object.freeze({
+  dismiss: 'Dismiss',
+});
+
+declare module '@rcarls/rc-common' {
+  interface RCMessageCatalog {
+    'rc-snackbar': RCSnackbarMessages;
+  }
+}
+
 /** Snackbar queue behavior when `show()` is called while open. */
 export type RCSnackbarQueuePolicy = 'queue' | 'replace';
 
 /** Close reasons surfaced by `rc-snackbar-close`. */
-export type RCSnackbarCloseReason = 'action' | 'api' | 'timeout' | 'replace' | 'clear';
+export type RCSnackbarCloseReason = 'action' | 'dismiss' | 'api' | 'timeout' | 'replace' | 'clear';
 
 /** Options accepted by `show()`. */
 export interface RCSnackbarShowOptions {
@@ -46,7 +64,12 @@ export interface RCSnackbarCloseDetail {
 }
 
 /**
- * Snackbar live-region host for brief status messages and optional actions.
+ * Snackbar live-region host for brief status messages and optional actions. Every message has a
+ * dismiss button.
+ *
+ * The dismiss button's name follows the element's own `lang`, else `<html lang>`: per element
+ * through `messages`, or for every snackbar through `registerMessages()` from
+ * `@rcarls/rc-common` under `rc-snackbar`.
  *
  * Fades and slides in from the block-end edge it's anchored to through CSS
  * alone (`@starting-style` plus a discrete `display` transition), using the
@@ -60,8 +83,11 @@ export interface RCSnackbarCloseDetail {
  * @fires rc-snackbar-close - Fired after a visible snackbar closes.
  *
  * @csspart surface - Snackbar surface.
+ * @csspart status - Live region around the message and action.
  * @csspart message - Message text.
  * @csspart action - Optional action button.
+ * @csspart dismiss - Button that closes the message.
+ * @csspart dismiss-icon - Decorative close icon inside the dismiss button.
  *
  * @attr open - Whether a snackbar is currently visible. Host writes are silent.
  * @attr default-open - Initial visible state for uncontrolled usage.
@@ -75,7 +101,7 @@ export interface RCSnackbarCloseDetail {
  * @cssprop [--rc-snackbar-inset-block-end=1rem] - Block-end inset from the viewport edge, before
  *   the safe-area inset.
  * @cssprop [--rc-snackbar-z-index=1000] - Stacking order.
- * @cssprop [--rc-snackbar-gap=0.5rem] - Gap between the message and action.
+ * @cssprop [--rc-snackbar-gap=0.5rem] - Gap between the message and buttons.
  * @cssprop [--rc-snackbar-min-block-size=3rem] - Minimum surface block size.
  * @cssprop [--rc-snackbar-max-inline-size=30rem] - Maximum surface inline size.
  * @cssprop [--rc-snackbar-padding-block=0.5rem] - Surface block-axis padding.
@@ -99,9 +125,10 @@ export interface RCSnackbarCloseDetail {
  *   color when unset.
  * @cssprop [--rc-snackbar-action-font] - Action button font shorthand; defers to native button
  *   font when unset.
- * @cssprop [--rc-snackbar-focus-ring] - Action button focus outline; defers to native focus
+ * @cssprop [--rc-snackbar-dismiss-icon-size=1.25rem] - Dismiss icon size.
+ * @cssprop [--rc-snackbar-focus-ring] - Button focus outline; defers to native focus
  *   styling when unset.
- * @cssprop [--rc-snackbar-focus-ring-offset] - Action button focus outline offset; defers to
+ * @cssprop [--rc-snackbar-focus-ring-offset] - Button focus outline offset; defers to
  *   native focus styling when unset.
  */
 export class RCSnackbar extends LitElement {
@@ -121,6 +148,19 @@ export class RCSnackbar extends LitElement {
   private _open: boolean | undefined;
   private _defaultOpen = false;
   private _openInitialized = false;
+
+  private readonly _messages = new MessagesController(
+    this,
+    'rc-snackbar',
+    DEFAULT_SNACKBAR_MESSAGES,
+    {
+      overrides: () => this.messages,
+    },
+  );
+
+  /** Built-in text overrides; unset keys fall back to registered text, then English. */
+  @property({ attribute: false })
+  messages: Partial<RCSnackbarMessages> | undefined;
 
   /** Whether the snackbar is currently visible. Host writes are silent. */
   @property({ type: Boolean, reflect: true })
@@ -201,13 +241,28 @@ export class RCSnackbar extends LitElement {
 
   protected override render() {
     return html`
-      <div part="surface" role="status" aria-live="polite" aria-atomic="true">
-        <span part="message">${this.message}</span>
-        ${this.actionLabel
-          ? html`<button part="action" type="button" @click=${this._handleAction}>
-              ${this.actionLabel}
-            </button>`
-          : nothing}
+      <div part="surface">
+        <!-- The dismiss button stays outside, so it isn't read with every message. -->
+        <div part="status" role="status" aria-live="polite" aria-atomic="true">
+          <span part="message">${this.message}</span>
+          ${this.actionLabel
+            ? html`<button part="action" type="button" @click=${this._handleAction}>
+                ${this.actionLabel}
+              </button>`
+            : nothing}
+        </div>
+        <button
+          part="dismiss"
+          type="button"
+          aria-label=${this._messages.value.dismiss}
+          @click=${() => this.close('dismiss')}
+        >
+          <svg part="dismiss-icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path
+              d="M6.4 5 5 6.4l5.6 5.6L5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6Z"
+            />
+          </svg>
+        </button>
       </div>
     `;
   }

@@ -82,8 +82,48 @@ export const snackbarStyles = css`
     box-shadow: var(--rc-snackbar-shadow, none);
   }
 
+  [part='status'] {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    gap: inherit;
+    min-inline-size: 0;
+  }
+
   [part='message'] {
     flex: 1 1 auto;
+  }
+
+  /* The negative margins keep the button from growing a one-line surface or its end padding. */
+  [part='dismiss'] {
+    position: relative;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    margin-block: -0.5rem;
+    margin-inline-end: -0.375rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  /* Extends the pointer target to 44px. */
+  [part='dismiss']::before {
+    content: '';
+    position: absolute;
+    inset: -0.375rem;
+  }
+
+  [part='dismiss-icon'] {
+    inline-size: var(--rc-snackbar-dismiss-icon-size, 1.25rem);
+    block-size: var(--rc-snackbar-dismiss-icon-size, 1.25rem);
+    fill: currentColor;
   }
 
   [part='action'] {
@@ -98,7 +138,8 @@ export const snackbarStyles = css`
     font: var(--rc-snackbar-action-font, revert);
   }
 
-  [part='action']:focus-visible {
+  [part='action']:focus-visible,
+  [part='dismiss']:focus-visible {
     outline: var(--rc-snackbar-focus-ring, revert);
     outline-offset: var(--rc-snackbar-focus-ring-offset, revert);
   }

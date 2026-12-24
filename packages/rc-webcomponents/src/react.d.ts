@@ -767,6 +767,7 @@ declare module 'react' {
           defaultOpen?: RCSnackbar['defaultOpen'];
           duration?: RCSnackbar['duration'];
           message?: RCSnackbar['message'];
+          messages?: RCSnackbar['messages'];
           open?: RCSnackbar['open'];
           queuePolicy?: RCSnackbar['queuePolicy'];
         },
@@ -1720,6 +1721,7 @@ declare module 'react' {
     '--rc-snackbar-bg'?: string | number;
     '--rc-snackbar-border'?: string | number;
     '--rc-snackbar-color'?: string | number;
+    '--rc-snackbar-dismiss-icon-size'?: string | number;
     '--rc-snackbar-focus-ring'?: string | number;
     '--rc-snackbar-focus-ring-offset'?: string | number;
     '--rc-snackbar-gap'?: string | number;
