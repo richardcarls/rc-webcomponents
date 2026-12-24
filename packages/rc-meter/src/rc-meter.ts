@@ -5,6 +5,7 @@ import { property, state } from 'lit/decorators.js';
 import {
   HydrationController,
   LocaleController,
+  MessagesController,
   MorphRecoveryController,
   NativeChildController,
   logicalRect,
@@ -13,6 +14,7 @@ import {
   rcToken,
   resolveFlow,
   setCustomState,
+  syncDefaultAttribute,
   warnMissingDirectChild,
 } from '@rcarls/rc-common';
 import { meterRegion } from './meterRegion.js';
@@ -38,11 +40,42 @@ export interface RCMeterMark {
   label: string;
 }
 
+/** Built-in text of `rc-meter`: the word for each region. An empty word is neither shown nor announced. */
+export interface RCMeterMessages {
+  /** Word for the optimum region. */
+  optimum: string;
+  /** Word for the suboptimal region. */
+  suboptimal: string;
+  /** Word for the poor region. */
+  poor: string;
+}
+
+export const DEFAULT_METER_MESSAGES: Readonly<RCMeterMessages> = Object.freeze({
+  optimum: 'Good',
+  suboptimal: 'Fair',
+  poor: 'Poor',
+});
+
+declare module '@rcarls/rc-common' {
+  interface RCMessageCatalog {
+    'rc-meter': RCMeterMessages;
+  }
+}
+
 const REGIONS: readonly RCMeterRegion[] = ['optimum', 'suboptimal', 'poor'];
 const MARK_NUMBER = /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 
+/** The locale's separator between short list items, `', '` in English. */
+function listSeparator(locale: string | undefined): string {
+  return (
+    new Intl.ListFormat(locale, { type: 'unit', style: 'short' })
+      .formatToParts(['a', 'b'])
+      .find((part) => part.type === 'literal')?.value ?? ', '
+  );
+}
+
 /**
- * Normalises the `display` attribute. A bare `display` maps to `'overlay'`
+ * Normalizes the `display` attribute. A bare `display` maps to `'overlay'`
  * so the reflected attribute is always an explicit string.
  */
 const displayConverter: ComplexAttributeConverter<RCMeterDisplay> = {
@@ -80,12 +113,16 @@ const displayConverter: ComplexAttributeConverter<RCMeterDisplay> = {
  * colors themselves are component tokens, so a theme colors every tier
  * without relying on `:state()`.
  *
+ * A meter with `low` or `high` also says its level in a word, from `messages`:
+ * after the reading in the value display, and as the native meter's
+ * `aria-description`. An authored `aria-describedby` or `aria-description`
+ * replaces the announced word.
+ *
  * Marks draw thresholds the native element can't, such as 50% and 80% of a
  * budget. Add a direct-child `<datalist>` of `<option value label>`, the same
  * convention `<input type="range" list>` uses; values are in the meter's own
  * units. A datalist renders nothing before upgrade. Marks are presentational
- * (`aria-hidden`): state what a threshold means in `value-text` or with
- * `aria-describedby` on the `<meter>`.
+ * (`aria-hidden`).
  *
  * Label association:
  * - Explicit `for`/`id`: `<label for="quota">Quota</label><rc-meter><meter id="quota" …></rc-meter>`
@@ -116,7 +153,7 @@ const displayConverter: ComplexAttributeConverter<RCMeterDisplay> = {
  *   and fill border radius.
  * @cssprop {<color>} [--rc-meter-fill-background=var(--rc-accent)] - Fill color in the
  *   optimum region.
- * @cssprop {<color>} [--rc-meter-suboptimal-fill-background=#b45309] - Fill color in the
+ * @cssprop {<color>} [--rc-meter-suboptimal-fill-background=#d97706] - Fill color in the
  *   suboptimal region.
  * @cssprop {<color>} [--rc-meter-poor-fill-background=#b91c1c] - Fill color in the poor
  *   region.
@@ -142,6 +179,7 @@ const displayConverter: ComplexAttributeConverter<RCMeterDisplay> = {
  * @csspart mark-labels - Row holding the mark labels.
  * @csspart mark-label - A threshold mark label.
  * @csspart value-display - Rendered value text.
+ * @csspart level - Word for the current region, inside `value-display`.
  */
 export class RCMeter extends LitElement {
   static override styles = css`
@@ -164,7 +202,7 @@ export class RCMeter extends LitElement {
     }
 
     .rc-meter-root[data-region='suboptimal'] {
-      --_rc-meter-fill: var(--rc-meter-suboptimal-fill-background, #b45309);
+      --_rc-meter-fill: var(--rc-meter-suboptimal-fill-background, #d97706);
     }
 
     .rc-meter-root[data-region='poor'] {
@@ -377,6 +415,10 @@ export class RCMeter extends LitElement {
   protected readonly _locale = new LocaleController(this);
   protected readonly _hydration = new HydrationController(this);
 
+  private readonly _messages = new MessagesController(this, 'rc-meter', DEFAULT_METER_MESSAGES, {
+    overrides: () => this.messages,
+  });
+
   private _value: number | undefined;
   private _defaultValue: number | undefined;
   private _valueInitialized = false;
@@ -432,6 +474,10 @@ export class RCMeter extends LitElement {
    * default display text. Clearing it restores the native description.
    */
   @property({ attribute: 'value-text' }) valueText = '';
+
+  /** Built-in text overrides; unset keys fall back to registered text, then English. */
+  @property({ attribute: false })
+  messages: Partial<RCMeterMessages> | undefined;
 
   /** Range minimum, read from the native `<meter>` (native default `0`). */
   get min(): number {
@@ -508,6 +554,7 @@ export class RCMeter extends LitElement {
   private _observer: MutationObserver | null = null;
   private _authoredValueText: string | null = null;
   private _appliedValueText: string | null = null;
+  private _writtenDescription: string | null = null;
   private _markObserver: ResizeObserver | undefined;
   private _markTargets = new Set<Element>();
   private _markPositions = '';
@@ -538,9 +585,12 @@ export class RCMeter extends LitElement {
         if (
           records.some(
             ({ attributeName, target }) =>
-              attributeName !== 'aria-valuetext' ||
+              (attributeName !== 'aria-valuetext' && attributeName !== 'aria-description') ||
               (target === this._$meter &&
-                this._$meter.getAttribute('aria-valuetext') !== this._appliedValueText),
+                this._$meter.getAttribute(attributeName) !==
+                  (attributeName === 'aria-valuetext'
+                    ? this._appliedValueText
+                    : this._writtenDescription)),
           )
         ) {
           this.requestUpdate();
@@ -562,6 +612,8 @@ export class RCMeter extends LitElement {
           'label',
           'disabled',
           'aria-valuetext',
+          'aria-describedby',
+          'aria-description',
         ],
       });
     }
@@ -584,6 +636,7 @@ export class RCMeter extends LitElement {
 
       this._valueInitialized = true;
       this._syncValueText(this._$meter, this.valueText || null);
+      this._syncDescription(this._$meter, this._levelText);
     }
   }
 
@@ -610,9 +663,12 @@ export class RCMeter extends LitElement {
 
       return { label, position: this._percent(ratio), percentLabel: this._formatPercent(ratio) };
     });
+    const level = this._levelText;
     const valueDisplay = html`
       <span part="value-display" class="rc-meter-value" aria-hidden="true">
-        <slot name="value-display">${this._displayText}</slot>
+        <slot name="value-display">${this._displayText}</slot>${level
+          ? html`${listSeparator(this._messages.locale)}<bdi part="level">${level}</bdi>`
+          : nothing}
       </span>
     `;
 
@@ -684,6 +740,13 @@ export class RCMeter extends LitElement {
     `;
   }
 
+  /** The word for the current region, or `''` when the meter declares no levels. */
+  private get _levelText(): string {
+    const hasLevels = this._$meter?.hasAttribute('low') || this._$meter?.hasAttribute('high');
+
+    return hasLevels ? this._messages.value[this.region] : '';
+  }
+
   private get _displayText(): string {
     return this.valueText || this._formatPercent(this._ratio(this.value));
   }
@@ -709,6 +772,7 @@ export class RCMeter extends LitElement {
   private _setupMeter($meter: HTMLMeterElement | null): void {
     if (this._$meter && this._$meter !== $meter) {
       this._syncValueText(this._$meter, null);
+      this._syncDescription(this._$meter, '');
     }
 
     this._$meter = $meter;
@@ -743,6 +807,29 @@ export class RCMeter extends LitElement {
         $meter.setAttribute('aria-valuetext', value);
       }
     }
+  }
+
+  /** Describes the meter with its level, unless the author described it. */
+  private _syncDescription($meter: HTMLMeterElement, level: string): void {
+    if (level && !$meter.hasAttribute('aria-describedby')) {
+      this._writtenDescription = syncDefaultAttribute(
+        $meter,
+        'aria-description',
+        level,
+        this._writtenDescription,
+      );
+
+      return;
+    }
+
+    if (
+      this._writtenDescription !== null &&
+      $meter.getAttribute('aria-description') === this._writtenDescription
+    ) {
+      $meter.removeAttribute('aria-description');
+    }
+
+    this._writtenDescription = null;
   }
 
   private _applyValueToNative(value: number | undefined): void {

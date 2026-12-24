@@ -466,6 +466,7 @@ declare module 'vue' {
       {
         defaultValue?: RCMeter['defaultValue'];
         display?: RCMeter['display'];
+        messages?: RCMeter['messages'];
         value?: RCMeter['value'];
         valueText?: RCMeter['valueText'];
       },

@@ -15,7 +15,6 @@ import type { RCDisclosure } from '@rcarls/rc-webcomponents/rc-disclosure';
 import type { RCField } from '@rcarls/rc-webcomponents/rc-field';
 import type { RCListbox } from '@rcarls/rc-webcomponents/rc-listbox';
 import type { RCMenu, RCMenuActivateEvent } from '@rcarls/rc-webcomponents/rc-menu';
-import { meterRegion } from '@rcarls/rc-webcomponents/rc-meter';
 import type {
   RCNavigationRail,
   RCNavigationRailToggleDetail,
@@ -2262,18 +2261,6 @@ export function MeterDemo() {
   const warning = 1000;
   const critical = 1600;
   const reading = `${requests.toLocaleString('en')} of ${cap.toLocaleString('en')}`;
-  const region = meterRegion({
-    value: requests,
-    max: cap,
-    low: warning,
-    high: critical,
-    optimum: 0,
-  });
-  const status = {
-    optimum: 'Within the normal range.',
-    suboptimal: 'Above the warning threshold.',
-    poor: 'Above the critical threshold.',
-  }[region];
 
   return (
     <DemoFrame>
@@ -2287,14 +2274,12 @@ export function MeterDemo() {
           high={critical}
           optimum={0}
           aria-valuetext={reading}
-          aria-describedby="meter-demo-requests-status"
         ></meter>
         <datalist>
           <option value={warning} label="Warning"></option>
           <option value={critical} label="Critical"></option>
         </datalist>
       </rc-meter>
-      <p id="meter-demo-requests-status">{status}</p>
       <p>
         <label>
           Simulate requests{' '}
@@ -2310,16 +2295,8 @@ export function MeterDemo() {
       </p>
       <label htmlFor="meter-demo-disk">Disk health</label>
       <rc-meter display="inline-end">
-        <meter
-          id="meter-demo-disk"
-          value={0.35}
-          low={0.4}
-          high={0.7}
-          optimum={1}
-          aria-describedby="meter-demo-disk-status"
-        ></meter>
+        <meter id="meter-demo-disk" value={0.35} low={0.4} high={0.7} optimum={1}></meter>
       </rc-meter>
-      <p id="meter-demo-disk-status">Below the healthy range.</p>
     </DemoFrame>
   );
 }

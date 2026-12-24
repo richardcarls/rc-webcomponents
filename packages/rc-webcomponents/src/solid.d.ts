@@ -617,6 +617,7 @@ declare module 'solid-js' {
           'value-text'?: RCAttribute<RCMeter['valueText']>;
           'prop:defaultValue'?: RCMeter['defaultValue'];
           'prop:display'?: RCMeter['display'];
+          'prop:messages'?: RCMeter['messages'];
           'prop:value'?: RCMeter['value'];
           'prop:valueText'?: RCMeter['valueText'];
         },
