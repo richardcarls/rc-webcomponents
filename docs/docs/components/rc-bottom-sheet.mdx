@@ -150,15 +150,14 @@ so its 48 pixel target reaches the sheet's top edge.
 dragging is not the only way to resize the sheet.
 
 A sheet without a handle gets a small grip at its top edge, named “Resize”. It comes last in the
-dialog's tab order, shows only while focused from the keyboard, and takes the arrow keys. Screen
-readers find it too. With `snap-points`, small arrow-key steps settle back to the nearest point, so
-add a handle to those sheets: Enter and Space on it move between points. Translate its name with [registered text](../guide/localization.mdx) under
+dialog's tab order and shows only while focused from the keyboard. Screen readers find it too. It
+takes the same keys as a handle, and a tap moves the sheet to its next snap point. Translate its name with [registered text](../guide/localization.mdx) under
 `resize`. Set `resize="none"` for a sheet that shouldn't resize.
 
-| Key (on the handle) | Action                                                                                    |
-| ------------------- | ----------------------------------------------------------------------------------------- |
-| Enter, Space        | Moves to the next snap point, continuing in the last direction and turning back at an end |
-| Arrow keys          | Resize the sheet in steps (from `rc-dialog`)                                              |
+| Key (on the handle or grip) | Action                                                                                        |
+| --------------------------- | --------------------------------------------------------------------------------------------- |
+| Enter, Space                | Moves to the next snap point, continuing in the last direction and turning back at an end     |
+| Arrow keys                  | Resize the sheet in steps (from `rc-dialog`); with snap points it settles back to the nearest |
 
 A consumer that steps the sheet itself from the handle's click calls
 `preventDefault()` in a listener on the handle, which the sheet then leaves
