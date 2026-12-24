@@ -219,7 +219,8 @@ editor.addEventListener('rc-textarea-change', (e) => {
 ## Accessibility
 
 The editor is a `role="textbox"` with `aria-multiline="true"`. It takes its accessible name from
-the native textarea's `aria-label`, else the text of the textarea's labels.
+the native textarea's `aria-label`, else the text of the textarea's labels. It follows the
+textarea's `required` attribute through `aria-required`, and an empty editor reads as empty.
 
 | Key                               | Behavior                                                    |
 | --------------------------------- | ----------------------------------------------------------- |

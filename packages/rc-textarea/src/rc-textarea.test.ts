@@ -1972,6 +1972,57 @@ test('mirrors the native placeholder as the editor aria-placeholder', async () =
   expect($editor.getAttribute('aria-placeholder')).toBe('Type a message');
 });
 
+test('mirrors the native required state as aria-required', async () => {
+  const screen = render(html`
+    <rc-textarea><textarea aria-label="Message" required></textarea></rc-textarea>
+  `);
+  const host = screen.container.querySelector('rc-textarea')!;
+
+  await host.updateComplete;
+
+  const $editor = host.shadowRoot!.querySelector('#editor')!;
+  const $textarea = host.querySelector('textarea')!;
+
+  expect($editor.getAttribute('aria-required')).toBe('true');
+
+  $textarea.required = false;
+  await vi.waitFor(() => expect($editor.hasAttribute('aria-required')).toBe(false));
+
+  $textarea.required = true;
+  await vi.waitFor(() => expect($editor.getAttribute('aria-required')).toBe('true'));
+});
+
+test('hides the caret line of an empty editor from screen readers until text arrives', async () => {
+  const host = await renderTextarea();
+  const $editor = getEditor(host);
+  const hidden = () => $editor.querySelectorAll('.line[aria-hidden]').length;
+
+  await waitRender();
+  expect(hidden()).toBe(1);
+
+  await userEvent.click($editor);
+  await userEvent.keyboard('a');
+  await waitRender();
+  expect(host.value).toBe('a');
+  expect(hidden()).toBe(0);
+
+  await userEvent.keyboard('{Backspace}');
+  await waitRender();
+  expect(host.value).toBe('');
+  expect(hidden()).toBe(1);
+
+  // Composed text sits in the line before the editor renders it.
+  $editor.dispatchEvent(
+    new InputEvent('beforeinput', { bubbles: true, inputType: 'insertCompositionText', data: 'b' }),
+  );
+
+  expect(hidden()).toBe(0);
+
+  host.value = '\n';
+  await waitRender();
+  expect(hidden()).toBe(0);
+});
+
 test('mirrors the native textarea typography when no theme sets the font family', async () => {
   const screen = render(html`
     <rc-textarea>

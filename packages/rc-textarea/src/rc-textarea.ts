@@ -751,7 +751,7 @@ export class RCTextarea extends LitElement {
 
     this._textareaAttributeObserver.observe($textarea, {
       attributes: true,
-      attributeFilter: ['readonly', 'lang', 'dir', 'spellcheck'],
+      attributeFilter: ['readonly', 'required', 'lang', 'dir', 'spellcheck'],
     });
   }
 
@@ -759,7 +759,7 @@ export class RCTextarea extends LitElement {
    * Mirror the native textarea's content attributes onto the editor. `lang`
    * picks glyphs, the spelling dictionary and word boundaries; `spellcheck`
    * stays off unless the textarea sets it. The host's own `lang` is the
-   * interface language and is never copied.
+   * interface language and is never copied. `required` becomes `aria-required`.
    */
   protected _syncContentAttributes(): void {
     if (!this._$editor) {
@@ -768,6 +768,12 @@ export class RCTextarea extends LitElement {
 
     const $textarea = this._$textareaRef?.deref();
     const lang = $textarea?.getAttribute('lang') ?? null;
+
+    if ($textarea?.required) {
+      this._$editor.setAttribute('aria-required', 'true');
+    } else {
+      this._$editor.removeAttribute('aria-required');
+    }
 
     if (lang === null) {
       this._$editor.removeAttribute('lang');
@@ -1051,6 +1057,12 @@ export class RCTextarea extends LitElement {
       event.preventDefault();
 
       return;
+    }
+
+    // Text composed into an empty editor renders only once composition ends, so expose the
+    // line before the first character arrives.
+    if (event.inputType.startsWith('insert')) {
+      this._$editor?.querySelector('.line[aria-hidden]')?.removeAttribute('aria-hidden');
     }
 
     // Virtual keyboards may emit no keydown. Keep their browser-generated

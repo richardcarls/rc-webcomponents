@@ -339,6 +339,12 @@ export class RCDocument {
         }
       }
 
+      // The <br> that holds the caret in an empty editor reads as “New line”. A native empty
+      // textarea reads as empty.
+      if (value === '' && widgets.length === 0 && diagnostics.length === 0) {
+        $block.setAttribute('aria-hidden', 'true');
+      }
+
       lineStartOffset += lineText.length + 1; // +1 for the '\n' separator
     }
 
