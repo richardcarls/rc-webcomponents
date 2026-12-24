@@ -55,7 +55,8 @@ A button trigger toggles by default. Set `trigger-action="none"` for a panel
 controlled by application state or by optional `open-on-hover` and
 `open-on-focus`. Escape or Android's Back button closes an open panel; a click
 outside also closes it. Focus inside the panel stays usable, and Escape
-returns focus to the trigger when focus was in the panel. `open` is a silent
+returns focus to the trigger when focus was in the panel. After Back, a trigger that kept
+focus is blurred and focused again, so TalkBack returns to it from the panel. `open` is a silent
 controlled host property; `default-open` initializes uncontrolled state. User
 requests dispatch `rc-popover-toggle` with `{open}`.
 
