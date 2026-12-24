@@ -1992,6 +1992,34 @@ test('mirrors the native required state as aria-required', async () => {
   await vi.waitFor(() => expect($editor.getAttribute('aria-required')).toBe('true'));
 });
 
+test('a failed submit moves focus to the editor, so typing is kept', async () => {
+  const screen = render(html`
+    <form @submit=${(event: Event) => event.preventDefault()}>
+      <label for="note">Note</label>
+      <rc-textarea data-testid="host"><textarea id="note" required></textarea></rc-textarea>
+      <button>Send</button>
+    </form>
+  `);
+  const host = screen.getByTestId('host').element() as RCTextarea;
+
+  await host.updateComplete;
+  await waitRender();
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+  await vi.waitFor(() => expect(host.shadowRoot!.activeElement).toBe(getEditor(host)));
+
+  await userEvent.keyboard('Hi');
+  await waitRender();
+  expect(host.value).toBe('Hi');
+  expect(getSlottedTextarea(host).value).toBe('Hi');
+
+  // Moving the element disconnects and reconnects it.
+  host.parentElement!.prepend(host);
+  await waitRender();
+  (document.activeElement as HTMLElement).blur();
+  await userEvent.click(screen.getByText('Note', { exact: true }));
+  expect(host.shadowRoot!.activeElement).toBe(getEditor(host));
+});
+
 test('stays marked invalid after a failed submit only until the value is valid', async () => {
   const host = await renderTextarea(html`
     <rc-textarea data-testid="host">
