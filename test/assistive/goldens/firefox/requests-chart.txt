@@ -1,4 +1,4 @@
-swipe:right~     In Daily requests. Use the arrow keys to read each bar.
+swipe:right~     In Daily requests
 swipe:right~     Monday, row header, Monday, 3 items
 swipe:right~     1,669
 swipe:right~     Tuesday, row header, Tuesday, 3 items
