@@ -3091,3 +3091,52 @@ describe('a failed submit with a required single select', () => {
     expect(host.querySelector('select')!.getAttribute('tabindex')).toBe('0');
   });
 });
+
+test('every failed submit moves focus, unless an earlier field is invalid', async () => {
+  const screen = render(html`
+    <form @submit=${(event: Event) => event.preventDefault()}>
+      <input aria-label="Name" required value="Ada" />
+      <rc-select
+        ><select aria-label="Fruit" required>
+          <option value="">Pick one</option>
+        </select></rc-select
+      >
+      <!-- Firefox opens its message below the field, where it would cover the button. -->
+      <button type="submit" style="margin-block-start: 200px"><span>Send</span></button>
+    </form>
+  `);
+  const host = screen.container.querySelector('rc-select')!;
+  const $name = screen.container.querySelector('input')!;
+  const $send = screen.container.querySelector<HTMLElement>('form > button')!;
+
+  await host.updateComplete;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  const clicked = vi.fn();
+  const blurred = vi.fn();
+
+  $send.addEventListener('click', clicked);
+
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    await userEvent.click($send);
+    await vi.waitFor(() => expect(document.activeElement).toBe(host));
+    expect(clicked).toHaveBeenCalledTimes(attempt);
+  }
+
+  host.querySelector('select, textarea')!.addEventListener('blur', blurred);
+
+  // The native control blurs with the component.
+  $send.focus();
+  expect(blurred).toHaveBeenCalledOnce();
+
+  // Checking without submitting leaves focus alone.
+  screen.container.querySelector('form')!.checkValidity();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(document.activeElement).toBe($send);
+
+  $name.value = '';
+  await userEvent.click($send);
+  await vi.waitFor(() => expect(document.activeElement).toBe($name));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(document.activeElement).toBe($name);
+});

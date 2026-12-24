@@ -571,6 +571,9 @@ export class RCSelect extends LitElement {
     tabindex: string | null;
   } | null = null;
 
+  /** Whether the reported select passed its focus to the trigger, which still has it. */
+  private _reportedFocus = false;
+
   /** True from a `_refocusTrigger()` blur until the trigger has focus again. */
   protected _refocusingTrigger = false;
 
@@ -1048,15 +1051,28 @@ export class RCSelect extends LitElement {
     this._refocusingTrigger = true;
     this.focus();
     this._refocusingTrigger = false;
+    this._reportedFocus = true;
   };
 
   /** The browser's message needs the select rendered until focus leaves the control. */
   private readonly _onReportFocusOut = (event: FocusEvent): void => {
     const $next = event.relatedTarget;
 
-    if (!($next instanceof Node && (this.contains($next) || this.renderRoot.contains($next)))) {
-      this._hideReportedSelect();
+    if (
+      !this._reportedSelect ||
+      ($next instanceof Node && (this.contains($next) || this.renderRoot.contains($next)))
+    ) {
+      return;
     }
+
+    // Firefox keeps its message open, and doesn't focus the select for another failed submit,
+    // until it sees a blur. The real one came before it was watching.
+    if (this._reportedFocus) {
+      this._reportedFocus = false;
+      this._reportedSelect.$select.dispatchEvent(new FocusEvent('blur'));
+    }
+
+    this._hideReportedSelect();
   };
 
   private _hideReportedSelect($only?: HTMLSelectElement): void {

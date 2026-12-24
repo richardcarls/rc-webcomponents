@@ -421,6 +421,8 @@ export class RCTextarea extends LitElement {
 
   private _readOnly = false;
   private _textareaAttributeObserver: MutationObserver | null = null;
+  /** Whether the native textarea passed its focus to the editor, which still has it. */
+  private _passedFocus = false;
 
   /** Declarative plugin hook for framework integrations. */
   @property({ attribute: false })
@@ -996,6 +998,7 @@ export class RCTextarea extends LitElement {
    */
   protected _onTextareaFocus = (): void => {
     this._$editor?.focus();
+    this._passedFocus = true;
   };
 
   protected _onTextareaInvalid = (): void => {
@@ -1038,6 +1041,13 @@ export class RCTextarea extends LitElement {
 
     $editor.addEventListener('blur', () => {
       this._tabMovesFocus = false;
+
+      // Firefox keeps its validation message open, and doesn't focus the textarea for another
+      // failed submit, until it sees a blur. The real one came before it was watching.
+      if (this._passedFocus) {
+        this._passedFocus = false;
+        this._$textareaRef?.deref()?.dispatchEvent(new FocusEvent('blur'));
+      }
 
       this.dispatchEvent(
         new CustomEvent('rc-textarea-blur', {
