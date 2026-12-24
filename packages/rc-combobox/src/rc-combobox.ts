@@ -1,7 +1,14 @@
 import { html, nothing } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 
-import { bidiIsolate, inlineArrowKeys, resolveFlow, resolveMessages } from '@rcarls/rc-common';
+import {
+  bidiIsolate,
+  inlineArrowKeys,
+  messagesLocale,
+  numberFormat,
+  resolveFlow,
+  resolveMessages,
+} from '@rcarls/rc-common';
 import {
   DEFAULT_SELECT_MESSAGES,
   RCSelect,
@@ -33,16 +40,25 @@ declare global {
 
 /**
  * Built-in text of `rc-combobox`: everything `rc-select` has, plus the
- * dialog search label. The "Create" option's text belongs to `rc-listbox`.
+ * dialog search label and the filter status. The "Create" option's text belongs to `rc-listbox`.
  */
 export interface RCComboboxMessages extends RCSelectMessages {
   /** Visible label of the dialog search input. */
   search: (name: string) => string;
+  /** Status spoken when typing changes how many options match. */
+  results: (count: number, locale?: string) => string;
 }
+
+/** Wait after the last keystroke, so the status follows the screen reader's typing echo. */
+const RESULTS_DELAY = 500;
 
 export const DEFAULT_COMBOBOX_MESSAGES: Readonly<RCComboboxMessages> = Object.freeze({
   ...DEFAULT_SELECT_MESSAGES,
   search: (name: string) => `Search ${bidiIsolate(name)}`,
+  results: (count: number, locale?: string) =>
+    count === 0
+      ? 'No results'
+      : `${numberFormat(locale).format(count)} ${count === 1 ? 'result' : 'results'}`,
 });
 
 declare module '@rcarls/rc-common' {
@@ -237,9 +253,53 @@ export class RCCombobox extends RCSelect {
     return this._$filterInput;
   }
 
+  private _resultsTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** The status last spoken, or implied by the list a person opened. */
+  private _spokenResults = '';
+
+  /** Matching options, with the "Create" option's text when it is offered. */
+  private get _resultsStatus(): string {
+    const items = this._$listbox?.navigableItems ?? [];
+    const $create = items.find((el) => el.matches('[data-action="create"]'));
+    const count = items.length - ($create ? 1 : 0);
+    const status = this._text.results(count, messagesLocale(this));
+
+    if (!$create) {
+      return status;
+    }
+
+    // The option's checkmark is decorative.
+    const label = Array.from($create.childNodes, (node) =>
+      (node as Partial<Element>).getAttribute?.('aria-hidden') === 'true' ? '' : node.textContent,
+    );
+
+    return `${status}. ${label.join('').trim()}`;
+  }
+
+  /** Speaks how many options match once typing pauses, if that changed. */
+  private _announceResults(): void {
+    clearTimeout(this._resultsTimer);
+
+    this._resultsTimer = setTimeout(() => {
+      const status = this._resultsStatus;
+
+      if (this.open && status !== this._spokenResults) {
+        this._spokenResults = status;
+        this._announcer.announce(status);
+      }
+    }, RESULTS_DELAY);
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    clearTimeout(this._resultsTimer);
+  }
+
   /** Opens the configured popup and applies the current filter in popover mode. */
   override openPopup() {
     super.openPopup();
+    this._spokenResults = '';
 
     if (this._activePopupMode === 'popover') {
       this._$listbox?.filterOptions(this._filterQuery);
@@ -302,6 +362,7 @@ export class RCCombobox extends RCSelect {
 
     this._$listbox?.filterOptions(this._filterQuery);
     this._updateCreateOption();
+    this._announceResults();
 
     if (this._$listbox?.navigableItems.length) {
       this._activeDescendantCtrl.navigateToFirst();
@@ -411,6 +472,9 @@ export class RCCombobox extends RCSelect {
     }
 
     super._handleListboxChange(e);
+    // The pick says more than how many options matched before it.
+    clearTimeout(this._resultsTimer);
+    this._spokenResults = '';
 
     // A single pick has closed the popup.
     if (!this.multiple && !this.open) {
@@ -750,6 +814,7 @@ export class RCCombobox extends RCSelect {
         id="dialog-listbox"
         part="listbox dialog-listbox"
         tabindex="-1"
+        aria-label=${this._accessibleName || text.options}
         ?multiple=${this.multiple}
         checkmark
         .options=${this._options}
@@ -899,6 +964,7 @@ export class RCCombobox extends RCSelect {
         id="listbox"
         part="listbox"
         popover="manual"
+        aria-label=${this._accessibleName || this._text.options}
         ?multiple=${this.multiple}
         checkmark
         .filterStrategy=${this.filterStrategy}

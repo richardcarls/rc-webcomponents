@@ -72,6 +72,10 @@ has no `native` mode.
 | Tab        | Commits the first typed match if present, closes the popover, and moves focus on.             |
 | Backspace  | In a multiple combobox with an empty filter, moves focus to the last chip's remove button.    |
 
+When typing pauses, a status such as “1 result” or “No results” tells screen reader users how
+many options match, followed by the “Create” option's text when it is offered. The list has the
+field's name.
+
 The filter input leaves Alt+Enter, Control+Enter and Meta+Enter available to shortcut handlers.
 These keys leave the selection unchanged.
 
@@ -419,7 +423,7 @@ See the [rc-select Known Issues](./rc-select.mdx#known-issues) entry for consume
 ## Localization
 
 Built-in text follows the element's own `lang`, else `<html lang>`. Override it with
-`messages`, or register it for every instance under `rc-combobox`: every `rc-select` key plus `search`. Text registered under `rc-select` applies too, below the combobox's own; the "Create" option reads `rc-listbox` (`create`). See
+`messages`, or register it for every instance under `rc-combobox`: every `rc-select` key plus `search` and `results`. Text registered under `rc-select` applies too, below the combobox's own; the "Create" option reads `rc-listbox` (`create`). See
 [Localization](../guide/localization).
 
 ## API

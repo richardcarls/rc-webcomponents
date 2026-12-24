@@ -1410,6 +1410,86 @@ test.for([
   expect(changeHandler).toHaveBeenCalledOnce();
 });
 
+for (const popupMode of ['popover', 'dialog'] as const) {
+  test(`${popupMode} mode announces how many options match once typing pauses`, async () => {
+    const screen = render(html`
+      <rc-combobox popup-mode=${popupMode} allow-create>
+        <select aria-label="Fruit">
+          <option value="" hidden></option>
+          <option value="apple">Apple</option>
+          <option value="apricot">Apricot</option>
+          <option value="banana">Banana</option>
+        </select>
+      </rc-combobox>
+    `);
+    const $host = await getHost(screen);
+    const spoken: string[] = [];
+
+    vi.spyOn($host['_announcer'], 'announce').mockImplementation((text) => void spoken.push(text));
+    $host.openPopup();
+
+    const selector = popupMode === 'dialog' ? '#dialog-input' : '#trigger';
+
+    await vi.waitFor(() => expect($host.renderRoot.querySelector(selector)).not.toBeNull());
+
+    const $input = $host.renderRoot.querySelector<HTMLInputElement>(selector)!;
+
+    const type = (text: string) => {
+      $input.value = text;
+      $input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    };
+
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 600));
+
+    expect($host.renderRoot.querySelector('rc-listbox')!.getAttribute('aria-label')).toBe('Fruit');
+
+    // Only the text at the pause counts.
+    type('a');
+    type('ap');
+    expect(spoken).toEqual([]);
+    await settle();
+    expect(spoken).toEqual(['2 results. Create "⁨ap⁩"']);
+
+    type('banana');
+    await settle();
+    expect(spoken.at(-1)).toBe('1 result');
+
+    // The same count again says nothing new.
+    type('Banana');
+    await settle();
+    expect(spoken).toHaveLength(2);
+
+    type('kiwi');
+    await settle();
+    expect(spoken.at(-1)).toBe('No results. Create "⁨kiwi⁩"');
+
+    // A list that closes before the pause stays quiet.
+    type('apple');
+    $host.closePopup();
+    await settle();
+    expect(spoken).toHaveLength(3);
+  });
+}
+
+test('picking an option replaces the pending match count', async () => {
+  const $host = await getHost(render(makeCombobox({ multiple: true, popupMode: 'dialog' })));
+  const spoken: string[] = [];
+
+  vi.spyOn($host['_announcer'], 'announce').mockImplementation((text) => void spoken.push(text));
+  $host.openPopup();
+
+  await vi.waitFor(() => expect($host.renderRoot.querySelector('#dialog-input')).not.toBeNull());
+
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#dialog-input')!;
+
+  $input.value = 'ban';
+  $input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+  $input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  await new Promise((resolve) => setTimeout(resolve, 600));
+
+  expect(spoken).toEqual(['⁨Banana⁩, selected']);
+});
+
 test('dialog mode announces a staged option chosen from the search field', async () => {
   const screen = render(makeCombobox({ multiple: true, popupMode: 'dialog' }));
   const $host = await getHost(screen);

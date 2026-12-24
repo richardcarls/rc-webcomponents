@@ -245,7 +245,7 @@ export class RCSelect extends LitElement {
   });
 
   // The open modal popup makes everything outside it inert, the page's body included.
-  private readonly _announcer = new LiveAnnouncer(this, {
+  protected readonly _announcer = new LiveAnnouncer(this, {
     root: () => {
       const $dialog = this.renderRoot?.querySelector<HTMLDialogElement>('#dialog');
 
@@ -2370,6 +2370,7 @@ export class RCSelect extends LitElement {
         id="listbox"
         part="listbox"
         popover="manual"
+        aria-label=${this._accessibleName || this._text.options}
         ?multiple=${this.multiple}
         checkmark
         .options=${this._options}
