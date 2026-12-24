@@ -1,0 +1,8 @@
+swipe:right~     Recipes
+swipe:right~     Home, link, 1 of 2, 2 items
+swipe:right~     current page, Pies, link, 2 of 2
+swipe:right~     Apple pie, link
+swipe:right~     Flaky crust
+swipe:right~     Pear tart, link
+swipe:left~      Apple pie, link
+double-tap       Apple pie, link | apple

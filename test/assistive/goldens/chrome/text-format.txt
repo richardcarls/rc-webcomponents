@@ -1,0 +1,3 @@
+swipe:right~     Bold, button
+swipe:right~     Italic, button
+double-tap       Italic, button | italic

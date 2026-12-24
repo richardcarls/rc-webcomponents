@@ -1,0 +1,8 @@
+swipe:right~     Daily requests. Use the arrow keys to read each bar., bar chart
+swipe:right~     Monday, row header, Column 1
+swipe:right~     1,669, Column 2
+swipe:right~     Tuesday, row header, Column 1
+swipe:right~     2,165, Column 2
+swipe:right~     Over limit, Column 3
+swipe:right~     Done, button, Out of table Daily requests
+double-tap       Done, button | read

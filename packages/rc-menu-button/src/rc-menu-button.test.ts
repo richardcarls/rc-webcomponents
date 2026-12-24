@@ -7,6 +7,7 @@ import type { RCMenu } from '@rcarls/rc-menu';
 import './define.js';
 import type { RCMenuButton } from './rc-menu-button.js';
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
+import { withFakeCloseWatcher } from '../../../test-helpers/close-watcher.js';
 import { expectIconBoxContract } from '../../../test-helpers/icon-slot.js';
 
 function pressKey($target: HTMLElement, key: string): void {
@@ -320,6 +321,40 @@ test('RCMenuButton opens on ArrowUp key and focuses last item', async () => {
 
   await expect.element(trigger).toHaveAttribute('aria-expanded', 'true');
   await expectActiveMenuItem(item2);
+});
+
+test('a close request such as Android Back closes the menu and returns focus', async () => {
+  await withFakeCloseWatcher(async (watchers) => {
+    const toggleSpy = vi.fn();
+    const screen = render(html`
+      <rc-menu-button data-testid="host" @rc-menu-button-toggle=${toggleSpy}>
+        <button slot="trigger" data-testid="trigger">Options</button>
+        <rc-menu label="Options">
+          <button data-testid="item-one">Cut</button>
+        </rc-menu>
+      </rc-menu-button>
+    `);
+    const { $host, $trigger } = await prepareKeyboardInteraction(screen, 1);
+
+    $host.openMenu();
+    await $host.updateComplete;
+    await expectActiveMenuItem(screen.getByTestId('item-one'));
+    expect(watchers).toHaveLength(1);
+
+    watchers[0].onclose?.();
+    await $host.updateComplete;
+
+    expect($host.open).toBe(false);
+    expect(document.activeElement).toBe($trigger);
+    expect(toggleSpy).toHaveBeenCalledTimes(2);
+
+    $host.openMenu();
+    await $host.updateComplete;
+    $host.closeMenu();
+    await $host.updateComplete;
+    expect(watchers).toHaveLength(2);
+    expect(watchers[1].destroyed).toBe(true);
+  });
 });
 
 test('RCMenuButton closes on Escape and returns focus to trigger', async () => {

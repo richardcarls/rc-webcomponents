@@ -1,9 +1,4 @@
-Tab~             Required. Editing. Edit box. Guest name
+Tab~             Required, Editing, Edit box, Guest name
 Enter            Name required
-type:Ada         da
-Enter            (silent)
---- or ---
-Tab~             Required. Editing. Edit box. Guest name
-Enter            Name required
-type:Ada         a
+type:Ada         capital A | capital A, End of field | d | d, End of field | a | a, End of field
 Enter            (silent)

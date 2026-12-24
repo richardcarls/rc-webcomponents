@@ -53,11 +53,11 @@ appropriate role and accessible name; `rc-popover` does not assign one.
 
 A button trigger toggles by default. Set `trigger-action="none"` for a panel
 controlled by application state or by optional `open-on-hover` and
-`open-on-focus`. Escape closes an open panel; a click outside also closes it.
-Focus inside the panel stays usable, and Escape returns focus to the trigger
-when focus was in the panel. `open` is a silent controlled host property;
-`default-open` initializes uncontrolled state. User requests dispatch
-`rc-popover-toggle` with `{open}`.
+`open-on-focus`. Escape or Android's Back button closes an open panel; a click
+outside also closes it. Focus inside the panel stays usable, and Escape
+returns focus to the trigger when focus was in the panel. `open` is a silent
+controlled host property; `default-open` initializes uncontrolled state. User
+requests dispatch `rc-popover-toggle` with `{open}`.
 
 ## Material rich tooltip recipe
 

@@ -1,0 +1,5 @@
+Tab~             Editing, New line, Edit box, Message
+type:Hello       New line deleted | e | l | l | o
+AndroidBack      (silent)
+Alt+ArrowRight~  Send message, Button
+Alt+Enter        Send message, Button

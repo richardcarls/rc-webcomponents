@@ -148,6 +148,9 @@ try {
   }
 
   for (const item of scenarios) {
+    const steps = Array.isArray(item.steps)
+      ? item.steps
+      : (item.steps.chrome ?? item.steps.default);
     const page = await browser.newPage();
     const started = Date.now();
     const errors = [];
@@ -162,7 +165,7 @@ try {
 
       let target;
 
-      for (const [i, step] of item.steps.entries()) {
+      for (const [i, step] of steps.entries()) {
         // Only exercise the DOM half of each contract here. Browser keyboard
         // events cannot establish TalkBack focus or produce reader evidence.
         const [key, pattern] = step.split('~');
@@ -189,7 +192,7 @@ try {
           const letter = key.slice(9);
 
           await page.keyboard.press(
-            item.steps[i - 1].startsWith('keyboard:') ? letter : letter.toUpperCase(),
+            steps[i - 1].startsWith('keyboard:') ? letter : letter.toUpperCase(),
           );
         } else if (key === 'Alt+ArrowRight') {
           if (i === 0 || step.includes('~')) {

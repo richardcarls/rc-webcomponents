@@ -1,6 +1,6 @@
-Tab~             80.0. 80, Volume. slider
-ArrowRight       90.0. 90, Volume. slider
-ArrowRight       100.0. 100, Volume. slider
+Tab~             80.0, 80, Volume, slider
+ArrowRight       90.0, 90, Volume, slider
+ArrowRight       100.0, 100, Volume, slider
 ArrowRight       (silent)
-Home             0.0. 0, Volume. slider
-End              100.0. 100, Volume. slider
+Home             0.0, 0, Volume, slider
+End              100.0, 100, Volume, slider

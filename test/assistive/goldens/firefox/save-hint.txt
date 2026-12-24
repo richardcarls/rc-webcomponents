@@ -1,0 +1,2 @@
+touch:save       Save, Button, Keeps a copy on this device
+double-tap       Save, Button, Keeps a copy on this device

@@ -119,6 +119,17 @@ test('filter-fruit applies the same check to late speech after Enter', () => {
   assert.equal(forbid(enter + 1), forbid(enter));
 });
 
+test('steps can differ per browser, but every list needs each asserted step', () => {
+  const { steps } = scenarios[0];
+  const withSteps = (value) =>
+    coverage(manifest, [{ ...scenarios[0], steps: value }, ...scenarios.slice(1)], manual);
+
+  withSteps({ default: steps, firefox: steps });
+  assert.throws(() => withSteps({}), /Invalid/);
+  assert.throws(() => withSteps({ default: steps, firefox: [] }), /Invalid/);
+  assert.throws(() => withSteps({ default: steps, firefox: steps.slice(0, 1) }), /Unknown step/);
+});
+
 test('reject stale tags, unreasoned manual tasks, duplicate cases and missing speech', () => {
   const invalid = (overrides) =>
     coverage(manifest, [{ ...scenarios[0], ...overrides }, ...scenarios.slice(1)], manual);

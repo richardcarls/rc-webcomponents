@@ -1,0 +1,5 @@
+swipe:right~     Checked. In group, option 2 of 3, Medium, radio button
+swipe:right~     Not checked. In group, option 3 of 3, Large, radio button
+double-tap       Checked. In group, option 3 of 3, Large, radio button
+swipe:right~     Send, button
+double-tap       Send, button

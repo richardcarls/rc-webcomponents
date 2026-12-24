@@ -1,0 +1,8 @@
+Alt+ArrowRight~  collapsed, Edit box, Fruit
+Alt+Enter        expanded | expanded, Editing, Edit box, Fruit
+Control+a        (silent)
+type:ban         Banana, option | a | n
+ArrowDown        (silent)
+Enter            collapsed | collapsed, Editing, Banana, Edit box, Banana, Fruit
+Alt+ArrowRight~  Submit fruit, Button
+Alt+Enter        Submit fruit, Button

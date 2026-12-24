@@ -1,8 +1,8 @@
-Alt+ArrowRight~  collapsed. Edit box. Fruit
-Alt+Enter        expanded. Editing. Edit box. Fruit
+Alt+ArrowRight~  collapsed, Edit box, Fruit
+Alt+Enter        expanded, Editing, Edit box, Fruit
 Control+a        (silent)
-type:ban         ban
+type:ban         b | b, End of field | a | a, End of field | n | n, End of field
 ArrowDown        (silent)
-Enter            Banana replaced ban. Banana | ana. End of field
-Alt+ArrowRight~  Submit fruit. button
-Alt+Enter        Submit fruit. button
+Enter            Banana replaced ban, Banana | ana, End of field
+Alt+ArrowRight~  Submit fruit, button
+Alt+Enter        Submit fruit, button

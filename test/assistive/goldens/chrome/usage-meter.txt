@@ -1,0 +1,3 @@
+swipe:right~     1,240 of 2,000, Requests today, meter
+swipe:right~     Done, button
+double-tap       Done, button | read

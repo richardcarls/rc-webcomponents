@@ -330,7 +330,10 @@ export class RCMenuButton extends LitElement {
     disabled: () => !this.open,
   });
 
-  protected _popoverCtrl = new PopoverController(this, { element: () => this._$popup });
+  protected _popoverCtrl = new PopoverController(this, {
+    element: () => this._$popup,
+    onCloseRequest: () => this.closeMenu(),
+  });
 
   /** Bound handler for document click (light dismiss). Stored for `removeEventListener` pairing. */
   protected _boundHandleDocumentClick = this._handleDocumentClick.bind(this);

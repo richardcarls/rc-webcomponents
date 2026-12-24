@@ -1,0 +1,5 @@
+swipe:right~     Heat the oven, 1 of 3, 3 items
+swipe:right      Mix the batter, 2 of 3
+swipe:right      Bake, 3 of 3
+swipe:right~     Done, Button
+double-tap       Done, Button

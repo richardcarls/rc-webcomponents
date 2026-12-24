@@ -1,13 +1,6 @@
-Alt+ArrowRight~  collapsed. Fruit, Apple. dialog pop up button
-Alt+Enter        selected. Apple. 1 of 2
-ArrowDown        selected. Banana. 2 of 2 | ⁨Banana⁩, selected
-Enter            collapsed. Fruit, Banana. dialog pop up button
-Alt+ArrowRight~  Submit fruit. button
-Alt+Enter        Submit fruit. button
---- or ---
-Alt+ArrowRight~  collapsed. Fruit, Apple. dialog pop up button
-Alt+Enter        selected. Apple. 1 of 2
-ArrowDown        selected. Banana. 2 of 2
-Enter            collapsed. Fruit, Banana. dialog pop up button
-Alt+ArrowRight~  Submit fruit. button
-Alt+Enter        Submit fruit. button
+Alt+ArrowRight~  collapsed, Fruit, Apple, dialog pop up button
+Alt+Enter        selected, Apple, 1 of 2
+ArrowDown        selected, Banana, 2 of 2 | ⁨Banana⁩, selected
+Enter            collapsed, Fruit, Banana, dialog pop up button
+Alt+ArrowRight~  Submit fruit, button
+Alt+Enter        Submit fruit, button
