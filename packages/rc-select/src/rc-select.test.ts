@@ -158,7 +158,176 @@ test('dialog mode stages multiple selection until Done', async () => {
   expect(changeSpy).toHaveBeenCalledOnce();
 });
 
-test('dialog mode keeps single selection open and discards it with the leading cancel action', async () => {
+async function openDialog(host: RCSelect): Promise<HTMLElement> {
+  host.openPopup();
+
+  await vi.waitFor(() => {
+    expect(host.renderRoot.querySelector<HTMLDialogElement>('#dialog')?.open).toBe(true);
+  });
+
+  return host.renderRoot.querySelector<HTMLElement>('#dialog-listbox')!;
+}
+
+test('picking an option in a single dialog commits it and closes, with no Done button', async () => {
+  const host = await getHost(render(makeSelect({ popupMode: 'dialog' })));
+  const $select = host.querySelector('select')!;
+  const events: string[] = [];
+
+  // Axe must sample the resting colors, not a frame of the dialog's entrance fade.
+  host.style.setProperty('--rc-motion-effects-duration-default', '0ms');
+
+  for (const type of ['input', 'change']) {
+    $select.addEventListener(type, () => events.push(type));
+  }
+
+  host.addEventListener('rc-select-change', () => events.push('rc-select-change'));
+
+  const $listbox = await openDialog(host);
+
+  expect(host.renderRoot.querySelector('[part~="dialog-confirm"]')).toBeNull();
+  expect(host.renderRoot.querySelector('[part~="dialog-actions"]')).toBeNull();
+  await expectNoA11yViolations(host);
+
+  await userEvent.click($listbox.querySelector('[data-value="banana"]')!);
+  await host.updateComplete;
+
+  expect(host.open).toBe(false);
+  expect(host.value).toBe('banana');
+  expect($select.value).toBe('banana');
+  expect(events).toEqual(['input', 'change', 'rc-select-change']);
+  expect((host.renderRoot as ShadowRoot).activeElement).toBe(getTrigger(host));
+});
+
+test('a click that picks an option does not reach the page under the dialog', async () => {
+  const pressed = vi.fn();
+  const screen = render(html`
+    ${makeSelect({ popupMode: 'dialog' })}
+    <button
+      style="position: fixed; inset: 0; opacity: 0.01"
+      @pointerup=${pressed}
+      @mousedown=${pressed}
+      @click=${pressed}
+    >
+      Under
+    </button>
+  `);
+  const host = await getHost(screen);
+  const $listbox = await openDialog(host);
+
+  await userEvent.click($listbox.querySelector('[data-value="banana"]')!);
+  await host.updateComplete;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  expect(host.value).toBe('banana');
+  expect(pressed.mock.calls.map(([event]) => event.type)).not.toContain('mousedown');
+  expect(pressed.mock.calls.map(([event]) => event.type)).not.toContain('click');
+  expect((host.renderRoot as ShadowRoot).activeElement).toBe(getTrigger(host));
+});
+
+test.for(['dialog', 'popover'] as const)(
+  'a finger tap that picks an option in %s mode sends no click to the page under it',
+  async (popupMode) => {
+    const host = await getHost(render(makeSelect({ popupMode })));
+
+    host.openPopup();
+
+    await vi.waitFor(() => {
+      expect(host.renderRoot.querySelector('rc-listbox [data-value="banana"]')).not.toBeNull();
+    });
+
+    const $option = host.renderRoot.querySelector('rc-listbox [data-value="banana"]')!;
+    const init = { bubbles: true, composed: true, cancelable: true };
+    const touch = { ...init, pointerType: 'touch', pointerId: 1 };
+
+    // A touch that picks nothing, such as a scroll, keeps its default.
+    const scroll = new Event('touchend', init);
+
+    $option.dispatchEvent(scroll);
+    expect(scroll.defaultPrevented).toBe(false);
+
+    $option.dispatchEvent(new PointerEvent('pointerdown', touch));
+    $option.dispatchEvent(new PointerEvent('pointerup', touch));
+    // The browser sends touchend after the closed popup has rendered.
+    await host.updateComplete;
+    expect(host.value).toBe('banana');
+
+    const tap = new Event('touchend', init);
+
+    $option.dispatchEvent(tap);
+    expect(tap.defaultPrevented).toBe(true);
+  },
+);
+
+test.for([
+  ['Enter', '{Enter}'],
+  ['Space', ' '],
+])('%s in a single dialog list picks the active option', async ([, key]) => {
+  const host = await getHost(render(makeSelect({ popupMode: 'dialog' })));
+  const changeSpy = vi.fn();
+
+  host.value = '';
+  await host.updateComplete;
+  host.addEventListener('rc-select-change', changeSpy);
+
+  // No option is selected yet, so the list reports the pick itself.
+  const $listbox = await openDialog(host);
+
+  $listbox.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+  await host.updateComplete;
+  expect(host.open).toBe(true);
+  expect(changeSpy).not.toHaveBeenCalled();
+
+  // Now the arrow has selected it, so the list has nothing left to report.
+  await userEvent.keyboard(key!);
+  await host.updateComplete;
+
+  expect(host.open).toBe(false);
+  expect(host.value).toBe('banana');
+  expect(changeSpy).toHaveBeenCalledOnce();
+
+  // Picking the current option again closes without a change.
+  await openDialog(host);
+  await userEvent.keyboard(key!);
+  await host.updateComplete;
+
+  expect(host.open).toBe(false);
+  expect(changeSpy).toHaveBeenCalledOnce();
+});
+
+test('Enter picks the first option of a single dialog with nothing selected', async () => {
+  const screen = render(html`
+    <rc-select popup-mode="dialog" placeholder="Choose...">
+      <select aria-label="Fruit">
+        <option value="" hidden selected>Choose...</option>
+        <option value="apple">Apple</option>
+        <option value="banana">Banana</option>
+      </select>
+    </rc-select>
+  `);
+  const host = await getHost(screen);
+  const $listbox = await openDialog(host);
+
+  // A key held since it opened the dialog must not pick anything.
+  $listbox.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true }),
+  );
+
+  await host.updateComplete;
+
+  expect(host.open).toBe(true);
+  expect(host.value).toBe('');
+
+  host.closePopup();
+  await host.updateComplete;
+  await openDialog(host);
+  await userEvent.keyboard('{Enter}');
+  await host.updateComplete;
+
+  expect(host.open).toBe(false);
+  expect(host.value).toBe('apple');
+});
+
+test('arrow keys stage a single dialog choice that the leading cancel action discards', async () => {
   const screen = render(makeSelect({ popupMode: 'dialog' }));
   const host = await getHost(screen);
   const changeSpy = vi.fn();
@@ -170,13 +339,10 @@ test('dialog mode keeps single selection open and discards it with the leading c
     expect(host.renderRoot.querySelector<HTMLDialogElement>('#dialog')?.open).toBe(true);
   });
 
-  host.renderRoot
-    .querySelector('#dialog-listbox')!
-    .querySelector<HTMLElement>('[data-value="banana"]')!
-    .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
-
+  await userEvent.keyboard('{ArrowDown}');
   await host.updateComplete;
 
+  expect(host['_dialogSelectedValues']).toEqual(['apple']);
   expect(host.open).toBe(true);
   expect(host.selectedValues).toEqual([]);
 
@@ -2405,9 +2571,7 @@ test('choosing the selected option again keeps it in dialog mode', async () => {
 
   await host.updateComplete;
 
-  host.renderRoot.querySelector<HTMLButtonElement>('[part~="dialog-confirm"]')!.click();
-  await host.updateComplete;
-
+  expect(host.open).toBe(false);
   expect(host.value).toBe('apple');
   expect(changeHandler).not.toHaveBeenCalled();
 });
@@ -2729,7 +2893,7 @@ test.for(['click', 'Enter', 'ArrowDown'] as const)(
   },
 );
 
-test('Enter in a single dialog list commits the staged option, as Done does', async () => {
+test('Enter in a single dialog list commits the staged option', async () => {
   const host = await getHost(render(makeFruitSelect('dialog')));
   const changeSpy = vi.fn();
 

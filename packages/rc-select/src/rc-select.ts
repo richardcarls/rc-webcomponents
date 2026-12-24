@@ -87,7 +87,7 @@ export interface RCSelectMessages {
   removeCreated: (label: string) => string;
   /** Compact trigger text for several selected values. */
   summary: (first: string, more: number, locale?: string) => string;
-  /** Dialog confirmation action. */
+  /** Confirmation action of a multiple-select dialog. */
   done: string;
   /** Accessible name of the leading dialog cancel action. */
   cancel: string;
@@ -175,8 +175,8 @@ declare module '@rcarls/rc-common' {
  * @csspart dialog-cancel-icon - Decorative close icon inside the cancel button.
  * @csspart dialog-title - Visible dialog title.
  * @csspart dialog-selected - Scrollable pending-selection chip region.
- * @csspart dialog-actions - Dialog confirmation action group.
- * @csspart dialog-confirm - Commits pending changes and closes the dialog.
+ * @csspart dialog-actions - Confirmation action group of a multiple select's dialog.
+ * @csspart dialog-confirm - Commits a multiple select's pending changes and closes the dialog.
  * @csspart dialog-listbox - Dialog option list.
  *
  * @attr open - Reflects whether the popup listbox is open.
@@ -513,9 +513,55 @@ export class RCSelect extends LitElement {
   protected readonly _onListboxPointer = {
     handleEvent: (e: Event) => {
       this._listboxPointerEvent = e.isTrusted ? e : undefined;
+
+      // Closing can render the option out of the list, so its touchend no longer reaches the list.
+      // The list's own listener stays, so browsers know beforehand that touchend can be canceled.
+      if (e.type === 'pointerup' && (e as PointerEvent).pointerType === 'touch') {
+        e.composedPath()[0]?.addEventListener('touchend', this._onListboxTouchEnd, {
+          once: true,
+          passive: false,
+        });
+      }
     },
     capture: true,
   };
+
+  /**
+   * A touch picks on pointerup and closes the popup before the browser sends the tap's mouse
+   * events and click, which would then land on the page underneath. Canceling touchend stops them.
+   */
+  protected readonly _onListboxTouchEnd = {
+    handleEvent: (e: Event) => {
+      if (!this.open && e.cancelable) {
+        e.preventDefault();
+      }
+    },
+    passive: false,
+  };
+
+  private _dialogKeyEvent: KeyboardEvent | undefined;
+
+  /** Captures the key whose dispatch can change the dialog list's selection. */
+  private readonly _onDialogKey = {
+    handleEvent: (e: KeyboardEvent) => {
+      this._dialogKeyEvent = e;
+    },
+    capture: true,
+  };
+
+  /**
+   * Whether the current list change only stages a single choice: arrow keys select as they move,
+   * and a held key may have opened the dialog. Every other change is a deliberate pick.
+   */
+  private get _isStagingKey(): boolean {
+    const key = this._dialogKeyEvent;
+
+    if (!key || key.eventPhase === Event.NONE) {
+      return false;
+    }
+
+    return key.repeat || (key.key !== 'Enter' && key.key !== ' ');
+  }
 
   /** True from a `_refocusTrigger()` blur until the trigger has focus again. */
   protected _refocusingTrigger = false;
@@ -1629,6 +1675,14 @@ export class RCSelect extends LitElement {
       }
 
       this._pendingSelectedValues = next;
+
+      // Like a native select, picking an option finishes the choice.
+      if (!this.multiple && !this._isStagingKey) {
+        this._commitDialogSelection();
+
+        return;
+      }
+
       this._showListboxSelection([...next]);
       this.requestUpdate();
 
@@ -2192,17 +2246,32 @@ export class RCSelect extends LitElement {
         @pointerdown=${this._onListboxPointer}
         @pointerup=${this._onListboxPointer}
         @click=${this._onListboxPointer}
+        @touchend=${this._onListboxTouchEnd}
         @rc-listbox-change=${this._handleListboxChange}
-        @keydown=${this._handleDialogListboxKeyDown}
       ></rc-listbox>
     `;
   }
 
-  /** Enter in a single select's dialog list commits the staged option, as Done does. */
-  protected _handleDialogListboxKeyDown(e: KeyboardEvent): void {
+  /**
+   * Enter or Space in a single select's dialog list commits the staged option. The list reports no
+   * change for an option that arrow keys already selected. Listening on the dialog lets the list
+   * handle the key first.
+   */
+  protected _handleDialogKeyDown(e: KeyboardEvent): void {
+    if ((e.target as Element).id !== 'dialog-listbox') {
+      return;
+    }
+
     // Match rc-listbox's shortcut handling. TalkBack can send Alt+Enter
     // to the list after its click has already opened the dialog.
-    if (e.key !== 'Enter' || this.multiple || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) {
+    if (
+      (e.key !== 'Enter' && e.key !== ' ') ||
+      this.multiple ||
+      e.isComposing ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey
+    ) {
       return;
     }
 
@@ -2222,13 +2291,19 @@ export class RCSelect extends LitElement {
         id="dialog-host"
         variant="fullscreen"
         closed-by="closerequest"
+        @keydown=${this._onDialogKey}
         @rc-dialog-open=${this._stopDialogEvent}
         @rc-dialog-toggle=${this._stopDialogEvent}
         @rc-dialog-request-close=${this._stopDialogEvent}
         @rc-dialog-cancel=${this._stopDialogEvent}
         @rc-dialog-close=${this._handleDialogClose}
       >
-        <dialog id="dialog" part="dialog" aria-labelledby="dialog-title">
+        <dialog
+          id="dialog"
+          part="dialog"
+          aria-labelledby="dialog-title"
+          @keydown=${this._handleDialogKeyDown}
+        >
           <header part="dialog-header">
             ${this.dialogCancelButton === 'visible'
               ? html`
@@ -2249,11 +2324,19 @@ export class RCSelect extends LitElement {
 
             <h2 id="dialog-title" part="dialog-title">${title}</h2>
 
-            <div part="dialog-actions">
-              <button part="dialog-confirm" type="button" @click=${this._commitDialogSelection}>
-                ${this._text.done}
-              </button>
-            </div>
+            ${this.multiple
+              ? html`
+                  <div part="dialog-actions">
+                    <button
+                      part="dialog-confirm"
+                      type="button"
+                      @click=${this._commitDialogSelection}
+                    >
+                      ${this._text.done}
+                    </button>
+                  </div>
+                `
+              : nothing}
           </header>
 
           ${showSelected
@@ -2293,6 +2376,7 @@ export class RCSelect extends LitElement {
         @pointerdown=${this._onListboxPointer}
         @pointerup=${this._onListboxPointer}
         @click=${this._onListboxPointer}
+        @touchend=${this._onListboxTouchEnd}
         @rc-listbox-change=${this._handleListboxChange}
       ></rc-listbox>
 

@@ -209,7 +209,7 @@ test('dialog mode draws the cancel icon at 24px inside its 44px target', async (
 });
 
 test('dialog mode follows a native close request such as Android Back', async () => {
-  const screen = render(makeCombobox({ popupMode: 'dialog' }));
+  const screen = render(makeCombobox({ multiple: true, popupMode: 'dialog' }));
   const $host = await getHost(screen);
   const closeHandler = vi.fn();
 
@@ -1285,8 +1285,133 @@ test('Enter selects the active option after a filtered render rebuilds nothing',
   expect($input.value).toBe('Banana');
 });
 
+test('picking an option in a single dialog commits it and closes, with no Done button', async () => {
+  const $host = await getHost(render(makeCombobox({ popupMode: 'dialog' })));
+  const changeHandler = vi.fn();
+
+  $host.addEventListener('rc-select-change', changeHandler);
+  $host.openPopup();
+
+  await vi.waitFor(() => {
+    expect($host.renderRoot.querySelector<HTMLDialogElement>('#dialog')?.open).toBe(true);
+  });
+
+  expect($host.renderRoot.querySelector('[part~="dialog-confirm"]')).toBeNull();
+
+  await userEvent.click($host.renderRoot.querySelector('#dialog-listbox [data-value="banana"]')!);
+  await $host.updateComplete;
+
+  expect($host.open).toBe(false);
+  expect($host.value).toBe('banana');
+  expect($host.querySelector('select')!.value).toBe('banana');
+  expect(changeHandler).toHaveBeenCalledOnce();
+
+  const $trigger = $host.renderRoot.querySelector('#trigger')!;
+
+  expect(($host.renderRoot as ShadowRoot).activeElement).toBe($trigger);
+  expect($trigger.textContent).toContain('Banana');
+
+  // The popover's input shows the pick after a switch of mode.
+  $host.popupMode = 'popover';
+  await $host.updateComplete;
+
+  expect($host.renderRoot.querySelector<HTMLInputElement>('input#trigger')?.value).toBe('Banana');
+});
+
+test.for(['dialog', 'popover'] as const)(
+  'a finger tap on a filtered option in %s mode sends no click to the page under it',
+  async (popupMode) => {
+    const $host = await getHost(render(makeCombobox({ popupMode })));
+
+    $host.openPopup();
+
+    const input = popupMode === 'dialog' ? '#dialog-input' : '#trigger';
+
+    await vi.waitFor(() => expect($host.renderRoot.querySelector(input)).not.toBeNull());
+
+    const $input = $host.renderRoot.querySelector<HTMLInputElement>(input)!;
+
+    $input.value = 'ban';
+    $input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    await $host.updateComplete;
+
+    const $option = $host.renderRoot.querySelector('rc-listbox [data-value="banana"]')!;
+    const init = { bubbles: true, composed: true, cancelable: true };
+    const touch = { ...init, pointerType: 'touch', pointerId: 1 };
+
+    $option.dispatchEvent(new PointerEvent('pointerdown', touch));
+    $option.dispatchEvent(new PointerEvent('pointerup', touch));
+    // The browser sends touchend to the option after it leaves the list.
+    await $host.updateComplete;
+    $option.remove();
+    expect($host.value).toBe('banana');
+
+    const tap = new Event('touchend', init);
+
+    $option.dispatchEvent(tap);
+    expect(tap.defaultPrevented).toBe(true);
+  },
+);
+
+test.for([
+  ['a tap', false],
+  ['Enter', true],
+] as const)('creating an option by %s in a single dialog commits it', async ([, keyboard]) => {
+  const $host = await getHost(
+    render(html`
+      <rc-combobox popup-mode="dialog" allow-create>
+        <select aria-label="Fruit">
+          <option value="apple" selected>Apple</option>
+          <option value="banana">Banana</option>
+          <option value="cherry">Cherry</option>
+        </select>
+      </rc-combobox>
+    `),
+  );
+  const createHandler = vi.fn((event: Event) => event.preventDefault());
+  const changeHandler = vi.fn();
+
+  $host.addEventListener('rc-combobox-create', createHandler, { once: true });
+  $host.addEventListener('rc-select-change', changeHandler);
+  $host.openPopup();
+
+  await vi.waitFor(() => {
+    expect($host.renderRoot.querySelector<HTMLDialogElement>('#dialog')?.open).toBe(true);
+  });
+
+  const $input = $host.renderRoot.querySelector<HTMLInputElement>('#dialog-input')!;
+
+  const create = async () => {
+    if (keyboard) {
+      await userEvent.keyboard('{Enter}');
+    } else {
+      await userEvent.click(
+        $host.renderRoot.querySelector('#dialog-listbox [data-action="create"]')!,
+      );
+    }
+
+    await $host.updateComplete;
+  };
+
+  await userEvent.fill($input, 'Mango');
+  await $host.updateComplete;
+
+  // Preventing creation keeps the dialog and the earlier choice.
+  await create();
+  expect(createHandler).toHaveBeenCalledOnce();
+  expect($host.open).toBe(true);
+  expect($host.value).toBe('apple');
+  expect(changeHandler).not.toHaveBeenCalled();
+
+  await create();
+  expect($host.open).toBe(false);
+  expect($host.value).toBe('Mango');
+  expect($host.querySelector('select')!.value).toBe('Mango');
+  expect(changeHandler).toHaveBeenCalledOnce();
+});
+
 test('dialog mode announces a staged option chosen from the search field', async () => {
-  const screen = render(makeCombobox({ popupMode: 'dialog' }));
+  const screen = render(makeCombobox({ multiple: true, popupMode: 'dialog' }));
   const $host = await getHost(screen);
 
   $host.openPopup();

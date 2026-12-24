@@ -44,12 +44,14 @@ import '@rcarls/rc-select/define';
 ## Dialog popup
 
 Set `popup-mode="dialog"` when an anchored listbox would leave too little usable viewport. The
-component manages a fullscreen native dialog with a leading close action, title, current chips,
-option list, and trailing Done action.
+component manages a fullscreen native dialog with a leading close action, title, and
+option list.
 
-Dialog selection is transactional: option and chip changes are staged until Done is activated.
-Done updates the native `<select>` and fires one `rc-select-change`; the leading close action,
-Escape, and imperative close discard the staged changes.
+In a single select, picking an option commits it and closes the dialog, like the native picker.
+Arrow keys move the choice without committing it. A multiple select adds the current chips and a
+Done action, and stages option and chip changes until Done. Committing updates the native
+`<select>` and fires one `rc-select-change`; the leading close action, Escape, and imperative
+close discard the draft.
 
 ```html
 <rc-select popup-mode="dialog" placeholder="Choose categories" multiple>

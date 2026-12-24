@@ -62,15 +62,15 @@ The default `popup-mode="auto"` uses the popover with a mouse or touchpad and th
 touch screen, by the same `(pointer: coarse), (hover: none)` test as `rc-select`. `rc-combobox`
 has no `native` mode.
 
-| Key        | Action                                                                                     |
-| ---------- | ------------------------------------------------------------------------------------------ |
-| Down Arrow | Opens the popup on the first match, or moves to the next match.                            |
-| Up Arrow   | Moves to the previous match while the popup is open.                                       |
-| Home, End  | Moves to the first or last match while the popup is open.                                  |
-| Enter      | Selects the active match, or the first match. In a single dialog, it also commits as Done. |
-| Escape     | Closes the popup and restores the selected label.                                          |
-| Tab        | Commits the first typed match if present, closes the popover, and moves focus on.          |
-| Backspace  | In a multiple combobox with an empty filter, moves focus to the last chip's remove button. |
+| Key        | Action                                                                                        |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| Down Arrow | Opens the popup on the first match, or moves to the next match.                               |
+| Up Arrow   | Moves to the previous match while the popup is open.                                          |
+| Home, End  | Moves to the first or last match while the popup is open.                                     |
+| Enter      | Selects the active match, or the first match. In a single dialog, it also commits and closes. |
+| Escape     | Closes the popup and restores the selected label.                                             |
+| Tab        | Commits the first typed match if present, closes the popover, and moves focus on.             |
+| Backspace  | In a multiple combobox with an empty filter, moves focus to the last chip's remove button.    |
 
 The filter input leaves Alt+Enter, Control+Enter and Meta+Enter available to shortcut handlers.
 These keys leave the selection unchanged.
@@ -133,7 +133,7 @@ combobox.options = [
 
 `rc-combobox-create` is **cancelable**. Call `event.preventDefault()` to block the default insertion. The event includes trimmed text. Typing `"  Mint  "` yields `detail.text === "Mint"`.
 
-In dialog mode, create events are deferred until Done and run before the selection commit.
+In a multiple dialog, create events are deferred until Done and run before the selection commit.
 
 ```js
 combobox.addEventListener('rc-combobox-create', (event) => {
@@ -275,10 +275,11 @@ const handleReset = () => {
 ## Dialog popup
 
 Set `popup-mode="dialog"` when the available viewport is too constrained for an anchored
-listbox. This presents the current chips, search field, options, and a Done action in a native
-modal dialog. Selection and allow-create changes are staged until Done. Closing or pressing
-Escape discards the draft. Done emits one `rc-select-change` event if the committed selection
-changes.
+listbox. This presents the search field and options in a native modal dialog. In a single combobox,
+picking or creating an option commits it and closes the dialog. A multiple combobox adds the
+current chips and a Done action, and stages selection and allow-create changes until Done.
+Closing or pressing Escape discards the draft. Committing emits one `rc-select-change` event if
+the selection changes.
 
 ```html
 <rc-combobox popup-mode="dialog" allow-create placeholder="Add categories…">

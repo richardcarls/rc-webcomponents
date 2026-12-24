@@ -121,6 +121,10 @@ Dialog mode opens from a button. Replace `rc-select::part(trigger):focus-visible
 `dialog-*` parts exist only in dialog mode; drop the attribute qualifier. In native mode, style
 the slotted select through the trigger tokens, such as `--rc-select-border` and `--rc-field`.
 
+A single dialog no longer has a Done button. Picking an option commits it and closes the dialog,
+so the `dialog-actions` and `dialog-confirm` parts exist only with `multiple`. Tests that click
+`dialog-confirm` after a single choice should pick the option alone.
+
 Pages that morph server-rendered markup should give a single `rc-combobox` an
 `<option value="">`, so an empty selection stays empty after a morph.
 
