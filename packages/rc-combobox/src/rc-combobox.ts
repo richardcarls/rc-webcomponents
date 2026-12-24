@@ -118,7 +118,8 @@ declare module '@rcarls/rc-common' {
  *
  * @attr allow-create - When present, shows a "Create 'X'" option for unmatched input.
  * @attr required - Inherited from `rc-select`; mirrors the slotted native `<select>`'s own
- *   `required`, for `aria-required` on the input trigger.
+ *   `required`, for `aria-required` on the input trigger, or the trigger's description in
+ *   dialog mode.
  * @attr filter-strategy - How option labels are matched against typed input: `'contains'`
  *   (default), `'prefix'`, or a custom predicate set via the `filterStrategy` JS property.
  * @attr popup-mode - Presents options in an anchored `popover` (default) or modal `dialog`.
@@ -866,6 +867,7 @@ export class RCCombobox extends RCSelect {
           aria-haspopup="dialog"
           aria-expanded=${this.open ? 'true' : 'false'}
           aria-controls="dialog"
+          aria-describedby=${this._triggerDescription}
           @click=${part === 'anchor' ? this._handleDialogAnchorClick : nothing}
           @keydown=${this._handleDialogTriggerKeyDown}
         >
@@ -902,7 +904,7 @@ export class RCCombobox extends RCSelect {
                   ${toggle}`,
               )}
             `}
-        ${this._renderDialogPopup()}
+        ${this._renderRequiredText()} ${this._renderDialogPopup()}
         <slot @slotchange=${this._handleSelectSlotChange}></slot>
       `;
     }

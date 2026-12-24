@@ -96,6 +96,8 @@ export interface RCSelectMessages {
   optionSelected: (label: string) => string;
   /** Status spoken when an option is deselected in an open multiple-select popup. */
   optionNotSelected: (label: string) => string;
+  /** Description of a dialog-mode trigger whose select is `required`. */
+  required: string;
 }
 
 /**
@@ -116,6 +118,7 @@ export const DEFAULT_SELECT_MESSAGES: Readonly<RCSelectMessages> = Object.freeze
   cancel: 'Cancel',
   optionSelected: (label: string) => `${bidiIsolate(label)}, selected`,
   optionNotSelected: (label: string) => `${bidiIsolate(label)}, not selected`,
+  required: 'Required',
 });
 
 declare module '@rcarls/rc-common' {
@@ -184,7 +187,8 @@ declare module '@rcarls/rc-common' {
  * @attr multiple - Enables selection of multiple options simultaneously.
  * @attr disabled - Disables the trigger and prevents the popup from opening.
  * @attr required - Reflects the slotted native `<select>`'s own `required`, for `aria-required`
- *   on the trigger. Set `required` on the slotted `<select>` itself, not here.
+ *   on the trigger, or its description in dialog mode. Set `required` on the slotted `<select>`
+ *   itself, not here.
  * @attr placeholder - Text shown in the trigger when no value is selected.
  * @attr display - Controls how selected values appear in the trigger: `'auto'`,
  *   `'chips'`, or `'compact'`.
@@ -2516,6 +2520,16 @@ export class RCSelect extends LitElement {
     return this._displayLabel === this._valueSummary;
   }
 
+  /** Points a dialog opener at its required text, since a button can't have `aria-required`. */
+  protected get _triggerDescription(): 'required' | typeof nothing {
+    return this.required ? 'required' : nothing;
+  }
+
+  /** Hidden text for `_triggerDescription`. Render it beside the opener. */
+  protected _renderRequiredText() {
+    return this.required ? html`<span id="required" hidden>${this._text.required}</span>` : nothing;
+  }
+
   /** `aria-hidden` for visible opener text that isn't part of its name. */
   protected get _triggerTextHidden(): 'true' | typeof nothing {
     return this._triggerShowsSummary ? nothing : 'true';
@@ -2567,6 +2581,7 @@ export class RCSelect extends LitElement {
             aria-haspopup="dialog"
             aria-expanded=${this.open ? 'true' : 'false'}
             aria-controls="dialog"
+            aria-describedby=${this._triggerDescription}
             @click=${this._handleTriggerClick}
             @keydown=${this._handleTriggerKeyDown}
           >
@@ -2576,6 +2591,7 @@ export class RCSelect extends LitElement {
             >
             ${this._renderToggleIndicator()}
           </button>
+          ${this._renderRequiredText()}
         </div>
       `;
     }
@@ -2596,6 +2612,7 @@ export class RCSelect extends LitElement {
               aria-haspopup="dialog"
               aria-expanded=${this.open ? 'true' : 'false'}
               aria-controls="dialog"
+              aria-describedby=${this._triggerDescription}
               @keydown=${this._handleTriggerKeyDown}
             >
               ${this._renderTriggerName()}
@@ -2605,6 +2622,7 @@ export class RCSelect extends LitElement {
               ${this._renderToggleIndicator()}
             </button>
           </div>
+          ${this._renderRequiredText()}
         </div>
       `;
     }
