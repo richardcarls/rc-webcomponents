@@ -656,6 +656,7 @@ declare module 'vue' {
         defaultOpen?: RCSnackbar['defaultOpen'];
         duration?: RCSnackbar['duration'];
         message?: RCSnackbar['message'];
+        messages?: RCSnackbar['messages'];
         open?: RCSnackbar['open'];
         queuePolicy?: RCSnackbar['queuePolicy'];
       },

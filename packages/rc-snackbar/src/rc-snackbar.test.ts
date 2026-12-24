@@ -55,7 +55,7 @@ test('show opens a polite status message', async () => {
   host.show('Saved');
   await host.updateComplete;
 
-  const surface = host.shadowRoot?.querySelector('[part="surface"]');
+  const surface = host.shadowRoot?.querySelector('[part="status"]');
 
   expect(host.open).toBe(true);
   expect(host.message).toBe('Saved');
@@ -123,10 +123,59 @@ test('action emits an event and closes', async () => {
   expect(host.open).toBe(false);
 });
 
+test('every message has a named dismiss button outside the live region', async () => {
+  const listener = vi.fn();
+  const screen = render(html`<rc-snackbar data-testid="host"></rc-snackbar>`);
+  const host = (await screen.getByTestId('host').element()) as RCSnackbar;
+
+  host.addEventListener('rc-snackbar-close', listener);
+
+  for (const duration of [0, 60_000]) {
+    host.show({ message: 'Saved', duration });
+    await host.updateComplete;
+
+    const $dismiss = host.shadowRoot!.querySelector<HTMLButtonElement>('[part="dismiss"]')!;
+
+    await expect.element(screen.getByRole('button', { name: 'Dismiss' })).toBeVisible();
+    expect($dismiss.closest('[role="status"]')).toBeNull();
+    // A one-line message keeps the surface at its minimum size.
+    expect(host.shadowRoot!.querySelector('[part="surface"]')!.clientHeight).toBeLessThan(50);
+
+    $dismiss.click();
+    expect(host.open).toBe(false);
+    expect(listener.mock.lastCall![0].detail).toEqual({ reason: 'dismiss', message: 'Saved' });
+  }
+
+  expect(listener).toHaveBeenCalledTimes(2);
+});
+
+test('dismissing shows the next queued message', async () => {
+  const screen = render(html`<rc-snackbar data-testid="host"></rc-snackbar>`);
+  const host = (await screen.getByTestId('host').element()) as RCSnackbar;
+
+  host.show({ message: 'One', duration: 0 });
+  host.show({ message: 'Two', duration: 0 });
+  await host.updateComplete;
+  host.shadowRoot!.querySelector<HTMLButtonElement>('[part="dismiss"]')!.click();
+
+  await vi.waitFor(() => expect(host.message).toBe('Two'));
+  expect(host.open).toBe(true);
+});
+
+test('messages translate the dismiss button', async () => {
+  const screen = render(
+    html`<rc-snackbar data-testid="host" .messages=${{ dismiss: 'Schließen' }}></rc-snackbar>`,
+  );
+  const host = (await screen.getByTestId('host').element()) as RCSnackbar;
+
+  host.show({ message: 'Gespeichert', duration: 0 });
+  await expect.element(screen.getByRole('button', { name: 'Schließen' })).toBeVisible();
+});
+
 test('offers an action button only for messages with an action label', async () => {
   const screen = render(html`<rc-snackbar data-testid="host"></rc-snackbar>`);
   const host = (await screen.getByTestId('host').element()) as RCSnackbar;
-  const buttons = () => host.shadowRoot!.querySelectorAll('button').length;
+  const buttons = () => host.shadowRoot!.querySelectorAll('[part="action"]').length;
 
   host.show({ message: 'Saved', duration: 0 });
   await host.updateComplete;

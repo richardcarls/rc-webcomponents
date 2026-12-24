@@ -889,6 +889,7 @@ declare module 'solid-js' {
           'prop:defaultOpen'?: RCSnackbar['defaultOpen'];
           'prop:duration'?: RCSnackbar['duration'];
           'prop:message'?: RCSnackbar['message'];
+          'prop:messages'?: RCSnackbar['messages'];
           'prop:open'?: RCSnackbar['open'];
           'prop:queuePolicy'?: RCSnackbar['queuePolicy'];
         },
@@ -1864,6 +1865,7 @@ declare module 'solid-js' {
       '--rc-snackbar-bg'?: string | number;
       '--rc-snackbar-border'?: string | number;
       '--rc-snackbar-color'?: string | number;
+      '--rc-snackbar-dismiss-icon-size'?: string | number;
       '--rc-snackbar-focus-ring'?: string | number;
       '--rc-snackbar-focus-ring-offset'?: string | number;
       '--rc-snackbar-gap'?: string | number;

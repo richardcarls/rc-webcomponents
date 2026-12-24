@@ -40,8 +40,9 @@ document.querySelector('#snackbar').show({
 ```
 
 `rc-snackbar` does not move focus. It announces through a polite status live region
-and queues messages by default. Positive `duration` values auto-dismiss the
-visible message; use `0` only when the application deliberately owns dismissal.
+and queues messages by default. Every message has a dismiss button. Positive `duration`
+values also close the message on a timer; use `0` to keep it until someone dismisses it.
+`rc-snackbar-close` reports `dismiss` as its reason when the button closes a message.
 
 `open` reflects visibility and follows the library's controlled/uncontrolled
 convention: host writes are silent, and `default-open` seeds an initial
@@ -51,7 +52,7 @@ don't need queueing, such as an initially visible component seeded from
 server-rendered `message`/`default-open` attributes.
 
 The theme-free surface uses system canvas colors and a plain border, while its
-action retains native button styling. Packaged themes provide the component's color,
+action retains native button styling and the dismiss icon takes the text color. Packaged themes provide the component's color,
 shape, spacing, and action treatment.
 
 ## Live demo
@@ -62,7 +63,9 @@ shape, spacing, and action treatment.
 
 Messages appear in a `role="status"` live region with `aria-live="polite"` and
 `aria-atomic="true"`, so screen readers announce them without moving focus. The action is a
-native button, present only when the message has an action label. A positive `duration` closes the message on a timer that pauses while the
+native button, present only when the message has an action label. The dismiss button is named
+“Dismiss” and sits outside the live region, so it isn't read with every message. Translate it
+with `messages` or [registered text](../guide/localization.mdx). A positive `duration` closes the message on a timer that pauses while the
 pointer is over the snackbar or focus is inside it, and resumes with the time that was left, so
 people can reach the action ([WCAG 2.2.1](https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable)).
 
