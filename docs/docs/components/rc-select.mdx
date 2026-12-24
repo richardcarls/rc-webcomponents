@@ -70,6 +70,10 @@ and the browser shows its own message there. To show your own error instead, cal
 `preventDefault()` on the select's `invalid` event. A multiple select moves focus but shows no
 browser message; see [Known issues](#known-issues).
 
+Screen readers hear that a `required` select is required. In dialog mode the trigger is a button,
+so this comes from a description instead of `aria-required`. Translate it with the `required`
+message.
+
 ### Empty option
 
 A single select lists an `<option value="">` as a choice, as the native picker does, so users

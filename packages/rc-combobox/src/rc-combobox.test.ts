@@ -2108,3 +2108,28 @@ test('every failed submit moves focus, unless an earlier field is invalid', asyn
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(document.activeElement).toBe($name);
 });
+
+test('a dialog trigger is described as required while its select is', async () => {
+  const screen = render(html`
+    <rc-combobox popup-mode="dialog">
+      <select aria-label="Fruit" required>
+        <option value="">Pick one</option>
+      </select>
+    </rc-combobox>
+  `);
+  const $host = screen.container.querySelector('rc-combobox')!;
+
+  await $host.updateComplete;
+
+  const $trigger = $host.shadowRoot!.querySelector('#trigger')!;
+
+  await vi.waitFor(() => expect($trigger).toHaveAccessibleDescription('Required'));
+  expect($trigger.hasAttribute('aria-required')).toBe(false);
+
+  $host.messages = { required: 'Obligatoire' };
+  await $host.updateComplete;
+  expect($trigger).toHaveAccessibleDescription('Obligatoire');
+
+  $host.querySelector('select')!.required = false;
+  await vi.waitFor(() => expect($trigger.hasAttribute('aria-describedby')).toBe(false));
+});
