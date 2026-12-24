@@ -40,7 +40,7 @@ export interface RCBarChartReference {
 export interface RCBarChartMessages {
   /** Role description of the chart region. */
   roleDescription: string;
-  /** How to read the chart with the keyboard, added to its accessible name. */
+  /** How to read the chart with the keyboard, announced after the first bar on keyboard focus. */
   instructions: string;
   /** Text for a bar whose row has no value. */
   noValue: string;
@@ -129,7 +129,8 @@ function barPath(x: number, top: number, width: number, base: number, corner: nu
  *
  * The chart region takes focus. The arrow keys move through the bars, Home
  * and End jump to the first and last, and Escape clears the reading; each
- * move announces the bar's category, value, and details. The chart lays out
+ * move announces the bar's category, value, and details. Keyboard focus also
+ * announces how to use the keys. The chart lays out
  * horizontally in every writing mode and runs right to left in RTL; inside
  * vertical text, give it an inline size, since it shrinks to its content there.
  *
@@ -372,7 +373,6 @@ export class RCBarChart extends LitElement {
 
     const data = this.data;
     const messages = this._messages.value;
-    const name = [data.caption, messages.instructions].filter(Boolean).join('. ');
     const { width, height } = this._geometry;
     const plotted = width > 0 && height > 0;
     // The table stays visible where nothing measures the chart, and while focus is in it.
@@ -387,7 +387,7 @@ export class RCBarChart extends LitElement {
           tabindex=${plotted ? '0' : nothing}
           role=${plotted ? 'group' : nothing}
           aria-roledescription=${plotted ? messages.roleDescription : nothing}
-          aria-label=${plotted ? name : nothing}
+          aria-label=${plotted && data.caption ? data.caption : nothing}
           @focus=${this._onFocus}
           @blur=${this._onBlur}
           @keydown=${this._onKeydown}
@@ -572,7 +572,7 @@ export class RCBarChart extends LitElement {
     ].join('. ');
   }
 
-  private _setActive(index: number | null, announce: boolean): void {
+  private _setActive(index: number | null, announce: boolean, hint = ''): void {
     this._active = index;
 
     if (announce && index !== null) {
@@ -580,7 +580,7 @@ export class RCBarChart extends LitElement {
 
       if (bar) {
         this._announcer ??= new LiveAnnouncer(this);
-        this._announcer.announce(this._describe(bar));
+        this._announcer.announce([this._describe(bar), hint].filter(Boolean).join('. '));
       }
     }
   }
@@ -597,9 +597,15 @@ export class RCBarChart extends LitElement {
 
   private readonly _onFocus = (): void => {
     const count = this.data.bars.length;
+    // The keys don't apply to touch, and a pointer already shows the bar it is over.
+    const byKeyboard = !!this.renderRoot.querySelector('.chart:focus-visible');
 
-    if (this._active === null && count) {
-      this._setActive(count - 1, true);
+    if (count && (this._active === null || byKeyboard)) {
+      this._setActive(
+        this._active ?? count - 1,
+        true,
+        byKeyboard ? this._messages.value.instructions : '',
+      );
     }
   };
 

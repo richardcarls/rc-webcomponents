@@ -177,9 +177,7 @@ test('keeps the table in the accessibility tree, out of sight', async () => {
 
   expect($chart.getAttribute('role')).toBe('group');
 
-  expect($chart.getAttribute('aria-label')).toBe(
-    'Daily requests. Use the arrow keys to read each bar.',
-  );
+  expect($chart.getAttribute('aria-label')).toBe('Daily requests');
 
   expect(host.shadowRoot!.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
 });
@@ -275,7 +273,8 @@ test('takes its text from messages', async () => {
   host.messages = { instructions: 'Read with arrows.', noValue: 'Empty' };
   await host.updateComplete;
 
-  expect(chartPart(host).getAttribute('aria-label')).toBe('Daily requests. Read with arrows.');
+  await userEvent.tab();
+  await vi.waitFor(() => expect(document.body.textContent).toContain('Busy. Read with arrows.'));
 });
 
 test('renders the plain table before a table arrives, and warns in development', async () => {
@@ -519,4 +518,27 @@ test('has no automated accessibility violations at rest or while reading a bar',
   await host.updateComplete;
 
   await expectNoA11yViolations(host.parentElement as HTMLElement);
+});
+
+test('says how to use the keys on keyboard focus, not on a click or a move', async () => {
+  const host = await setup(`<rc-bar-chart>${TABLE}</rc-bar-chart>`);
+  const $chart = chartPart(host);
+  const hint = 'Use the arrow keys to read each bar.';
+
+  await movePointerAway();
+  await userEvent.click($chart, { position: { x: 5, y: 5 } });
+  await vi.waitFor(() => expect(document.body.textContent).toContain('Thu, partial. Requests'));
+  expect(document.body.textContent).not.toContain(hint);
+
+  const $before = document.createElement('button');
+
+  host.before($before);
+  $before.focus();
+  await userEvent.tab();
+  expect(host.shadowRoot!.activeElement).toBe($chart);
+  await vi.waitFor(() => expect(document.body.textContent).toContain(`Busy. ${hint}`));
+
+  await userEvent.keyboard('{Home}');
+  await vi.waitFor(() => expect(document.body.textContent).toContain('Mon. Requests: 1,200'));
+  expect(document.body.textContent).not.toContain(hint);
 });
