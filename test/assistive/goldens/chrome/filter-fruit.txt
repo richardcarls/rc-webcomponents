@@ -1,7 +1,7 @@
 Alt+ArrowRight~  collapsed, Edit box, Fruit
 Alt+Enter        expanded, Editing, Edit box, Fruit
 Control+a        (silent)
-type:ban         b | b, End of field | a | a, End of field | n | n, End of field
+type:ban         1 result | b | b, End of field | a | a, End of field | n | n, End of field
 ArrowDown        (silent)
 Enter            Banana replaced ban, Banana | ana, End of field
 Alt+ArrowRight~  Submit fruit, button
