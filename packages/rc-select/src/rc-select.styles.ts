@@ -161,6 +161,19 @@ const selectStylesBase = css`
     display: none;
   }
 
+  /* While the browser reports the native select as invalid it must be focusable, and its message
+     points here, just below the trigger. */
+  slot.reporting:not([name], .native) {
+    display: block;
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
   /* Native mode: the slotted select is the control, boxed like the enhanced trigger so
      theme and field tokens apply to both. */
   slot.native::slotted(select) {

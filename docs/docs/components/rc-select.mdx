@@ -65,6 +65,11 @@ keeps the browser's fallback first option, as a native select does. Mark reset d
 `<option selected>`. An uncanceled reset silently restores the native defaults. The application
 can reassert an application-owned value after reset.
 
+When the form can't submit because the select is `required` and empty, focus moves to the trigger
+and the browser shows its own message there. To show your own error instead, call
+`preventDefault()` on the select's `invalid` event. A multiple select moves focus but shows no
+browser message; see [Known issues](#known-issues).
+
 ### Empty option
 
 A single select lists an `<option value="">` as a choice, as the native picker does, so users

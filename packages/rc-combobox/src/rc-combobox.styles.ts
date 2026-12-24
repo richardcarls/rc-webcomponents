@@ -222,6 +222,19 @@ const comboboxStylesBase = css`
     display: none;
   }
 
+  /* While the browser reports the native select as invalid it must be focusable, and its message
+     points here, just below the trigger. */
+  slot.reporting:not([name]) {
+    display: block;
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
   /* Listbox popup — positioned by AnchorController via adoptedStyleSheets */
   rc-listbox {
     overflow-y: auto;

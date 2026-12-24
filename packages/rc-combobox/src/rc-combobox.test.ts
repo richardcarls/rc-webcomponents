@@ -1,5 +1,5 @@
 import { html } from 'lit';
-import { expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-lit';
 
@@ -1987,4 +1987,75 @@ test('Enter in a multiple combobox dialog stages the option and stays open', asy
 
   expect($host.open).toBe(true);
   expect($host.selectedValues).toEqual(['apple']);
+});
+
+describe('a failed submit with a required single select', () => {
+  for (const popupMode of ['popover', 'dialog'] as const) {
+    test(`focuses the ${popupMode} trigger and leaves the select out of the tab order`, async () => {
+      const screen = render(html`
+        <form @submit=${(event: Event) => event.preventDefault()}>
+          <rc-combobox popup-mode=${popupMode}>
+            <select aria-label="Fruit" required>
+              <option value="">Pick one</option>
+              <option value="apple">Apple</option>
+            </select>
+          </rc-combobox>
+          <button type="submit">Send</button>
+        </form>
+      `);
+      const host = screen.container.querySelector('rc-combobox')!;
+      const $select = host.querySelector('select')!;
+      const $send = screen.container.querySelector<HTMLElement>('form > button')!;
+
+      await host.updateComplete;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      // Checking alone moves nothing and leaves no trace.
+      $select.checkValidity();
+      await vi.waitFor(() => expect($select.hasAttribute('tabindex')).toBe(false));
+
+      await userEvent.click($send);
+      await vi.waitFor(() => expect(document.activeElement).toBe(host));
+      expect(host.shadowRoot!.activeElement).not.toBeNull();
+      expect(host.open).toBe(false);
+      expect($select.checkVisibility()).toBe(true);
+
+      // Tab moves on from the trigger instead of landing on the reported select.
+      await userEvent.tab();
+      expect(document.activeElement).not.toBe($select);
+      expect(document.activeElement).not.toBe(host);
+      expect($select.checkVisibility()).toBe(false);
+      expect($select.hasAttribute('tabindex')).toBe(false);
+    });
+  }
+
+  test('leaves focus alone when a listener cancels the invalid event', async () => {
+    const screen = render(html`
+      <form @submit=${(event: Event) => event.preventDefault()}>
+        <rc-combobox>
+          <select
+            aria-label="Fruit"
+            required
+            tabindex="0"
+            @invalid=${(event: Event) => event.preventDefault()}
+          >
+            <option value="">Pick one</option>
+          </select>
+        </rc-combobox>
+        <button type="submit">Send</button>
+      </form>
+    `);
+    const host = screen.container.querySelector('rc-combobox')!;
+    const $send = screen.container.querySelector<HTMLElement>('form > button')!;
+
+    await host.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    $send.focus();
+    screen.container.querySelector('form')!.requestSubmit();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(document.activeElement).toBe($send);
+    expect(host.querySelector('select')!.checkVisibility()).toBe(false);
+    expect(host.querySelector('select')!.getAttribute('tabindex')).toBe('0');
+  });
 });
