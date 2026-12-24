@@ -123,6 +123,27 @@ test('action emits an event and closes', async () => {
   expect(host.open).toBe(false);
 });
 
+test('offers an action button only for messages with an action label', async () => {
+  const screen = render(html`<rc-snackbar data-testid="host"></rc-snackbar>`);
+  const host = (await screen.getByTestId('host').element()) as RCSnackbar;
+  const buttons = () => host.shadowRoot!.querySelectorAll('button').length;
+
+  host.show({ message: 'Saved', duration: 0 });
+  await host.updateComplete;
+  expect(buttons()).toBe(0);
+  await expectNoA11yViolations(host);
+
+  host.close();
+  host.show({ message: 'Archived', actionLabel: 'Undo', duration: 0 });
+  await host.updateComplete;
+  await expect.element(screen.getByRole('button', { name: 'Undo' })).toBeVisible();
+
+  host.close();
+  host.show({ message: 'Saved', duration: 0 });
+  await host.updateComplete;
+  expect(buttons()).toBe(0);
+});
+
 test('queues messages by default', async () => {
   vi.useFakeTimers();
 
