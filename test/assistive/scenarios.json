@@ -817,7 +817,7 @@
     "name": "save-hint",
     "tags": ["rc-tooltip"],
     "level": "Interaction",
-    "markup": "<rc-tooltip placement='block-end'><button slot='trigger' type='button' id='save' data-result='saved'>Save</button><span slot='content'>Keeps a copy on this device</span></rc-tooltip><output></output>",
+    "markup": "<rc-tooltip><button slot='trigger' type='button' id='save' data-result='saved'>Save</button><span slot='content'>Keeps a copy on this device</span></rc-tooltip><output></output>",
     "steps": ["touch:save", "double-tap"],
     "assertions": [
       {

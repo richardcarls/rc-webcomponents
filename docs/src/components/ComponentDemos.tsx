@@ -1948,7 +1948,7 @@ export function MenuButtonDemo() {
 export function TooltipDemo() {
   return (
     <DemoFrame>
-      <rc-tooltip placement="block-end">
+      <rc-tooltip>
         <button slot="trigger" type="button">
           Hover or focus me
         </button>

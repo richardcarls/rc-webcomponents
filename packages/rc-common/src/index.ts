@@ -43,3 +43,4 @@ export * from './HydrationController.js';
 export * from './propertyDefaults.js';
 export * from './MorphRecoveryController.js';
 export * from './ReorderController.js';
+export * from './touchPointer.js';
