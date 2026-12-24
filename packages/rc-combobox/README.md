@@ -59,8 +59,8 @@ fires `rc-combobox-create`.
 ### Validation
 
 `rc-combobox-create` is cancelable. Call `event.preventDefault()` to block insertion when the
-text fails validation. In dialog mode the event is deferred until Done, before the selection
-commit. The default behavior (insert + select) runs otherwise.
+text fails validation. In a multiple dialog the event is deferred until Done, before the
+selection commit. The default behavior (insert + select) runs otherwise.
 
 ```js
 combobox.addEventListener('rc-combobox-create', (event) => {
@@ -165,9 +165,10 @@ form.addEventListener('submit', (event) => {
 
 Use `popup-mode="dialog"` when an anchored option list would leave too little usable
 viewport, such as on a phone with the software keyboard open. The trigger opens a native modal
-dialog with the current chips, a dedicated search input, the option list, and a Done action.
-Selections and newly created values are staged while the dialog is open. Done commits them in
-one selection change; the leading close action, Escape, and imperative close discard them.
+dialog with a dedicated search input and the option list. In a single combobox, picking or
+creating an option commits it and closes the dialog. A multiple combobox adds the current chips
+and a Done action, stages selections and newly created values, and commits them in one selection
+change on Done. The leading close action, Escape, and imperative close discard the draft.
 
 ```html
 <rc-combobox popup-mode="dialog" allow-create placeholder="Add categories">

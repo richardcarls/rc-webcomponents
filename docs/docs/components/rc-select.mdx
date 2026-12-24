@@ -148,12 +148,18 @@ the select itself or the theme's native layer.
 
 ### Dialog
 
-The component-managed fullscreen dialog
-provides a leading close action, title, selected chips, option list, and Done action. Selection
-is staged: Done updates the native select and fires one change event, while close, Escape, or an
-imperative close discards the draft. In a single select, Enter on the list commits the active
-option as Done does. Space stages it. Holding Enter to open the dialog leaves it open
-until a fresh press commits the option. Holding Enter after committing leaves it closed.
+The component-managed fullscreen dialog provides a leading close action, title, and option list.
+
+- **Single select**: picking an option by tap, click, Enter, or Space commits it and closes the
+  dialog, like the native picker. Arrow keys move the choice without committing it. Holding Enter
+  to open the dialog leaves it open until a fresh press, and holding it after a pick leaves the
+  dialog closed.
+- **Multiple select**: the dialog adds the selected chips and a Done action. Selection is staged
+  until Done.
+
+Committing updates the native select and fires one change event. Close, Escape, or an imperative
+close discards the draft.
+
 The list leaves Alt+Enter, Control+Enter and Meta+Enter available for shortcuts.
 This keeps the dialog open when TalkBack sends Alt+Enter after activating the trigger.
 

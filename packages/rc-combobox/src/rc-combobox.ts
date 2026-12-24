@@ -73,8 +73,8 @@ declare module '@rcarls/rc-common' {
  *
  * @fires rc-select-change - Inherited selection change event.
  * @fires rc-combobox-create - Reports trimmed text in `detail.text` before insertion.
- *   The popover dispatches on activation. The dialog stages the option until Done and
- *   discards the draft on dismissal. Call `preventDefault()` to stop insertion.
+ *   The popover and a single dialog dispatch on activation. A multiple dialog stages the option
+ *   until Done and discards the draft on dismissal. Call `preventDefault()` to stop insertion.
  *
  * @csspart anchor - Outer container (includes chips + input + toggle). Style focus with
  *   `:focus-within`.
@@ -96,8 +96,8 @@ declare module '@rcarls/rc-common' {
  * @csspart dialog-search - Dialog search field wrapper.
  * @csspart dialog-input - Dialog search input.
  * @csspart dialog-listbox - Dialog option list.
- * @csspart dialog-actions - Dialog action group.
- * @csspart dialog-confirm - Commits pending dialog selection and closes the dialog.
+ * @csspart dialog-actions - Confirmation action group of a multiple combobox's dialog.
+ * @csspart dialog-confirm - Commits a multiple combobox's pending selection and closes the dialog.
  * @csspart dialog-cancel - Discards pending dialog selection and closes the dialog.
  *
  * @attr allow-create - When present, shows a "Create 'X'" option for unmatched input.
@@ -412,7 +412,8 @@ export class RCCombobox extends RCSelect {
 
     super._handleListboxChange(e);
 
-    if (!this.multiple && this._activePopupMode === 'popover') {
+    // A single pick has closed the popup.
+    if (!this.multiple && !this.open) {
       this._syncInputToSelection();
     } else {
       this._filterText = '';
@@ -431,7 +432,7 @@ export class RCCombobox extends RCSelect {
       return;
     }
 
-    if (this._activePopupMode === 'dialog') {
+    if (this.multiple && this._activePopupMode === 'dialog') {
       const option = { value: text, label: text, created: true as const };
 
       this._preDialogOptions ??= [...this._options];
@@ -439,10 +440,6 @@ export class RCCombobox extends RCSelect {
       this._syncOptions([...this._preDialogOptions, ...this._provisionalOptions.values()]);
 
       const next = new Set(this._pendingSelectedValues ?? this._selectedValues);
-
-      if (!this.multiple) {
-        next.clear();
-      }
 
       next.add(text);
       this._pendingSelectedValues = next;
@@ -488,8 +485,9 @@ export class RCCombobox extends RCSelect {
     }
 
     this._applySelection([text], true);
-    this._syncInputToSelection();
     this.closePopup(true);
+    // Closing the dialog clears the filter text, so show the selection afterwards.
+    this._syncInputToSelection();
     this._dispatchChange();
   }
 
@@ -572,18 +570,6 @@ export class RCCombobox extends RCSelect {
         $target?.dispatchEvent(
           new PointerEvent('pointerdown', { bubbles: true, cancelable: true }),
         );
-
-        // A single select's dialog commits the picked option, as Done does. Creating an
-        // option finishes asynchronously and keeps the dialog open.
-        if (
-          $target &&
-          !this.multiple &&
-          this.open &&
-          this._activePopupMode === 'dialog' &&
-          !$target.matches('[part~="create-option"]')
-        ) {
-          this._commitDialogSelection();
-        }
 
         break;
       }
@@ -771,6 +757,7 @@ export class RCCombobox extends RCSelect {
         @pointerdown=${this._onListboxPointer}
         @pointerup=${this._onListboxPointer}
         @click=${this._onListboxPointer}
+        @touchend=${this._onListboxTouchEnd}
         @rc-listbox-change=${this._handleListboxChange}
       ></rc-listbox>
     `;
@@ -828,7 +815,8 @@ export class RCCombobox extends RCSelect {
                 The opener holds the toggle, so it keeps a tap target when the text is empty. -->
               <div part="anchor" class="dialog-anchor" @click=${this._handleDialogAnchorClick}>
                 <div class="value">
-                  ${this._renderChips()} ${opener(
+                  ${this._renderChips()}
+                  ${opener(
                     'input',
                     html`<span class="opener-text" aria-hidden=${this._triggerTextHidden}
                         >${this._displayLabel}</span
@@ -918,6 +906,7 @@ export class RCCombobox extends RCSelect {
         @pointerdown=${this._onListboxPointer}
         @pointerup=${this._onListboxPointer}
         @click=${this._onListboxPointer}
+        @touchend=${this._onListboxTouchEnd}
         @rc-listbox-change=${this._handleListboxChange}
       ></rc-listbox>
 
