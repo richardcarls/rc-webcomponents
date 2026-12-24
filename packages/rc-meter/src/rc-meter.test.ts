@@ -654,3 +654,85 @@ for (const [region, value] of [
     await expectNoA11yViolations(screen.container);
   });
 }
+
+describe('level words', () => {
+  async function setup(meter: string, host = 'display="inline-end" value-text="60 of 100"') {
+    const screen = render(html`<div data-testid="root"></div>`);
+
+    screen.getByTestId('root').element().innerHTML =
+      `<p id="status">Close to the cap</p><rc-meter ${host}>` +
+      `<meter aria-label="Quota" max="100" optimum="0" ${meter}></meter></rc-meter>`;
+
+    const $host = screen.container.querySelector('rc-meter')!;
+
+    await $host.updateComplete;
+
+    return { $host, $meter: $host.querySelector('meter')! };
+  }
+
+  test('shows and announces the region, and follows the value', async () => {
+    const { $host, $meter } = await setup('value="60" low="50" high="80"');
+
+    expect(part($host, 'value-display')?.innerText.trim()).toBe('60 of 100, Fair');
+    expect($meter).toHaveAccessibleDescription('Fair');
+    expect($meter.getAttribute('aria-valuetext')).toBe('60 of 100');
+
+    $meter.value = 90;
+    await vi.waitFor(() => expect($meter).toHaveAccessibleDescription('Poor'));
+    expect(part($host, 'level')?.textContent).toBe('Poor');
+
+    $host.messages = { poor: 'Over limit', optimum: '' };
+    await $host.updateComplete;
+    expect($meter).toHaveAccessibleDescription('Over limit');
+    expect(part($host, 'level')?.textContent).toBe('Over limit');
+
+    $meter.value = 10;
+    await vi.waitFor(() => expect($meter.hasAttribute('aria-description')).toBe(false));
+    expect(part($host, 'level')).toBeNull();
+    expect(part($host, 'value-display')?.innerText.trim()).toBe('60 of 100');
+  });
+
+  test('announces the region without a value display', async () => {
+    const { $host, $meter } = await setup('value="60" low="50"', '');
+
+    expect(part($host, 'level')).toBeNull();
+    expect($meter).toHaveAccessibleDescription('Fair');
+  });
+
+  test('says nothing when the meter declares no levels', async () => {
+    const { $host, $meter } = await setup('value="60"');
+
+    expect(part($host, 'level')).toBeNull();
+    expect($meter.hasAttribute('aria-description')).toBe(false);
+
+    $meter.setAttribute('high', '50');
+    await vi.waitFor(() => expect($meter).toHaveAccessibleDescription('Fair'));
+  });
+
+  test('leaves the description to the author', async () => {
+    const { $host, $meter } = await setup('value="60" low="50" high="80" aria-description="Mine"');
+
+    expect($meter.getAttribute('aria-description')).toBe('Mine');
+    expect(part($host, 'level')?.textContent).toBe('Fair');
+
+    $meter.removeAttribute('aria-description');
+    await vi.waitFor(() => expect($meter).toHaveAccessibleDescription('Fair'));
+
+    $meter.setAttribute('aria-describedby', 'status');
+    await vi.waitFor(() => expect($meter.hasAttribute('aria-description')).toBe(false));
+    expect($meter).toHaveAccessibleDescription('Close to the cap');
+  });
+
+  test('takes its description back from a replaced meter', async () => {
+    const { $host, $meter } = await setup('value="60" low="50" high="80"');
+    const $next = $meter.cloneNode() as HTMLMeterElement;
+
+    $next.removeAttribute('aria-description');
+    $next.value = 90;
+    $meter.replaceWith($next);
+
+    await vi.waitFor(() => expect($next).toHaveAccessibleDescription('Poor'));
+    expect($meter.hasAttribute('aria-description')).toBe(false);
+    expect($host.region).toBe('poor');
+  });
+});

@@ -48,14 +48,12 @@ work before JavaScript loads, when the browser draws its own meter.
     high="1600"
     optimum="0"
     aria-valuetext="1,240 of 2,000"
-    aria-describedby="requests-status"
   ></meter>
   <datalist>
     <option value="1000" label="50%"></option>
     <option value="1600" label="80%"></option>
   </datalist>
 </rc-meter>
-<p id="requests-status">Above the warning threshold.</p>
 ```
 
 ## Live demo
@@ -96,9 +94,9 @@ native child. Host `value-text` overrides it while set and also supplies the def
 track, fill, marks, and value display are decorative (`aria-hidden`). The meter takes no focus
 and has no keyboard interaction.
 
-Pair region color with a visible status. Point the native meter's `aria-describedby` at that
-status or include the threshold meaning in its accessible value text. Use `rc-progress` for task
-completion.
+Color alone doesn't tell people the level, so a meter with `low` or `high` also says it in a
+[word](#level-words). TalkBack in Firefox for Android skips every `<meter>`, enhanced or not. Repeat
+an important reading in ordinary text near the meter. Use `rc-progress` for task completion.
 
 ## Regions
 
@@ -121,6 +119,23 @@ Where the browser supports custom states, the host also matches `:state(optimum)
 `:state(suboptimal)`, or `:state(poor)`. The color tokens work in every supported browser, so
 prefer them for theming.
 
+### Level words
+
+A meter with a `low` or `high` attribute shows a word for its region after the reading, such as
+“1,240 of 2,000, Fair”, when `display` is set. Assistive technology gets the same word through
+`aria-description` on the native child, with or without `display`. Browsers without
+`aria-description` still show the visible word.
+
+The words are “Good” (`optimum`), “Fair” (`suboptimal`), and “Poor” (`poor`). Set `messages` to say
+what a level means in your app. An empty string shows and announces nothing for that region.
+
+```js
+meter.messages = { optimum: '', suboptimal: 'Near limit', poor: 'Over limit' };
+```
+
+To announce your own status instead, set `aria-describedby` or `aria-description` on the native
+child. The visible word stays. Style it with the `level` part.
+
 ## Marks
 
 A direct-child `<datalist>` of `<option>` elements draws threshold marks across the track, with
@@ -134,8 +149,7 @@ percentages. A `<datalist>` renders nothing before upgrade.
 ## Forced colors
 
 In forced-colors mode the fill uses `Highlight`, the track gets a `CanvasText` border, and marks
-use `CanvasText`. All regions look the same there, which is one more reason to state the
-meaning in text.
+use `CanvasText`. All regions look the same there, so the level word tells them apart.
 
 ## API
 
