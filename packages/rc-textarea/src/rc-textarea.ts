@@ -680,6 +680,7 @@ export class RCTextarea extends LitElement {
     this._resizeObserver?.disconnect();
     this._textareaAttributeObserver?.disconnect();
     this._$textareaRef?.deref()?.removeEventListener('invalid', this._onTextareaInvalid);
+    this._$textareaRef?.deref()?.removeEventListener('focus', this._onTextareaFocus);
 
     if (this._rafHandle !== null) {
       cancelAnimationFrame(this._rafHandle);
@@ -732,6 +733,10 @@ export class RCTextarea extends LitElement {
   }
 
   private _observeTextarea($textarea: HTMLTextAreaElement): void {
+    // Disconnecting removes these, so a reconnect adds them again.
+    $textarea.addEventListener('invalid', this._onTextareaInvalid);
+    $textarea.addEventListener('focus', this._onTextareaFocus);
+
     this._textareaAttributeObserver ??= new MutationObserver((records) => {
       this._syncReadOnly();
       this._syncContentAttributes();
@@ -916,6 +921,7 @@ export class RCTextarea extends LitElement {
   ): void {
     if ($previousTextarea && $previousTextarea !== $textarea) {
       $previousTextarea.removeEventListener('invalid', this._onTextareaInvalid);
+      $previousTextarea.removeEventListener('focus', this._onTextareaFocus);
     }
 
     this._textareaAttributeObserver?.disconnect();
@@ -950,9 +956,6 @@ export class RCTextarea extends LitElement {
       $textarea.value = this._value;
     }
 
-    // Wire up form validation feedback
-    $textarea.addEventListener('invalid', this._onTextareaInvalid);
-
     this._observeTextarea($textarea);
     this._syncReadOnly();
     this._syncContentAttributes();
@@ -986,6 +989,14 @@ export class RCTextarea extends LitElement {
     $textarea.setAttribute('aria-hidden', 'true');
     $textarea.tabIndex = -1;
   }
+
+  /**
+   * Passes on focus the native textarea gets from a failed submit, a label or a script. It is
+   * hidden, so text typed there would be lost.
+   */
+  protected _onTextareaFocus = (): void => {
+    this._$editor?.focus();
+  };
 
   protected _onTextareaInvalid = (): void => {
     if (this._$editor) {

@@ -221,7 +221,7 @@ editor.addEventListener('rc-textarea-change', (e) => {
 The editor is a `role="textbox"` with `aria-multiline="true"`. It takes its accessible name from
 the native textarea's `aria-label`, else the text of the textarea's labels. It follows the
 textarea's `required` attribute through `aria-required`, and an empty editor reads as empty.
-A failed submit marks the editor with `aria-invalid` until its value is valid again.
+A failed submit moves focus to the editor and marks it with `aria-invalid` until its value is valid again.
 
 | Key                               | Behavior                                                    |
 | --------------------------------- | ----------------------------------------------------------- |
