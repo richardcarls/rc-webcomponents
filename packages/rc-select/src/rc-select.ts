@@ -564,6 +564,13 @@ export class RCSelect extends LitElement {
     return key.repeat || (key.key !== 'Enter' && key.key !== ' ');
   }
 
+  /** The native select while the browser may focus it to report it as invalid. */
+  private _reportedSelect: {
+    $select: HTMLSelectElement;
+    $slot: HTMLSlotElement;
+    tabindex: string | null;
+  } | null = null;
+
   /** True from a `_refocusTrigger()` blur until the trigger has focus again. */
   protected _refocusingTrigger = false;
 
@@ -586,6 +593,7 @@ export class RCSelect extends LitElement {
   override connectedCallback() {
     super.connectedCallback();
 
+    this.addEventListener('focusout', this._onReportFocusOut);
     document.addEventListener('click', this._onDocClick, { capture: true });
     document.addEventListener('keydown', this._onDocKeyDown, { capture: true });
     this._pointerQuery = window.matchMedia(TOUCH_POINTER_QUERY);
@@ -620,6 +628,8 @@ export class RCSelect extends LitElement {
 
     this._mutationObserver?.disconnect();
     this._labelObserver?.disconnect();
+    this.removeEventListener('focusout', this._onReportFocusOut);
+    this._hideReportedSelect();
     this._syncFormListeners(null);
     this._announcer.dispose();
   }
@@ -993,6 +1003,80 @@ export class RCSelect extends LitElement {
     }
   };
 
+  /**
+   * Lets the browser report the hidden select. After `invalid`, a failed submit focuses the first
+   * invalid control and shows a message there, but skips one that can't take focus: the form
+   * would stay put with no explanation. The select stays out of the tab order meanwhile.
+   *
+   * A `multiple` select is disabled by the picker guard; see `_handleFormSubmit`.
+   */
+  protected _onNativeSelectInvalid = (): void => {
+    const $select = this._$selectRef?.deref();
+    const $slot = $select?.assignedSlot;
+
+    if (
+      !$select ||
+      !$slot ||
+      this._presentedPopupMode === 'native' ||
+      this._pickerGuardActive ||
+      this._reportedSelect
+    ) {
+      return;
+    }
+
+    this._reportedSelect = { $select, $slot, tabindex: $select.getAttribute('tabindex') };
+    $slot.classList.add('reporting');
+    $slot.setAttribute('aria-hidden', 'true');
+    $select.tabIndex = -1;
+
+    // checkValidity() and a canceled event never move focus here.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (!this.matches(':focus-within')) {
+          this._hideReportedSelect();
+        }
+      }),
+    );
+  };
+
+  /** Passes focus from the reported select to the trigger, without opening a combobox list. */
+  protected _onNativeSelectFocus = (): void => {
+    if (!this._reportedSelect) {
+      return;
+    }
+
+    this._refocusingTrigger = true;
+    this.focus();
+    this._refocusingTrigger = false;
+  };
+
+  /** The browser's message needs the select rendered until focus leaves the control. */
+  private readonly _onReportFocusOut = (event: FocusEvent): void => {
+    const $next = event.relatedTarget;
+
+    if (!($next instanceof Node && (this.contains($next) || this.renderRoot.contains($next)))) {
+      this._hideReportedSelect();
+    }
+  };
+
+  private _hideReportedSelect($only?: HTMLSelectElement): void {
+    const reported = this._reportedSelect;
+
+    if (!reported || ($only && reported.$select !== $only)) {
+      return;
+    }
+
+    this._reportedSelect = null;
+    reported.$slot.classList.remove('reporting');
+    reported.$slot.removeAttribute('aria-hidden');
+
+    if (reported.tabindex === null) {
+      reported.$select.removeAttribute('tabindex');
+    } else {
+      reported.$select.setAttribute('tabindex', reported.tabindex);
+    }
+  }
+
   /** In native mode the select is the control, so mirror the user's changes to it. */
   protected _onNativeSelectChange = (): void => {
     if (this._presentedPopupMode !== 'native') {
@@ -1279,6 +1363,9 @@ export class RCSelect extends LitElement {
     if ($previous) {
       $previous.removeEventListener('click', this._onNativeSelectClick);
       $previous.removeEventListener('change', this._onNativeSelectChange);
+      $previous.removeEventListener('invalid', this._onNativeSelectInvalid);
+      $previous.removeEventListener('focus', this._onNativeSelectFocus);
+      this._hideReportedSelect($previous);
 
       if (this._pickerGuardActive) {
         $previous.disabled = this._pickerGuardConsumerDisabled;
@@ -1296,6 +1383,8 @@ export class RCSelect extends LitElement {
 
     $select.addEventListener('click', this._onNativeSelectClick);
     $select.addEventListener('change', this._onNativeSelectChange);
+    $select.addEventListener('invalid', this._onNativeSelectInvalid);
+    $select.addEventListener('focus', this._onNativeSelectFocus);
 
     // Defer all DOM reads/mutations so this handler is instantaneous when
     // slotchange fires synchronously inside a framework reactive update pass
