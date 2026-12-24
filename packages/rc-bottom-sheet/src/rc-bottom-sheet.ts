@@ -160,6 +160,19 @@ const LIGHT_DOM_CSS = cssText`
     outline-offset: -0.25rem;
   }
 
+  /* The keyboard grip of a sheet without a handle shows only while focused. */
+  rc-bottom-sheet > dialog > [data-rc-resize-corner]:focus-visible {
+    outline: auto;
+  }
+
+  rc-bottom-sheet > dialog > [data-rc-resize-corner]:focus-visible::before {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border-radius: var(--rc-bottom-sheet-handle-radius, 999px);
+    background: var(--rc-bottom-sheet-handle-color, GrayText);
+  }
+
   /*
    * Opacity only, deliberately not a slide transform: several tests (and a
    * consumer's own layout code) read getBoundingClientRect() immediately
@@ -894,7 +907,7 @@ export class RCBottomSheet extends RCDialog {
     }
 
     // An in-flight animation wins over inline geometry in the cascade. Pin
-    // its current visual box before cancelling so the constrained target can
+    // its current visual box before canceling so the constrained target can
     // be measured without jumping back to the prior snap point.
     this._activeSnapAnimation?.cancel();
     this._activeSnapAnimation = null;
@@ -924,7 +937,7 @@ export class RCBottomSheet extends RCDialog {
     behavior: 'animated' | 'instant',
     onSettled: () => void,
   ): void {
-    // Measure before cancelling any in-flight animation. `_snapToIndex()`
+    // Measure before canceling any in-flight animation. `_snapToIndex()`
     // normally docks and cancels first, while this ordering also keeps direct
     // calls robust if applying a snap is refactored later.
     const fromHeight = localHeight($dialog);
