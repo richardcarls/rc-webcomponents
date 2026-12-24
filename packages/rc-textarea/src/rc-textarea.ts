@@ -735,6 +735,7 @@ export class RCTextarea extends LitElement {
     this._textareaAttributeObserver ??= new MutationObserver((records) => {
       this._syncReadOnly();
       this._syncContentAttributes();
+      this._clearInvalid();
 
       if (
         records.some((record) => record.attributeName === 'lang' || record.attributeName === 'dir')
@@ -2337,6 +2338,16 @@ export class RCTextarea extends LitElement {
       if (fromUser) {
         $textarea.dispatchEvent(new InputEvent('input', { bubbles: true }));
       }
+
+      // After the event, whose listeners can call setCustomValidity().
+      this._clearInvalid();
+    }
+  }
+
+  /** Drops the mark left by a failed submit once the native textarea is valid again. */
+  private _clearInvalid(): void {
+    if (this._$textareaRef?.deref()?.validity.valid ?? true) {
+      this._$editor?.removeAttribute('aria-invalid');
     }
   }
 

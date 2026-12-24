@@ -1992,6 +1992,61 @@ test('mirrors the native required state as aria-required', async () => {
   await vi.waitFor(() => expect($editor.getAttribute('aria-required')).toBe('true'));
 });
 
+test('stays marked invalid after a failed submit only until the value is valid', async () => {
+  const host = await renderTextarea(html`
+    <rc-textarea data-testid="host">
+      <textarea aria-label="Notes" required></textarea>
+    </rc-textarea>
+  `);
+  const $editor = getEditor(host);
+  const $textarea = getSlottedTextarea(host);
+
+  await waitRender();
+  expect($editor.hasAttribute('aria-invalid')).toBe(false);
+
+  $textarea.checkValidity();
+  expect($editor.getAttribute('aria-invalid')).toBe('true');
+
+  await userEvent.click($editor);
+  await userEvent.keyboard('a');
+  expect($editor.hasAttribute('aria-invalid')).toBe(false);
+
+  // Emptying the field again waits for the next submit, as native controls do.
+  await userEvent.keyboard('{Backspace}');
+  await waitRender();
+  expect($editor.hasAttribute('aria-invalid')).toBe(false);
+
+  $textarea.checkValidity();
+  host.value = 'From the app';
+  expect($editor.hasAttribute('aria-invalid')).toBe(false);
+
+  host.value = '';
+  $textarea.checkValidity();
+  $textarea.required = false;
+  await vi.waitFor(() => expect($editor.hasAttribute('aria-invalid')).toBe(false));
+});
+
+test('a custom error keeps the invalid mark until an input listener clears it', async () => {
+  const host = await renderTextarea();
+  const $editor = getEditor(host);
+  const $textarea = getSlottedTextarea(host);
+
+  await waitRender();
+  $textarea.setCustomValidity('Too short');
+  $textarea.checkValidity();
+
+  $textarea.addEventListener('input', () => {
+    $textarea.setCustomValidity($textarea.value.length < 2 ? 'Too short' : '');
+  });
+
+  await userEvent.click($editor);
+  await userEvent.keyboard('a');
+  expect($editor.getAttribute('aria-invalid')).toBe('true');
+
+  await userEvent.keyboard('b');
+  expect($editor.hasAttribute('aria-invalid')).toBe(false);
+});
+
 test('hides the caret line of an empty editor from screen readers until text arrives', async () => {
   const host = await renderTextarea();
   const $editor = getEditor(host);
