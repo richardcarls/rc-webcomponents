@@ -1,4 +1,4 @@
-import { LitElement, html } from 'lit';
+import { LitElement, html, nothing } from 'lit';
 import type { PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 
@@ -203,9 +203,11 @@ export class RCSnackbar extends LitElement {
     return html`
       <div part="surface" role="status" aria-live="polite" aria-atomic="true">
         <span part="message">${this.message}</span>
-        <button part="action" type="button" @click=${this._handleAction}>
-          ${this.actionLabel}
-        </button>
+        ${this.actionLabel
+          ? html`<button part="action" type="button" @click=${this._handleAction}>
+              ${this.actionLabel}
+            </button>`
+          : nothing}
       </div>
     `;
   }

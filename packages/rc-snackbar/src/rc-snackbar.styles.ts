@@ -88,7 +88,7 @@ export const snackbarStyles = css`
 
   [part='action'] {
     flex: 0 0 auto;
-    display: none;
+    display: inline-flex;
     border: var(--rc-snackbar-action-border, revert);
     border-radius: var(--rc-snackbar-action-radius, revert);
     padding-block: var(--rc-snackbar-action-padding-block, revert);
@@ -96,10 +96,6 @@ export const snackbarStyles = css`
     background: var(--rc-snackbar-action-bg, revert);
     color: var(--rc-snackbar-action-color, revert);
     font: var(--rc-snackbar-action-font, revert);
-  }
-
-  :host([action-label]) [part='action'] {
-    display: inline-flex;
   }
 
   [part='action']:focus-visible {
