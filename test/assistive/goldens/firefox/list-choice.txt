@@ -1,0 +1,2 @@
+Tab~             Apple, option, 1 of 2, In list box Fruit, 2 items
+ArrowDown        selected, Banana, option, 2 of 2

@@ -1,0 +1,5 @@
+swipe:right~     checked, Medium, Radio button
+swipe:right~     not checked, Large, Radio button
+double-tap       checked | checked, Large, Radio button | not checked
+swipe:right~     Send, Button, Out of Text size
+double-tap       Send, Button

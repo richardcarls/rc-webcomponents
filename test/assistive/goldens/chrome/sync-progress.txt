@@ -1,0 +1,3 @@
+swipe:right~     4 of 10 recipes, Sync progress, progress indicator
+swipe:right~     Done, button
+double-tap       Done, button | read

@@ -1,2 +1,2 @@
-Tab~             Save draft. button
+Tab~             Save draft, button
 Enter            Draft saved

@@ -1,0 +1,2 @@
+Alt+ArrowRight~  Save changes, Button
+Alt+Enter        Save changes, Button

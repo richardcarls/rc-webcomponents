@@ -1,0 +1,3 @@
+Alt+ArrowRight~  not checked, Notifications, Check box
+Alt+Enter        checked | checked, Notifications, Check box
+Alt+Enter        not checked
