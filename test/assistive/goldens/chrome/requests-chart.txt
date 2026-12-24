@@ -1,4 +1,4 @@
-swipe:right~     Daily requests. Use the arrow keys to read each bar., bar chart
+swipe:right~     Daily requests, bar chart
 swipe:right~     Monday, row header, Column 1
 swipe:right~     1,669, Column 2
 swipe:right~     Tuesday, row header, Column 1
