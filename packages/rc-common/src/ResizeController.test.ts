@@ -1,5 +1,5 @@
 import { html, type ReactiveControllerHost } from 'lit';
-import { expect, test, vi } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { render } from 'vitest-browser-lit';
 
 import { registerMessages } from './messages.js';
@@ -149,6 +149,70 @@ async function mountInWrapper({
 
   return { wrapper, target, handle, ctl };
 }
+
+test.each([
+  { origin: 'top', direction: 'vertical', key: 'ArrowUp' },
+  { origin: 'left', direction: 'horizontal', key: 'ArrowLeft' },
+  { origin: 'top-left', direction: 'both', key: 'ArrowUp' },
+] as const)('puts the grip at its $origin origin and resizes from there', async (options) => {
+  const { origin, direction, key } = options;
+  const screen = render(html`
+    <div
+      data-testid="target"
+      style="position: fixed; top: 150px; left: 150px; width: 200px; height: 100px;"
+    ></div>
+  `);
+  const $target = (await screen.getByTestId('target').element()) as HTMLElement;
+  const ctl = new ResizeController(createHost(), { target: $target, direction, origin });
+
+  ctl.hostConnected();
+  onTestFinished(() => ctl.dispose());
+
+  const $grip = getGrip($target);
+  const box = $target.getBoundingClientRect();
+  const grip = $grip.getBoundingClientRect();
+
+  if (origin.includes('top')) {
+    expect(grip.top).toBeCloseTo(box.top, 0);
+  } else {
+    expect(grip.top + grip.height / 2).toBeCloseTo(box.top + box.height / 2, 0);
+  }
+
+  if (origin.includes('left')) {
+    expect(grip.left).toBeCloseTo(box.left, 0);
+  } else {
+    expect(grip.left + grip.width / 2).toBeCloseTo(box.left + box.width / 2, 0);
+  }
+
+  $grip.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+
+  const after = $target.getBoundingClientRect();
+
+  expect(after.width + after.height).toBeGreaterThan(box.width + box.height);
+  expect(after.right).toBeCloseTo(box.right, 0);
+  expect(after.bottom).toBeCloseTo(box.bottom, 0);
+});
+
+test('keeps the grip after content added later, but not while it has focus', async () => {
+  const screen = render(html`
+    <div data-testid="target" style="width: 200px; height: 100px"><button>First</button></div>
+  `);
+  const $target = (await screen.getByTestId('target').element()) as HTMLElement;
+  const ctl = new ResizeController(createHost(), { target: $target, direction: 'both' });
+
+  ctl.hostConnected();
+  onTestFinished(() => ctl.dispose());
+
+  const $grip = getGrip($target);
+
+  $target.append(document.createElement('button'));
+  await vi.waitFor(() => expect($target.lastElementChild).toBe($grip));
+
+  $grip.focus();
+  $target.append(document.createElement('button'));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(document.activeElement).toBe($grip);
+});
 
 function getGrip(target: HTMLElement): HTMLElement {
   const grip = target.querySelector<HTMLElement>('[data-rc-resize-corner]');

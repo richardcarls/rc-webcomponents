@@ -415,6 +415,36 @@ test('gives an un-themed drag handle a large target around the centered visual i
   $host.close();
 });
 
+test('a sheet without a handle shows a keyboard grip at its top edge, last in tab order', async () => {
+  const screen = renderSheet();
+  const $host = (await screen.getByTestId('host').element()) as RCBottomSheet;
+  const $dialog = $host.querySelector('dialog')!;
+
+  $host.showModal();
+  await waitForTransitionTo($dialog, 'opacity', '1');
+  await vi.waitFor(() => expect($dialog.querySelector('[data-rc-resize-corner]')).not.toBeNull());
+
+  const $grip = $dialog.querySelector<HTMLElement>('[data-rc-resize-corner]')!;
+  const indicator = () => getComputedStyle($grip, '::before').content;
+
+  expect(indicator()).toBe('none');
+  $dialog.querySelector<HTMLElement>('button[value="done"]')!.focus();
+  await userEvent.tab();
+  expect(document.activeElement).toBe($grip);
+  expect(indicator()).toBe('""');
+
+  const box = $dialog.getBoundingClientRect();
+  const grip = $grip.getBoundingClientRect();
+
+  expect(grip.top - box.top).toBeLessThan(4);
+  expect(grip.left + grip.width / 2).toBeCloseTo(box.left + box.width / 2, 0);
+
+  await userEvent.keyboard('{ArrowUp}');
+  expect($dialog.getBoundingClientRect().height).toBeGreaterThan(box.height);
+  expect($dialog.getBoundingClientRect().bottom).toBeCloseTo(box.bottom, 0);
+  await expectNoA11yViolations($host);
+});
+
 test('rc-bottom-sheet has no automated accessibility violations while open', async () => {
   const screen = renderSheet();
   const $host = (await screen.getByTestId('host').element()) as RCBottomSheet;
@@ -826,7 +856,9 @@ test('a persistent sheet is an open <dialog> only while expanded, and a close re
 
     // A native close request, as from the back button, collapses the sheet.
     $dialog.close();
-    await vi.waitFor(() => expect(snapSpy.mock.calls.at(-1)?.[0].detail.trigger).toBe('close-request'));
+    await vi.waitFor(() =>
+      expect(snapSpy.mock.calls.at(-1)?.[0].detail.trigger).toBe('close-request'),
+    );
     await vi.waitFor(() => expect(Math.round($dialog.getBoundingClientRect().height)).toBe(120));
 
     expect($host.open).toBe(true);
@@ -883,10 +915,12 @@ test('requestClose() collapses a persistent sheet, while close() hides it', asyn
 
     $host.requestClose();
 
-    await vi.waitFor(() => expect(snapSpy.mock.calls.at(-1)?.[0].detail).toMatchObject({
-      index: 0,
-      trigger: 'close-request',
-    }));
+    await vi.waitFor(() =>
+      expect(snapSpy.mock.calls.at(-1)?.[0].detail).toMatchObject({
+        index: 0,
+        trigger: 'close-request',
+      }),
+    );
 
     expect($host.open).toBe(true);
     expect($dialog.open).toBe(false);
@@ -943,7 +977,10 @@ test('a canceled swipe dismiss returns a persistent sheet to its snap point', as
     const start = $dialog.getBoundingClientRect();
 
     firePointerEvent($handle, 'pointerdown', { clientX: start.left + 20, clientY: start.top });
-    firePointerEvent($handle, 'pointermove', { clientX: start.left + 20, clientY: start.top + 120 });
+    firePointerEvent($handle, 'pointermove', {
+      clientX: start.left + 20,
+      clientY: start.top + 120,
+    });
     firePointerEvent($handle, 'pointerup', { clientX: start.left + 20, clientY: start.top + 120 });
 
     await vi.waitFor(() => expect(Math.round($dialog.getBoundingClientRect().height)).toBe(320));

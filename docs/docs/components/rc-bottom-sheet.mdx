@@ -44,11 +44,7 @@ dialog must have `aria-labelledby` or `aria-label`.
 ```html
 <rc-bottom-sheet id="filters" snap-points="40dvh 70dvh 100dvh">
   <dialog aria-label="Filter projects">
-    <button
-      type="button"
-      data-rc-bottom-sheet-handle
-      aria-label="Resize sheet"
-    ></button>
+    <button type="button" data-rc-bottom-sheet-handle aria-label="Resize sheet"></button>
     <button value="done" formmethod="dialog">Done</button>
   </dialog>
 </rc-bottom-sheet>
@@ -152,6 +148,12 @@ so its 48 pixel target reaches the sheet's top edge.
 
 `rc-dialog` supplies keyboard resizing for the authored handle, so pointer
 dragging is not the only way to resize the sheet.
+
+A sheet without a handle gets a small grip at its top edge, named “Resize”. It comes last in the
+dialog's tab order, shows only while focused from the keyboard, and takes the arrow keys. Screen
+readers find it too. With `snap-points`, small arrow-key steps settle back to the nearest point, so
+add a handle to those sheets: Enter and Space on it move between points. Translate its name with [registered text](../guide/localization.mdx) under
+`resize`. Set `resize="none"` for a sheet that shouldn't resize.
 
 | Key (on the handle) | Action                                                                                    |
 | ------------------- | ----------------------------------------------------------------------------------------- |
