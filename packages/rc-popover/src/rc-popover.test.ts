@@ -1,6 +1,7 @@
 import { html } from 'lit';
 import { expect, test, vi } from 'vitest';
 import { render } from 'vitest-browser-lit';
+import { userEvent } from 'vitest/browser';
 
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
 import { withFakeCloseWatcher } from '../../../test-helpers/close-watcher.js';
@@ -123,6 +124,83 @@ test('a close request such as Android Back closes the panel and returns focus', 
     expect(watchers).toHaveLength(2);
     expect(watchers[1].destroyed).toBe(true);
   });
+});
+
+test('Android Back refocuses a trigger that kept focus, so a screen reader returns to it', async () => {
+  await withFakeCloseWatcher(async (watchers) => {
+    const { host, trigger } = await setup();
+    const events: string[] = [];
+
+    host.openOnFocus = true;
+    trigger.focus();
+    await vi.waitFor(() => expect(host.open).toBe(true));
+
+    for (const type of ['blur', 'focus']) {
+      trigger.addEventListener(type, () => events.push(type));
+    }
+
+    watchers[0].onclose?.();
+    expect(host.open).toBe(false);
+
+    await vi.waitFor(() => expect(events).toEqual(['blur', 'focus']));
+    await host.updateComplete;
+
+    // The returning focus doesn't open the panel again.
+    expect(document.activeElement).toBe(trigger);
+    expect(host.open).toBe(false);
+  });
+});
+
+test('Android Back focuses the trigger when nothing has focus', async () => {
+  await withFakeCloseWatcher(async (watchers) => {
+    const { host, trigger } = await setup();
+
+    host.openOnFocus = true;
+    trigger.click();
+    await host.updateComplete;
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+
+    watchers[0].onclose?.();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(document.activeElement).toBe(trigger);
+    expect(host.open).toBe(false);
+  });
+});
+
+test('Android Back leaves focus that is elsewhere on the page', async () => {
+  await withFakeCloseWatcher(async (watchers) => {
+    const { host, trigger } = await setup();
+    const $other = document.createElement('input');
+
+    document.body.append($other);
+    trigger.click();
+    await host.updateComplete;
+    $other.focus();
+    watchers[0].onclose?.();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(host.open).toBe(false);
+    expect(document.activeElement).toBe($other);
+    $other.remove();
+  });
+});
+
+test('Escape leaves focus on the trigger without a refocus', async () => {
+  const { host, trigger } = await setup();
+  const blur = vi.fn();
+
+  trigger.focus();
+  trigger.click();
+  await host.updateComplete;
+  trigger.addEventListener('blur', blur);
+  await userEvent.keyboard('{Escape}');
+  await new Promise((resolve) => setTimeout(resolve, 100));
+
+  expect(host.open).toBe(false);
+  expect(document.activeElement).toBe(trigger);
+  expect(blur).not.toHaveBeenCalled();
 });
 
 test('rejected native opening falls back and an outside pointer dismisses', async () => {

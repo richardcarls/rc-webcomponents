@@ -9,6 +9,7 @@ import {
   defineLightDomBaseStyles,
   MorphRecoveryController,
   rcToken,
+  refocusForReader,
 } from '@rcarls/rc-common';
 
 import popoverStyles from './rc-popover.styles.js';
@@ -210,6 +211,7 @@ export class RCPopover extends LitElement {
   private _focusWithin = false;
   private _pinnedByClick = false;
   private _dismissedUntilLeave = false;
+  private _refocusingTrigger = false;
 
   private readonly _anchor = new AnchorController(this, {
     anchor: () => this._$trigger,
@@ -221,7 +223,7 @@ export class RCPopover extends LitElement {
 
   private readonly _popover = new PopoverController(this, {
     element: () => this._$content,
-    onCloseRequest: () => this._dismiss(),
+    onCloseRequest: () => this._handleCloseRequest(),
   });
 
   override connectedCallback(): void {
@@ -521,7 +523,7 @@ export class RCPopover extends LitElement {
   };
 
   private _onFocusIn = (event: FocusEvent): void => {
-    if (!this.openOnFocus || !this._inside(event)) {
+    if (this._refocusingTrigger || !this.openOnFocus || !this._inside(event)) {
       return;
     }
 
@@ -530,7 +532,7 @@ export class RCPopover extends LitElement {
   };
 
   private _onFocusOut = (event: FocusEvent): void => {
-    if (!this.openOnFocus || !this._inside(event)) {
+    if (this._refocusingTrigger || !this.openOnFocus || !this._inside(event)) {
       return;
     }
 
@@ -573,6 +575,41 @@ export class RCPopover extends LitElement {
       this._dismiss();
     }
   };
+
+  /**
+   * Closes for Android Back. A screen reader user can press it while reading the panel, which
+   * either leaves focus on the trigger or, once TalkBack reaches plain text, clears it. Focus
+   * moves to the trigger so the reader follows, instead of losing its place.
+   */
+  private _handleCloseRequest(): void {
+    const $trigger = this._$trigger;
+    const { activeElement, body } = this.ownerDocument;
+    const nothingFocused = !activeElement || activeElement === body;
+    const triggerFocused = $trigger?.matches(':focus');
+
+    this._dismiss();
+
+    if (!$trigger || this.open || !(nothingFocused || triggerFocused)) {
+      return;
+    }
+
+    // The focus events must not open a panel that opens on focus.
+    this._refocusingTrigger = true;
+
+    if (nothingFocused) {
+      $trigger.focus({ preventScroll: true });
+      this._refocusingTrigger = false;
+
+      return;
+    }
+
+    refocusForReader($trigger, {
+      allowed: () => this.isConnected && !this.open,
+      settled: () => {
+        this._refocusingTrigger = false;
+      },
+    });
+  }
 
   /** Closes for Escape or a close request, and returns focus from the panel to the trigger. */
   private _dismiss(): void {

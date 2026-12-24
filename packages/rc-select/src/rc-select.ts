@@ -15,6 +15,7 @@ import {
   NativeChildController,
   nativeLabelText,
   numberFormat,
+  refocusForReader,
   resolveFlow,
   warnMissingDirectChild,
 } from '@rcarls/rc-common';
@@ -2116,34 +2117,27 @@ export class RCSelect extends LitElement {
   }
 
   /** Toggles the popup open or closed on trigger click. */
-  /**
-   * TalkBack follows focus changes. The trigger kept focus while an option was tapped, so when the
-   * list hides, TalkBack's focus falls to a container. A blur, then focus two frames later, gives it
-   * a change to follow; a refocus in the same task is merged away.
-   */
+  /** Brings TalkBack back to the trigger, which kept focus while an option was tapped. */
   protected _refocusTrigger(): void {
     const $trigger = this._$trigger;
 
-    if (!$trigger || (this.renderRoot as ShadowRoot).activeElement !== $trigger) {
+    if (!$trigger) {
       return;
     }
 
     this._refocusingTrigger = true;
-    $trigger.blur();
 
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        // Leave focus alone if the user moved it meanwhile.
-        const active = document.activeElement;
-
-        if (this.isConnected && !this.open && (!active || active === document.body)) {
-          $trigger.focus({ preventScroll: true });
-        }
-
-        // Cleared after focusing, so a combobox input doesn't reopen its list on this focus.
+    const refocusing = refocusForReader($trigger, {
+      allowed: () => this.isConnected && !this.open,
+      // Cleared after focusing, so a combobox input doesn't reopen its list on this focus.
+      settled: () => {
         this._refocusingTrigger = false;
-      }),
-    );
+      },
+    });
+
+    if (!refocusing) {
+      this._refocusingTrigger = false;
+    }
   }
 
   protected _handleTriggerClick() {

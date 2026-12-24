@@ -1,4 +1,4 @@
-import { expect, test, vi } from 'vitest';
+import { expect, test, vi, onTestFinished } from 'vitest';
 import { render } from 'vitest-browser-lit';
 import { html } from 'lit';
 
@@ -162,6 +162,70 @@ test('dismissing shows the next queued message', async () => {
   expect(host.open).toBe(true);
 });
 
+test.for(['action', 'dismiss'])('closing from the %s button returns focus', async (part) => {
+  const screen = render(html`
+    <button data-testid="before">Archive</button>
+    <rc-snackbar data-testid="host" duration="0"></rc-snackbar>
+  `);
+  const host = (await screen.getByTestId('host').element()) as RCSnackbar;
+  const $before = (await screen.getByTestId('before').element()) as HTMLButtonElement;
+  const button = (name: string) =>
+    host.shadowRoot!.querySelector<HTMLButtonElement>(`[part="${name}"]`)!;
+
+  $before.focus();
+  host.show({ message: 'One', actionLabel: 'Undo' });
+  host.show('Two');
+  await host.updateComplete;
+
+  // With another message waiting, focus stays in the snackbar.
+  button(part).focus();
+  button(part).click();
+  await vi.waitFor(() => expect(host.message).toBe('Two'));
+  await host.updateComplete;
+  expect(document.activeElement).toBe(host);
+  expect(host.shadowRoot!.activeElement).toBe(button('dismiss'));
+
+  button('dismiss').click();
+  await host.updateComplete;
+  expect(host.open).toBe(false);
+  expect(document.activeElement).toBe($before);
+});
+
+test('a listener that moves focus on the action keeps it there', async () => {
+  const screen = render(html`
+    <button data-testid="before">Archive</button>
+    <input data-testid="name" aria-label="Name" />
+    <rc-snackbar data-testid="host" duration="0"></rc-snackbar>
+  `);
+  const host = (await screen.getByTestId('host').element()) as RCSnackbar;
+  const $name = (await screen.getByTestId('name').element()) as HTMLInputElement;
+
+  ((await screen.getByTestId('before').element()) as HTMLButtonElement).focus();
+  host.addEventListener('rc-snackbar-action', () => $name.focus());
+  host.show({ message: 'Archived', actionLabel: 'Rename' });
+  await host.updateComplete;
+
+  const $action = host.shadowRoot!.querySelector<HTMLButtonElement>('[part="action"]')!;
+
+  $action.focus();
+  $action.click();
+  await host.updateComplete;
+  expect(document.activeElement).toBe($name);
+});
+
+test('a close listener can clear the queued messages', async () => {
+  const screen = render(html`<rc-snackbar data-testid="host" duration="0"></rc-snackbar>`);
+  const host = (await screen.getByTestId('host').element()) as RCSnackbar;
+
+  host.addEventListener('rc-snackbar-close', () => host.clear());
+  host.show('One');
+  host.show('Two');
+  host.close();
+  await host.updateComplete;
+
+  expect(host.open).toBe(false);
+});
+
 test('messages translate the dismiss button', async () => {
   const screen = render(
     html`<rc-snackbar data-testid="host" .messages=${{ dismiss: 'Schließen' }}></rc-snackbar>`,
@@ -241,31 +305,12 @@ test('has no automated accessibility violations while open', async () => {
   await expectNoA11yViolations(host);
 });
 
-test('pauses the auto-close timer while the pointer is over it, then resumes the rest', async () => {
+async function setupTimed() {
   vi.useFakeTimers();
 
-  const screen = render(html`<rc-snackbar data-testid="host" duration="100"></rc-snackbar>`);
-  const host = (await screen.getByTestId('host').element()) as RCSnackbar;
-
-  host.show('Saved');
-  await host.updateComplete;
-
-  vi.advanceTimersByTime(60);
-  host.dispatchEvent(new PointerEvent('pointerenter'));
-  vi.advanceTimersByTime(500);
-  expect(host.open).toBe(true);
-
-  host.dispatchEvent(new PointerEvent('pointerleave'));
-  vi.advanceTimersByTime(39);
-  expect(host.open).toBe(true);
-
-  vi.advanceTimersByTime(1);
-  expect(host.open).toBe(false);
-  vi.useRealTimers();
-});
-
-test('pauses the auto-close timer while focus is inside it', async () => {
-  vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
 
   const screen = render(html`<rc-snackbar data-testid="host" duration="100"></rc-snackbar>`);
   const host = (await screen.getByTestId('host').element()) as RCSnackbar;
@@ -273,14 +318,80 @@ test('pauses the auto-close timer while focus is inside it', async () => {
   host.show({ message: 'Archived', actionLabel: 'Undo' });
   await host.updateComplete;
 
-  const $action = host.shadowRoot!.querySelector<HTMLButtonElement>('[part="action"]')!;
+  const part = (name: string) => host.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`)!;
 
-  $action.focus();
+  const expectFullTimer = () => {
+    vi.advanceTimersByTime(99);
+    expect(host.open).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(host.open).toBe(false);
+  };
+
+  return { host, part, expectFullTimer };
+}
+
+test('the auto-close timer stops under the pointer and starts over when it leaves', async () => {
+  const { host, expectFullTimer } = await setupTimed();
+
+  vi.advanceTimersByTime(60);
+  host.dispatchEvent(new PointerEvent('pointerenter'));
   vi.advanceTimersByTime(500);
   expect(host.open).toBe(true);
 
-  $action.blur();
-  vi.advanceTimersByTime(100);
-  expect(host.open).toBe(false);
-  vi.useRealTimers();
+  host.dispatchEvent(new PointerEvent('pointerleave'));
+  expectFullTimer();
+});
+
+test.for(['action', 'dismiss'])(
+  'the auto-close timer stops with focus on the %s and starts over when it leaves',
+  async (name) => {
+    const { host, part, expectFullTimer } = await setupTimed();
+
+    vi.advanceTimersByTime(60);
+    part(name).focus();
+    expect(host.shadowRoot!.activeElement).toBe(part(name));
+    vi.advanceTimersByTime(500);
+    expect(host.open).toBe(true);
+
+    part(name).blur();
+    expectFullTimer();
+  },
+);
+
+test('the auto-close timer waits for both the pointer and focus to leave', async () => {
+  const { host, part, expectFullTimer } = await setupTimed();
+
+  host.dispatchEvent(new PointerEvent('pointerenter'));
+  part('action').focus();
+  host.dispatchEvent(new PointerEvent('pointerleave'));
+  vi.advanceTimersByTime(500);
+  expect(host.open).toBe(true);
+
+  part('action').blur();
+  expectFullTimer();
+});
+
+test('switching windows with focus inside keeps the timer stopped', async () => {
+  const { host, part } = await setupTimed();
+
+  part('action').focus();
+  // The browser sends this while the button stays the active element.
+  part('action').dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }));
+  vi.advanceTimersByTime(500);
+  expect(host.open).toBe(true);
+});
+
+test('showing a message leaves focus alone', async () => {
+  const screen = render(html`
+    <button data-testid="before">Archive</button>
+    <rc-snackbar data-testid="host" duration="0"></rc-snackbar>
+  `);
+  const host = (await screen.getByTestId('host').element()) as RCSnackbar;
+  const $before = (await screen.getByTestId('before').element()) as HTMLButtonElement;
+
+  $before.focus();
+  host.show('Archived');
+  await host.updateComplete;
+
+  expect(document.activeElement).toBe($before);
 });
