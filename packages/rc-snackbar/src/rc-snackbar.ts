@@ -125,7 +125,7 @@ export interface RCSnackbarCloseDetail {
  *   color when unset.
  * @cssprop [--rc-snackbar-action-font] - Action button font shorthand; defers to native button
  *   font when unset.
- * @cssprop [--rc-snackbar-dismiss-icon-size=1.25rem] - Dismiss icon size.
+ * @cssprop {<length>} [--rc-snackbar-dismiss-icon-size=1.25rem] - Dismiss icon size.
  * @cssprop [--rc-snackbar-focus-ring] - Button focus outline; defers to native focus
  *   styling when unset.
  * @cssprop [--rc-snackbar-focus-ring-offset] - Button focus outline offset; defers to
