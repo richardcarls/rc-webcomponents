@@ -1,5 +1,300 @@
 # @rcarls/rc-common
 
+## 0.8.0
+
+### Minor Changes
+
+- e233d25: Chips for new values stand apart from existing ones. A selectable option takes
+  `created: true`, and `rc-combobox` sets it on the options its Create action
+  adds. Their chips get the `chip-created` part beside `chip`, a leading plus
+  icon (`chip-created-icon`), an accent dashed outline, and the accessible name
+  from the new `removeCreated` message ("Remove new item X"). Style them with
+  `--rc-select-chip-created-*` and `--rc-combobox-chip-created-*` (`border`,
+  `background`, `text`). `rc-theme-material` fills them with the tertiary
+  container color.
+- 38f5100: Add `FormResetController`, which calls back after an uncanceled form reset has
+  restored a wrapped native control. `nativeLabelText()` skips `aria-hidden`
+  content and accepts a subtree to exclude, such as the wrapper host.
+- f42051e: **Breaking:** the message catalog types `RcMessageCatalog` and `RcMessageCatalogInput` are
+  renamed `RCMessageCatalog` and `RCMessageCatalogInput`, matching the `RC` prefix of every
+  other exported type.
+
+  Migration: rename imports and module augmentations, for example
+  `declare module '@rcarls/rc-common' { interface RCMessageCatalog { ... } }`.
+
+- 7663825: Add `setCustomState()`, which adds or removes a `:state()` custom state on an
+  element's `ElementInternals` where the browser supports `CustomStateSet`.
+- 8aa7299: **Breaking:** the `keyInteraction` directive and the `data-interaction-mode`
+  attribute are removed. The `rc-toolbar` and `rc-search-bar` focus rings, and
+  the `rc-theme-material` search bar elevation, now follow `:focus-visible`, so a
+  search bar also shows them when its input is focused by tap or click, as browsers
+  do for text inputs. `rc-toolbar` now ships `base.css`.
+
+  Migration: replace `[data-interaction-mode='keyboard']` selectors with
+  `:has(:focus-visible)` on the host, for example
+  `rc-search-bar:has(:focus-visible)::part(root)`.
+
+- aebaedd: **Breaking:** component icon areas share one icon box contract
+  (`iconBoxStyles()`, new in `@rcarls/rc-common`). Each box is a square sized
+  by one custom property. Built-in icons are SVGs that fill it and scale with
+  text, slotted `svg` and `img` icons are centered and kept inside it, an SVG
+  without a size fills it, slotted text takes its font size, and the box clips
+  overflow and keeps its size while an icon element renders late.
+
+  - `rc-carousel` and `rc-page-turner` add `--rc-carousel-navigation-icon-size`
+    and `--rc-page-turner-navigation-icon-size` (default `1.5rem`).
+  - `rc-combobox` renames `--rc-combobox-toggle-size` to
+    `--rc-combobox-toggle-icon-size`, which also sizes the toggle icon box.
+  - `rc-select` sizes the `toggle-indicator` part as a square box from
+    `--rc-select-toggle-indicator-size`, and the dialog cancel icon is
+    `1.5rem`.
+  - `rc-adaptive-menu` renames `--rc-adaptive-menu-icon-size` to
+    `--rc-adaptive-menu-overflow-icon-size`.
+  - `rc-chip` draws its remove icon as an SVG, and `--rc-chip-remove-icon-size`
+    is now the box length (default `1.125rem`) instead of a font size (default
+    `smaller`).
+  - `rc-search-bar` draws its clear icon as an SVG and adds
+    `--rc-search-bar-clear-icon-size` (default `1.25em`).
+  - `rc-menu-button` centers a slotted `indicator` in the
+    `--rc-menu-button-indicator-size` box instead of stretching it.
+
+  Migration: rename `--rc-combobox-toggle-size` to
+  `--rc-combobox-toggle-icon-size` and `--rc-adaptive-menu-icon-size` to
+  `--rc-adaptive-menu-overflow-icon-size`. Replace a font-size value of
+  `--rc-chip-remove-icon-size`, such as `smaller`, with a length.
+
+- b9fd59d: `LiveAnnouncer` mounts its region before each announcement in the open dialog or
+  popover around its host, else the document's current body, and creates it on
+  first use. An announcement after Turbo replaces `document.body` around a
+  permanent element, or after a DOM morph removes the region, now reaches
+  assistive technology instead of a detached node. `rc-pagination` and
+  `rc-data-table` with `announce` also announce from inside an open modal dialog,
+  where the body was inert. `announcerRootFor()` is exported for custom roots.
+
+  Breaking changes:
+
+  - `LiveAnnouncer` takes the host element and an optional `{ root }` resolver
+    instead of a mount node. Replace `new LiveAnnouncer($root)` with
+    `new LiveAnnouncer($host, { root: () => $root })`, or drop `root` to use the
+    dialog-aware default.
+
+- 6c3a2d1: `rc-markdown-editor` now names its rich editing surface from every label of its native
+  textarea, or the textarea's `aria-label`. It previously found only a `<label for>` placed
+  inside the element, so a label outside it, a wrapping label, or an `aria-label` left the
+  editor unnamed. Clicks on any of those labels now focus the active editing surface.
+
+  `rc-common` exports `nativeLabelText()`, which returns the text that names a native control
+  for copying onto a shadow-DOM surface that stands in for it. `rc-textarea` uses it too, and
+  now treats a whitespace-only `aria-label` as no label.
+
+- 3c0b1f6: Elements write their attributes again after a DOM morph removes them. Turbo
+  page refreshes, Livewire, htmx, and Blazor enhanced navigation diff the live DOM
+  against server markup, which removed each element's default `role`,
+  `tabindex`, ARIA state on native children, state attributes such as
+  `has-label`, and the styles that hide a wrapped native control.
+
+  `rc-common` adds `MorphRecoveryController`, which watches an element's host and
+  light DOM for those attributes being removed and re-runs the element's sync.
+
+- de4a86e: An `interactive` `rc-list-item` no longer forwards clicks inside its `details` region to its
+  action target, so a row whose action toggles its details stays open when its expanded text, or
+  the region's own padding, is tapped. `@rcarls/rc-common` exports `DEFAULT_INTERACTIVE_SELECTOR` for click delegates that extend
+  the default list of self-handling descendants.
+- 0722bd9: **Breaking:** markers that land in light DOM carry the `data-rc-` prefix.
+  `rc-adaptive-menu` reads `data-rc-action-priority` instead of `data-priority`.
+  Active menu, listbox, and option rows carry `data-rc-active` instead of
+  `data-active`. Carousel loop clones carry `data-rc-clone` instead of
+  `data-clone`.
+
+  Migration: rename `data-priority` on adaptive menu actions to
+  `data-rc-action-priority`, and update selectors for `[data-active]` and
+  `[data-clone]`.
+
+- 6fef402: Reflected properties no longer write their default values to the host. An
+  element without an `orientation`, `variant`, `placement`, or similar attribute
+  now carries none until the property changes, and removing the attribute
+  restores the default instead of leaving the property `null`. Pages updated by
+  DOM morphing, such as Turbo, Livewire, htmx, or Blazor enhanced navigation, no
+  longer lose those properties when the server markup omits them.
+
+  `rc-common` adds `includeDefaults()`, which puts `useDefault` properties back
+  into the first update's changed map.
+
+  Breaking changes:
+
+  - CSS that selected a default value, such as `rc-toolbar[orientation='horizontal']`,
+    no longer matches an element that omits the attribute. Select the
+    non-default value instead, or use `:not([orientation='vertical'])`.
+  - `rc-segmented-button` no longer reflects `value`, and `rc-menu-button` and
+    `rc-fab-menu` no longer reflect `placement`. Both attributes still set the
+    property.
+  - `rc-markdown-editor` replaces the `toolbar` property, which defaulted to
+    `true`, with `hideToolbar` (`hide-toolbar`). Replace `.toolbar=${false}`
+    with the `hide-toolbar` attribute.
+
+- 429a0c1: Share the controlled and uncontrolled active-index behavior of the carousel
+  and page turner through `ControlledIndexController`. Their public component
+  APIs and distinct scrolling and page-turning behavior stay the same.
+- ea64bd7: **Breaking:** components share one icon marker and one label marker. The
+  component a marker sits in sets its role and size.
+
+  | Removed                                                                                                            | Use                                       |
+  | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
+  | `data-rc-button-icon`, `data-rc-chip-icon`, `data-rc-menu-leading`, `data-rc-navigation-icon`                      | `data-rc-icon`                            |
+  | `data-rc-button-selected-icon`, `data-rc-segmented-button-selected-icon`, `data-rc-navigation-collapse-icon`       | `data-rc-icon="selected"`                 |
+  | `data-rc-navigation-expand-icon`                                                                                   | `data-rc-icon`                            |
+  | `data-rc-button-label`, `data-rc-chip-label`, `data-rc-menu-label`, `data-rc-navigation-label`, `data-group-label` | `data-rc-label`                           |
+  | `data-rc-menu-trailing`                                                                                            | content after the `data-rc-label` element |
+
+  A navigation rail toggle shows its `selected` icon while the rail is expanded,
+  as a toggle `rc-button` does. Theme icon geometry now covers `selected` icons
+  and menu item icons. A menu group's heading is the `[data-rc-label]` that is
+  the group's direct child.
+
+  Migration: rename the markers as the table shows. In CSS, scope a role by its
+  component context, for example `rc-chip [data-rc-icon]`.
+
+- ccdf1cf: `rc-common` adds `defineLightDomBaseStyles(name, css)`, which registers a component's
+  structural light-DOM stylesheet and returns the function that installs it once per document
+  or shadow root, plus `registeredLightDomBaseStyles()` for build tooling. Every component
+  that injects light-DOM base styles now uses it.
+
+  A root that already holds a stylesheet whose `data-rc-light-dom-base` attribute lists the
+  component's tag, or `all`, no longer receives a second runtime copy. A server-rendered page
+  can mark a linked base stylesheet that way to skip the injection.
+
+- 2aedabf: **Breaking:** shared token defaults now have one owner, the token contract in
+  `themes/token-contract.mjs`. `base.css`, component fallbacks, and the styling
+  guide are generated from it.
+
+  - Components fall back to the same defaults `base.css` declares, so a page
+    without `base.css` now renders like one with it. Fallbacks that differed
+    before change without `base.css`: for example, `rc-button`, `rc-field`, and
+    `rc-search-bar` use a `2.25em` control block size instead of `2.5rem`,
+    popups use a `0.125em` radius, and dialogs, sheets, and snackbars fade over
+    `120ms`. Fallbacks that defer to native or inherited styling, such as
+    `rc-button`'s `revert` background, are unchanged.
+  - `base.css` no longer declares derived tokens (`--rc-border`,
+    `--rc-control-radius`, the `--rc-popup-*` tokens, `--rc-motion-duration`,
+    and the item type tokens). Components resolve them where they read them, so
+    a theme scoped to a class or shadow host that sets only `--rc-surface` now
+    reaches popups too. Migration: if your own CSS reads one of these tokens
+    without a fallback, add the fallback or declare the token yourself.
+  - `base.css` no longer declares `--rc-font-family: inherit`, which left the
+    token unset anyway. Components still inherit the page font.
+  - `--rc-item-font-family`, `--rc-item-font-size`, and `--rc-item-line-height`
+    default to the shared type tokens, so menu, listbox, and adaptive-menu items
+    follow a theme's `--rc-font-*` tokens unless it sets an item type scale.
+  - `--rc-shadow` defaults to `0 2px 8px color-mix(in srgb, CanvasText 15%, transparent)`,
+    the value components already used, which follows dark color schemes.
+  - `@rcarls/rc-common` adds `rcToken()`, which reads a shared token with its
+    contract default as the fallback.
+
+- e00df90: Every element now renders with Lit's server renderer (`@lit-labs/ssr`), and shadow-DOM
+  elements render a declarative shadow root. Elements no longer create observers in
+  constructors or read the DOM, inline styles, or ancestors while rendering on a server.
+
+  `rc-common` adds `setServerLocale()`, the UI language elements use while rendering on a
+  server, and `HydrationController`, which lets an element that reads its light DOM while
+  rendering hydrate a server-rendered shadow root to the same result a client render gives.
+  `rc-progress` uses it.
+
+- 9a05625: `rc-tooltip` now opens above its trigger on a touch screen and below it
+  elsewhere. `placement` defaults to `auto`, a new value. Set
+  `placement="block-end"` to keep it below everywhere.
+
+  The tooltip is centered on its trigger again in browsers where it was centered
+  on the page. Centered popups placed above or to the left also land correctly in
+  browsers without anchor positioning, where the gap to the trigger is no longer
+  doubled. `rc-common` exports `TOUCH_POINTER_QUERY`,
+  which `rc-select` still exports.
+
+### Patch Changes
+
+- 7efb2b2: A single-choice select dialog no longer says "Banana, selected" after an arrow
+  key already moved to and spoke the selected option. Status messages now leave
+  the page after five seconds, so screen reader users don't come across an old
+  one when they move past the component.
+- 2a499c0: `rc-dialog` and `rc-bottom-sheet` now extend Lit's `ReactiveElement` instead of
+  `LitElement`. They rendered nothing, but Lit still kept a marker comment in the
+  author's markup, and a DOM morph that removed it made the next update throw.
+  `rc-editor-toolbar` now renders into a shadow root instead of its light DOM, so
+  it hydrates from server-rendered markup and survives a morph.
+
+  `rc-bottom-sheet` keeps its `closed-by="any"` and `resize="vertical"` defaults
+  off the host like other reflected defaults, and `ResizeController` from
+  `rc-common` puts its injected resize grip back after a morph removes it. The
+  toolbar's heading select now renders the active level with the `selected`
+  attribute, which a server render serializes correctly.
+
+  Breaking changes:
+
+  - A subclass of `RCDialog` or `RCBottomSheet` can no longer return a template
+    from `render()`. Render inside the author's `<dialog>` instead.
+  - Selectors that reached into `rc-editor-toolbar`, such as
+    `rc-editor-toolbar rc-button`, no longer match. Use the
+    `--rc-markdown-editor-toolbar-*` custom properties, which inherit into the
+    toolbar.
+
+- a7e0741: Expose listbox options to screen readers in listboxes, selects, and comboboxes, and support
+  activating options with an assistive technology click.
+- e9b9af4: Tapping an option in `rc-listbox`, `rc-select`, or `rc-combobox` now selects it in Firefox
+  for Android. Inside a scrollable list, Firefox can cancel a still tap (`pointercancel`)
+  instead of ending it (`pointerup`), so most taps only focused the option. A canceled touch
+  that the browser follows with `click` now counts as a tap. A scroll gets no `click`, so it
+  still selects nothing.
+- 362f44f: A TalkBack double-tap on a listbox option in Firefox for Android now selects it and keeps focus in
+  the control. Firefox sends that tap as a mouse click with no pointer events. A click that doesn't
+  end a pointer gesture activates an option, and a `mousedown` on an option in a list that can't
+  take focus no longer moves focus to the page.
+- 37f6f2e: Enter now selects the highlighted combobox option after typing a filter. Assigning the same
+  array to `rc-listbox`'s `options` again no longer rebuilds the option elements; to change the
+  list, assign a new array.
+- b88d260: Preserve native select choices made before enhancement, without adopting the
+  browser's fallback first option when no option is marked selected. Keep chip state synchronized
+  after moving between forms, and refresh a slider when its replacement external form
+  resets. FormResetController can follow a control's current form owner within its tree.
+  Clarify when the combobox dialog emits a selection change.
+- 9723b63: Exclude a native control's own subtree when copying its wrapping label text to a shadow-DOM
+  surface. Initial textarea content and select option text no longer become part of that label.
+- f13e8db: Build core component packages for ES2021 and add optional browser API fallbacks
+  for ElementInternals, generated IDs, plugin stylesheets, and viewport sizing.
+  Document the minimum browser validation target separately from the tested
+  current-browser tier. Themes and plugins may declare their own requirements.
+
+  `setCustomState` now skips browsers whose CSS can't match `:state()`, including
+  Chromium 90–124, where the old `CustomStateSet` throws for names without `--`.
+  It returns whether the state was applied, and the new `supportsCustomStates`
+  exposes the same check. Where `:state()` doesn't match, `rc-page-turner` uses
+  classes and inline styles for its turn layers, and `rc-field` keys its focus
+  outline on `:focus-within`.
+
+- f8bc3ec: Android's Back button closes an open select or combobox popover list instead of leaving the
+  page. `PopoverController` takes an `onCloseRequest` callback and watches for close requests with
+  `CloseWatcher` while the popup is open.
+- 55f3ab3: The resize grip added when there is no handle now sits on the edge or corner
+  set by `resize-origin`, so an `rc-bottom-sheet` has it at the top instead of
+  the bottom corner. The sheet shows the grip while it has keyboard focus. It
+  stays last in the tab order when content is added later.
+- d6bc571: Improve the contrast of highlighted options in unthemed selection controls.
+  The default highlight uses CanvasText for the background and Canvas for
+  the label. Standalone listbox selections now use the same shared tokens.
+  Set `--rc-highlight` and `--rc-highlight-text` together to customize the pair.
+  Listbox-specific selection colors still take precedence.
+- 45785ec: Preserve a combobox's selection when tabbing through without typing and restore its label when
+  dismissing the popup. Preserve the keyboard target when options reorder, focus multiple selects
+  from their native labels, and keep ignored pointer gestures from changing subsequent keyboard focus.
+- 3f21c58: Server-rendered elements now hydrate to the same shadow DOM a client render produces. The
+  elements that read native children, slotted content, or slot-derived state while rendering
+  use `HydrationController`: their first client update matches the server markup, and a
+  second update applies the real state. Every element except `rc-textarea` and the internal
+  `rc-editor-toolbar` is verified by a per-package server-render fixture.
+
+  `@rcarls/rc-webcomponents/hydrate-support` loads Lit's hydration support; import it before
+  any element definition on a server-rendered page.
+
+  `rc-page-turner` no longer throws when inserted markup connects it before its pages upgrade.
+
 ## 0.7.0
 
 ### Minor Changes

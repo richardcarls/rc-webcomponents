@@ -3,7 +3,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "version": "0.6.0",
+  "version": "0.8.0",
   "description": "CSS-only Tailwind CSS v4 token bridge and calm SaaS theme for rc-webcomponents.",
   "repository": {
     "type": "git",

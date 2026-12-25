@@ -1,5 +1,138 @@
 # @rcarls/rc-transfer-list
 
+## 0.8.0
+
+### Minor Changes
+
+- 0722bd9: **Breaking:** markers that land in light DOM carry the `data-rc-` prefix.
+  `rc-adaptive-menu` reads `data-rc-action-priority` instead of `data-priority`.
+  Active menu, listbox, and option rows carry `data-rc-active` instead of
+  `data-active`. Carousel loop clones carry `data-rc-clone` instead of
+  `data-clone`.
+
+  Migration: rename `data-priority` on adaptive menu actions to
+  `data-rc-action-priority`, and update selectors for `[data-active]` and
+  `[data-clone]`.
+
+- 2aedabf: **Breaking:** shared token defaults now have one owner, the token contract in
+  `themes/token-contract.mjs`. `base.css`, component fallbacks, and the styling
+  guide are generated from it.
+
+  - Components fall back to the same defaults `base.css` declares, so a page
+    without `base.css` now renders like one with it. Fallbacks that differed
+    before change without `base.css`: for example, `rc-button`, `rc-field`, and
+    `rc-search-bar` use a `2.25em` control block size instead of `2.5rem`,
+    popups use a `0.125em` radius, and dialogs, sheets, and snackbars fade over
+    `120ms`. Fallbacks that defer to native or inherited styling, such as
+    `rc-button`'s `revert` background, are unchanged.
+  - `base.css` no longer declares derived tokens (`--rc-border`,
+    `--rc-control-radius`, the `--rc-popup-*` tokens, `--rc-motion-duration`,
+    and the item type tokens). Components resolve them where they read them, so
+    a theme scoped to a class or shadow host that sets only `--rc-surface` now
+    reaches popups too. Migration: if your own CSS reads one of these tokens
+    without a fallback, add the fallback or declare the token yourself.
+  - `base.css` no longer declares `--rc-font-family: inherit`, which left the
+    token unset anyway. Components still inherit the page font.
+  - `--rc-item-font-family`, `--rc-item-font-size`, and `--rc-item-line-height`
+    default to the shared type tokens, so menu, listbox, and adaptive-menu items
+    follow a theme's `--rc-font-*` tokens unless it sets an item type scale.
+  - `--rc-shadow` defaults to `0 2px 8px color-mix(in srgb, CanvasText 15%, transparent)`,
+    the value components already used, which follows dark color schemes.
+  - `@rcarls/rc-common` adds `rcToken()`, which reads a shared token with its
+    contract default as the fallback.
+
+- 8c230c9: **Breaking:** panel and root state is now exposed as part names instead of
+  `data-*` attributes on parts, which page CSS could not select. A panel gains the
+  `empty` and `has-selection` parts; the root gains `can-move-up` and
+  `can-move-down`.
+
+  Migration: replace attribute selectors with combined part selectors, for example
+  `rc-transfer-list::part(selected-panel empty)`.
+
+### Patch Changes
+
+- 89356e4: Correct package registration examples, native-control requirements, keyboard
+  guidance, event descriptions, and CSS property defaults in the component
+  documentation.
+- 3c0b1f6: Elements write their attributes again after a DOM morph removes them. Turbo
+  page refreshes, Livewire, htmx, and Blazor enhanced navigation diff the live DOM
+  against server markup, which removed each element's default `role`,
+  `tabindex`, ARIA state on native children, state attributes such as
+  `has-label`, and the styles that hide a wrapped native control.
+
+  `rc-common` adds `MorphRecoveryController`, which watches an element's host and
+  light DOM for those attributes being removed and re-runs the element's sync.
+
+- d6bc571: Improve the contrast of highlighted options in unthemed selection controls.
+  The default highlight uses CanvasText for the background and Canvas for
+  the label. Standalone listbox selections now use the same shared tokens.
+  Set `--rc-highlight` and `--rc-highlight-text` together to customize the pair.
+  Listbox-specific selection colors still take precedence.
+- 3f21c58: Server-rendered elements now hydrate to the same shadow DOM a client render produces. The
+  elements that read native children, slotted content, or slot-derived state while rendering
+  use `HydrationController`: their first client update matches the server markup, and a
+  second update applies the real state. Every element except `rc-textarea` and the internal
+  `rc-editor-toolbar` is verified by a per-package server-render fixture.
+
+  `@rcarls/rc-webcomponents/hydrate-support` loads Lit's hydration support; import it before
+  any element definition on a server-rendered page.
+
+  `rc-page-turner` no longer throws when inserted markup connects it before its pages upgrade.
+
+- e00df90: Every element now renders with Lit's server renderer (`@lit-labs/ssr`), and shadow-DOM
+  elements render a declarative shadow root. Elements no longer create observers in
+  constructors or read the DOM, inline styles, or ancestors while rendering on a server.
+
+  `rc-common` adds `setServerLocale()`, the UI language elements use while rendering on a
+  server, and `HydrationController`, which lets an element that reads its light DOM while
+  rendering hydrate a server-rendered shadow root to the same result a client render gives.
+  `rc-progress` uses it.
+
+- aca4b5b: Every custom event these elements dispatch is now declared in `HTMLElementEventMap`, so
+  `addEventListener('rc-select-change', ...)` and similar calls receive a typed `CustomEvent`.
+  `rc-menu`, `rc-splitter`, and `rc-textarea` export the detail types they were missing:
+  `RCMenuCloseEvent`, `RCSplitterChangeEvent`, `RCTextareaChangeEvent`, and
+  `RCTextareaSelectEvent`.
+- Updated dependencies [7efb2b2]
+- Updated dependencies [e233d25]
+- Updated dependencies [38f5100]
+- Updated dependencies [f42051e]
+- Updated dependencies [7663825]
+- Updated dependencies [89356e4]
+- Updated dependencies [8aa7299]
+- Updated dependencies [aebaedd]
+- Updated dependencies [2a499c0]
+- Updated dependencies [a7e0741]
+- Updated dependencies [e9b9af4]
+- Updated dependencies [362f44f]
+- Updated dependencies [954d46f]
+- Updated dependencies [37f6f2e]
+- Updated dependencies [b9fd59d]
+- Updated dependencies [6c3a2d1]
+- Updated dependencies [3c0b1f6]
+- Updated dependencies [b88d260]
+- Updated dependencies [9723b63]
+- Updated dependencies [f13e8db]
+- Updated dependencies [f8bc3ec]
+- Updated dependencies [de4a86e]
+- Updated dependencies [0722bd9]
+- Updated dependencies [6fef402]
+- Updated dependencies [55f3ab3]
+- Updated dependencies [d6bc571]
+- Updated dependencies [45785ec]
+- Updated dependencies [429a0c1]
+- Updated dependencies [ea64bd7]
+- Updated dependencies [ccdf1cf]
+- Updated dependencies [2aedabf]
+- Updated dependencies [3f21c58]
+- Updated dependencies [e00df90]
+- Updated dependencies [984e712]
+- Updated dependencies [9a05625]
+- Updated dependencies [aca4b5b]
+  - @rcarls/rc-common@0.8.0
+  - @rcarls/rc-listbox@0.8.0
+  - @rcarls/rc-toolbar@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes

@@ -3,7 +3,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Native <table> enhancer that draws one series as a column chart with value ticks, labeled reference lines, partial values, and a keyboard-readable tooltip.",
   "repository": {
     "type": "git",

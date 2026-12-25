@@ -3,7 +3,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "version": "0.6.0",
+  "version": "0.8.0",
   "description": "Breadcrumb trail enhancer for a native <nav> and ordered list of links, following the WAI-ARIA Breadcrumb pattern.",
   "repository": {
     "type": "git",
