@@ -3,4 +3,4 @@ swipe:up         30.0, 30, Minimum, slider
 swipe:right~     80.0, 80, Maximum, slider
 swipe:down       70.0, 70, Maximum, slider
 swipe:right~     Send, button
-double-tap       Send, button
+double-tap       Form sent | Send, button

@@ -216,7 +216,7 @@
     "name": "dialog-return",
     "tags": ["rc-dialog"],
     "level": "Extended",
-    "markup": "<button type='button' id='launch'>Edit settings</button><rc-dialog><dialog aria-label='Settings'><button id='close' type='button' autofocus>Cancel changes</button></dialog></rc-dialog>",
+    "markup": "<button type='button' id='launch' aria-haspopup='dialog'>Edit settings</button><rc-dialog><dialog aria-label='Settings'><button id='close' type='button' autofocus>Cancel changes</button></dialog></rc-dialog>",
     "steps": ["Tab~Edit settings", "Enter", "Escape"],
     "assertions": [
       {
@@ -249,7 +249,7 @@
     "name": "sheet-return",
     "tags": ["rc-bottom-sheet"],
     "level": "Extended",
-    "markup": "<button type='button' id='launch'>Open filters</button><rc-bottom-sheet><dialog aria-label='Filters'><button id='close' type='button' autofocus>Clear filters</button></dialog></rc-bottom-sheet>",
+    "markup": "<button type='button' id='launch' aria-haspopup='dialog'>Open filters</button><rc-bottom-sheet><dialog aria-label='Filters'><button id='close' type='button' autofocus>Clear filters</button></dialog></rc-bottom-sheet>",
     "steps": ["Tab~Open filters", "Enter", "Escape"],
     "assertions": [
       {
@@ -446,15 +446,8 @@
     "name": "required-name",
     "tags": ["rc-field"],
     "level": "Extended",
-    "markup": "<rc-field><label slot='label' for='name'>Guest name</label><input id='name' name='guest' required aria-describedby='error'></rc-field><p id='error' role='alert'></p><button type='submit'>Send form</button>",
-    "steps": ["Tab~Guest name", "Enter", "type:Ada", "Enter"],
-    "known": {
-      "firefox": {
-        "reason": "Firefox sends no announcement event for live regions",
-        "step": 2,
-        "silent": true
-      }
-    },
+    "markup": "<rc-field><label slot='label' for='name'>Guest name</label><input id='name' name='guest' required aria-describedby='error'></rc-field><p id='error'></p><button type='submit'>Send form</button>",
+    "steps": ["Tab~Guest name", "Tab~Send form", "Enter", "type:Ada", "Enter"],
     "assertions": [
       {
         "step": 1,
@@ -464,7 +457,7 @@
         }
       },
       {
-        "step": 2,
+        "step": 3,
         "speech": "Name required",
         "state": {
           "feedback": "Name required",
@@ -473,7 +466,7 @@
         }
       },
       {
-        "step": 3,
+        "step": 4,
         "state": {
           "feedback": "",
           "valid": true,
@@ -481,7 +474,7 @@
         }
       },
       {
-        "step": 4,
+        "step": 5,
         "state": {
           "feedback": "",
           "submitted": {

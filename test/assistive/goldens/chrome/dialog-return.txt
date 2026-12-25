@@ -1,3 +1,3 @@
-Tab~             Edit settings, button
+Tab~             Edit settings, dialog pop up button
 Enter            Cancel changes, button | Settings
-Escape           Edit settings, button
+Escape           Edit settings, dialog pop up button

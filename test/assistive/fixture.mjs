@@ -13,9 +13,16 @@ const output = find('output');
 const error = find('#error');
 let submitted;
 
+// Confirm a submission the way a page would, so a person can hear it too.
+const sent = document.createElement('p');
+
+sent.setAttribute('role', 'status');
+form.after(sent);
+
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   submitted = Object.fromEntries(new FormData(form));
+  sent.textContent = 'Form sent';
 });
 
 form.addEventListener(
@@ -296,7 +303,7 @@ function observe() {
   // Read the message from the live region itself. Reader speech is checked separately.
   const feedback = host.matches('rc-snackbar')
     ? root.querySelector('[role="status"] [part~="message"]')
-    : find('#error[role="alert"]');
+    : find('#error');
   const sortedBy = find('th[aria-sort]') ?? undefined;
   const observation = JSON.stringify({
     focus: focused.id || focused.localName,
