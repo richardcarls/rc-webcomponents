@@ -1,12 +1,12 @@
 ---
 title: rc-markdown-editor
+description: 'Rich/source Markdown editor with a formatting toolbar, backed by rc-textarea.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { MarkdownEditorDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-markdown-editor
 
@@ -23,25 +23,18 @@ Rich/source Markdown editor with a formatting toolbar, backed by `rc-textarea`.
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
+<Install tag="rc-markdown-editor" />
 
-```sh
-npm install @rcarls/rc-webcomponents
-```
+## Usage
 
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
+Place a native `<textarea>` inside the element. Its content is the initial Markdown, and it keeps
+the value for form submission.
 
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-markdown-editor/define';
+```html
+<label for="notes">Notes</label>
+<rc-markdown-editor>
+  <textarea id="notes" name="notes"># Shopping list</textarea>
+</rc-markdown-editor>
 ```
 
 ## Live demo
@@ -52,9 +45,30 @@ The editor composes its formatting surface from `rc-toolbar`, `rc-button`, and
 a native `<select>` for the heading level, allowing the selected theme to style
 the controls consistently with the rest of an application.
 
+## Accessibility
+
+The rich editing surface is a `role="textbox"` with `aria-multiline="true"`, named by the native
+textarea's labels or `aria-label`; clicking a label focuses the active editing surface. Source mode is
+an [`rc-textarea`](./rc-textarea.mdx#accessibility) named by the `source` message. The formatting
+toolbar is an [`rc-toolbar`](./rc-toolbar.mdx#accessibility) of native buttons that report active
+formats with `aria-pressed`, and the link editor is a labeled `role="dialog"` popover.
+
+A wrapping label names the editor without including the textarea's initial Markdown content.
+Label click forwarding stops when the editor disconnects and follows its current labels when
+it reconnects.
+
+| Key              | Action                                |
+| ---------------- | ------------------------------------- |
+| Ctrl/Cmd+B       | Bold                                  |
+| Ctrl/Cmd+I       | Italic                                |
+| Ctrl/Cmd+U       | Underline                             |
+| Ctrl/Cmd+\`      | Inline code                           |
+| Ctrl/Cmd+K       | Opens the link editor                 |
+| Ctrl/Cmd+Shift+S | Switches between rich and source mode |
+
 ## Theming
 
-The default demo mode shows the component without a package theme. Use the shared preview controls on this page to compare inherited, light, and dark color schemes or to apply the optional Material theme only inside the demo frames.
+Set toolbar custom properties on the editor to style the nested formatting controls.
 
 ## Localization
 
@@ -65,3 +79,10 @@ Built-in text follows the element's own `lang`, else `<html lang>`. Override it 
 ## API
 
 <ApiTable tag="rc-markdown-editor" />
+
+### Formatting toolbar
+
+The editor updates the toolbar's active formats, heading level, and source mode as the
+selection changes. The toolbar reports formatting requests through `rc-toolbar-action`.
+
+<ApiTable tag="rc-editor-toolbar" companion />

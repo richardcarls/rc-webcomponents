@@ -1,12 +1,12 @@
 ---
 title: rc-app-bar
+description: 'App bar modeled after the Material 3 Top app bar, with leading, title, center, trailing regions and optional scroll behavior.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { AppBarDemo, AppBarSearchDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-app-bar
 
@@ -23,25 +23,22 @@ App bar modeled after the [Material 3 Top app bar](https://m3.material.io/compon
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
+<Install tag="rc-app-bar" />
 
-```sh
-npm install @rcarls/rc-webcomponents
-```
+## Usage
 
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
+Put the title in the default slot and controls in the `leading` and `trailing` slots. Wrap a
+page-level bar in `<header>`, since the element adds no landmark of its own.
 
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-app-bar/define';
+```html
+<header>
+  <rc-app-bar scroll-target="#content">
+    <button slot="leading" aria-label="Back">&larr;</button>
+    <span>Inbox</span>
+    <rc-toolbar slot="trailing" label="Actions">...</rc-toolbar>
+  </rc-app-bar>
+</header>
+<div id="content" class="scroll-area">...</div>
 ```
 
 ## Live demo
@@ -68,6 +65,15 @@ midpoint regardless of asymmetric leading/trailing widths instead:
   <button slot="trailing" aria-label="Account">Account</button>
 </rc-app-bar>
 ```
+
+## Accessibility
+
+- The bar has no implicit landmark role; wrap a page-level instance in `<header>`.
+- Slotted controls keep their native semantics and keyboard behavior.
+- The title stays connected and exposed to assistive technology in every visual state; it is
+  never duplicated as the layout changes.
+- Movement and fades are off under `prefers-reduced-motion: reduce`.
+- The scrolled divider defaults to `GrayText`, so it stays visible in forced colors.
 
 ## Reclaiming space with hide
 
@@ -113,7 +119,7 @@ The bar reveals itself when focus enters and remains visible while it contains f
 
 ## Theming
 
-The default demo mode shows the component without a package theme. Use the shared preview controls on this page to compare inherited, light, and dark color schemes or to apply the optional Material theme only inside the demo frames.
+Use `::part(root)` to style the bar surface while keeping its slotted controls.
 
 Material top app bar sizes are theme presets, not public component variants.
 Keep the component structural with `variant="compact"` or `variant="expanded"`,

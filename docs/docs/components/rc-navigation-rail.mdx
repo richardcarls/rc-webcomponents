@@ -1,12 +1,12 @@
 ---
 title: rc-navigation-rail
+description: 'Navigation rail layout that styles consumer-authored links.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { AdaptiveNavigationDemo, NavigationRailDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-navigation-rail
 
@@ -33,26 +33,7 @@ breakpoint policy.
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
-
-```sh
-npm install @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
-
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-navigation-rail/define';
-```
+<Install tag="rc-navigation-rail" />
 
 ## Usage
 
@@ -62,15 +43,13 @@ import '@rcarls/rc-webcomponents/rc-navigation-rail/define';
     <rc-button slot="toggle" icon-only>
       <button type="button" aria-label="Toggle navigation">
         <span
-          data-rc-button-icon
-          data-rc-navigation-expand-icon
+          data-rc-icon
           class="material-symbols-outlined"
           aria-hidden="true"
           >menu</span
         >
         <span
-          data-rc-button-selected-icon
-          data-rc-navigation-collapse-icon
+          data-rc-icon="selected"
           class="material-symbols-outlined"
           aria-hidden="true"
           >menu_open</span
@@ -79,13 +58,13 @@ import '@rcarls/rc-webcomponents/rc-navigation-rail/define';
     </rc-button>
     <a href="/library" aria-current="page">
       <span data-rc-navigation-indicator>
-        <span data-rc-navigation-icon aria-hidden="true">local_library</span>
+        <span data-rc-icon aria-hidden="true">local_library</span>
         <span>Library</span>
       </span>
     </a>
     <a href="/saved">
       <span data-rc-navigation-indicator>
-        <span data-rc-navigation-icon aria-hidden="true">bookmark</span>
+        <span data-rc-icon aria-hidden="true">bookmark</span>
         <span>Saved</span>
       </span>
     </a>
@@ -103,6 +82,16 @@ indicator positioning.
 
 <NavigationRailDemo />
 
+## Accessibility
+
+The element adds no landmark or role; wrap it in a native `<nav>` with its own `aria-label`.
+The links stay native anchors, so Tab and Enter work as on any link. Mark the current link with
+`aria-current="page"` so assistive technology announces it. `active-selector` only chooses which
+link the visual indicator follows; it does not set `aria-current`.
+
+The collapse control is the author's native button. The rail keeps its `aria-expanded` in step
+with `expanded`; give the button a name such as `aria-label="Toggle navigation"`.
+
 ## Expanded state
 
 Use `default-expanded` for uncontrolled initial state or bind `expanded` from
@@ -119,10 +108,10 @@ contains both.
 <nav aria-label="Main navigation">
   <rc-navigation-rail default-expanded>
     <button slot="toggle" type="button" aria-label="Toggle navigation">
-      <span data-rc-navigation-expand-icon class="material-symbols-outlined" aria-hidden="true"
+      <span data-rc-icon class="material-symbols-outlined" aria-hidden="true"
         >menu</span
       >
-      <span data-rc-navigation-collapse-icon class="material-symbols-outlined" aria-hidden="true"
+      <span data-rc-icon="selected" class="material-symbols-outlined" aria-hidden="true"
         >menu_open</span
       >
     </button>
@@ -138,18 +127,18 @@ Provide the collapse control in light DOM as either a native button or an
 `rc-button` wrapping a direct native button. The control remains a semantic,
 keyboard-operable button before custom element upgrade; the rail enhances it by
 synchronizing `aria-expanded`, switching the marked icons, and dispatching its
-toggle event. With `rc-button`, mark `menu` as `data-rc-button-icon` and
-`menu_open` as `data-rc-button-selected-icon`; the rail coordinates the
-wrapper's `selected` state.
+toggle event. Mark `menu` as `data-rc-icon` and `menu_open` as
+`data-rc-icon="selected"`: the selected icon shows while the rail is expanded,
+and the rail coordinates an `rc-button` wrapper's `selected` state.
 
 ```html
 <nav aria-label="Main navigation">
   <rc-navigation-rail>
     <button slot="toggle" type="button" aria-label="Toggle navigation">
-      <span data-rc-navigation-expand-icon class="material-symbols-outlined" aria-hidden="true"
+      <span data-rc-icon class="material-symbols-outlined" aria-hidden="true"
         >menu</span
       >
-      <span data-rc-navigation-collapse-icon class="material-symbols-outlined" aria-hidden="true"
+      <span data-rc-icon="selected" class="material-symbols-outlined" aria-hidden="true"
         >menu_open</span
       >
     </button>
@@ -184,13 +173,13 @@ router's active class.
   <rc-navigation-rail>
     <a href="/library" aria-current="page">
       <span data-rc-navigation-indicator>
-        <span data-rc-navigation-icon aria-hidden="true">local_library</span>
+        <span data-rc-icon aria-hidden="true">local_library</span>
         <span>Library</span>
       </span>
     </a>
     <a href="/settings">
       <span data-rc-navigation-indicator>
-        <span data-rc-navigation-icon aria-hidden="true">settings</span>
+        <span data-rc-icon aria-hidden="true">settings</span>
         <span>Settings</span>
       </span>
     </a>
@@ -202,18 +191,18 @@ router's active class.
   <rc-navigation-rail expanded>
     <rc-fab slot="header" position="block-start-inline-start" style="--rc-fab-position: static">
       <button type="button" aria-label="New note">
-        <span data-rc-button-icon aria-hidden="true">add</span>
+        <span data-rc-icon aria-hidden="true">add</span>
       </button>
     </rc-fab>
     <a href="/library" aria-current="page">
       <span data-rc-navigation-indicator>
-        <span data-rc-navigation-icon aria-hidden="true">local_library</span>
+        <span data-rc-icon aria-hidden="true">local_library</span>
         <span>Library</span>
       </span>
     </a>
     <a href="/settings">
       <span data-rc-navigation-indicator>
-        <span data-rc-navigation-icon aria-hidden="true">settings</span>
+        <span data-rc-icon aria-hidden="true">settings</span>
         <span>Settings</span>
       </span>
     </a>

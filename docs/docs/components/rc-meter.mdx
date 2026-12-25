@@ -1,0 +1,156 @@
+---
+title: rc-meter
+description: 'Native <meter> enhancer with severity styling from low, high, and optimum, labeled threshold marks, and a formatted value display.'
+---
+
+import { ApiTable } from '@site/src/components/ApiTable';
+import { AtAGlance } from '@site/src/components/AtAGlance';
+import { MeterDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
+
+# rc-meter
+
+Native `<meter>` enhancer with severity styling from `low`, `high`, and `optimum`, labeled
+threshold marks, and a formatted value display. It follows the
+[WAI-ARIA APG Meter pattern](https://www.w3.org/WAI/ARIA/apg/patterns/meter/) by keeping the
+native element.
+
+<AtAGlance
+  packageName="@rcarls/rc-meter"
+  tag="rc-meter"
+  native="Requires a native meter child; an optional datalist adds marks"
+  state="Native reading with optional host control"
+  events={[]}
+  related={[
+    { label: 'rc-progress', href: '/components/rc-progress' },
+    { label: 'rc-slider', href: '/components/rc-slider' },
+  ]}
+/>
+
+## Installation
+
+<Install tag="rc-meter" />
+
+## Usage
+
+Wrap a native `<meter>`, and name it with a `<label for>` or `aria-label`; the component renders
+no label of its own. The `<meter>` owns `min`, `max`, `low`, `high`, and `optimum`. Both forms
+work before JavaScript loads, when the browser draws its own meter.
+
+```html
+<label for="requests">Requests today</label>
+<rc-meter display="inline-end" value-text="1,240 of 2,000">
+  <meter
+    id="requests"
+    value="1240"
+    max="2000"
+    low="1000"
+    high="1600"
+    optimum="0"
+    aria-valuetext="1,240 of 2,000"
+  ></meter>
+  <datalist>
+    <option value="1000" label="50%"></option>
+    <option value="1600" label="80%"></option>
+  </datalist>
+</rc-meter>
+```
+
+## Live demo
+
+<MeterDemo />
+
+## Updating the value
+
+Bind the native child's `value` when your framework already renders the `<meter>`, as the live
+demo does. The component updates as the native value or bounds change. Use host `default-value`
+to seed an uncontrolled meter once. Include the same initial value on the native child so it is
+available before JavaScript loads.
+
+For host control, set the `rc-meter` element's `value` property or attribute. Set the property to
+`undefined` or remove the attribute to release control and keep the current reading. Subsequent
+native value changes then drive the display. While controlled, the host value takes precedence
+over direct changes to the native reading. The getter reports the native value after browser
+clamping. Non-finite writes leave the current reading in place. Programmatic updates are silent.
+
+```html
+<rc-meter value="1240">
+  <meter aria-label="Requests today" value="1240" max="2000"></meter>
+</rc-meter>
+```
+
+## Displaying the reading
+
+Use `display="inline-end"` or `display="inline-start"` for long or localized text. Use
+`display="overlay"` for a short reading centered on the track. With no `value-text` override,
+the display shows a localized percentage of the range. Supply plain text in the
+`value-display` slot to customize the visual reading independently.
+
+## Accessibility
+
+The native `<meter>` keeps its `meter` role and value, so assistive technology reads the same
+value before and after upgrade. Put units or other value context in `aria-valuetext` on the
+native child. Host `value-text` overrides it while set and also supplies the default visible text. The
+track, fill, marks, and value display are decorative (`aria-hidden`). The meter takes no focus
+and has no keyboard interaction.
+
+Color alone doesn't tell people the level, so a meter with `low` or `high` also says it in a
+[word](#level-words). TalkBack in Firefox for Android skips every `<meter>`, enhanced or not. Repeat
+an important reading in ordinary text near the meter. Use `rc-progress` for task completion.
+
+## Regions
+
+The fill color follows the region the value falls in, using the same rules browsers apply to a
+native `<meter>`:
+
+| `optimum` lies  | Optimum region       | Suboptimal region           | Poor region    |
+| --------------- | -------------------- | --------------------------- | -------------- |
+| Below `low`     | `value ≤ low`        | `low < value ≤ high`        | `value > high` |
+| Above `high`    | `value ≥ high`       | `low ≤ value < high`        | `value < low`  |
+| Within the band | `low ≤ value ≤ high` | below `low` or above `high` | none           |
+
+`low` defaults to `min` and `high` to `max`. For three bands with room for each severity, set
+`min < low < high < max` and put `optimum` below `low` or above `high`. Theme the colors
+with `--rc-meter-fill-background`, `--rc-meter-suboptimal-fill-background`, and
+`--rc-meter-poor-fill-background`. The unfilled track takes the current region's color at
+`--rc-meter-track-opacity` unless a theme sets `--rc-meter-track-background`.
+
+Where the browser supports custom states, the host also matches `:state(optimum)`,
+`:state(suboptimal)`, or `:state(poor)`. The color tokens work in every supported browser, so
+prefer them for theming.
+
+### Level words
+
+A meter with a `low` or `high` attribute shows a word for its region after the reading, such as
+“1,240 of 2,000, Fair”, when `display` is set. Assistive technology gets the same word through
+`aria-description` on the native child, with or without `display`. Browsers without
+`aria-description` still show the visible word.
+
+The words are “Good” (`optimum`), “Fair” (`suboptimal`), and “Poor” (`poor`). Set `messages` to say
+what a level means in your app. An empty string shows and announces nothing for that region.
+
+```js
+meter.messages = { optimum: '', suboptimal: 'Near limit', poor: 'Over limit' };
+```
+
+To announce your own status instead, set `aria-describedby` or `aria-description` on the native
+child. The visible word stays. Style it with the `level` part.
+
+## Marks
+
+A direct-child `<datalist>` of `<option>` elements draws threshold marks across the track, with
+a label row below it. Option values are in the meter's own units. An option's `label`, or else
+its text, is the visible label; without either, the label is the percentage of the range,
+formatted for the element's `lang`. The first valid mark at each position wins. Disabled options,
+invalid numbers, and values outside the meter's range are skipped. Endpoint labels align inward.
+When the labels would overlap or overflow, they wrap into a key below the track with their
+percentages. A `<datalist>` renders nothing before upgrade.
+
+## Forced colors
+
+In forced-colors mode the fill uses `Highlight`, the track gets a `CanvasText` border, and marks
+use `CanvasText`. All regions look the same there, so the level word tells them apart.
+
+## API
+
+<ApiTable tag="rc-meter" />

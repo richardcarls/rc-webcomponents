@@ -1,0 +1,43 @@
+[
+  {
+    "level": "Interaction",
+    "tags": [
+      "rc-adaptive-menu",
+      "rc-fab",
+      "rc-fab-menu",
+      "rc-menubar",
+      "rc-navigation-bar",
+      "rc-navigation-rail",
+      "rc-pagination"
+    ],
+    "reason": "Exercise each navigation layout with a hardware keyboard and touch. Verify roving focus, current destination and return from nested actions."
+  },
+  {
+    "level": "Interaction",
+    "tags": ["rc-chip", "rc-chip-group", "rc-search-bar", "rc-transfer-list"],
+    "reason": "Listen for selection and result counts as items are filtered, moved and removed. Check the next focus target after removal."
+  },
+  {
+    "level": "Extended",
+    "tags": [
+      "rc-carousel",
+      "rc-carousel-item",
+      "rc-page-turner",
+      "rc-page-turner-page",
+      "rc-scroller",
+      "rc-virtual-canvas",
+      "rc-virtual-scroller"
+    ],
+    "reason": "Swipe past a viewport boundary with a physical device. Check position announcements, reading order and focus when content is recycled."
+  },
+  {
+    "level": "Extended",
+    "tags": ["rc-splitter"],
+    "reason": "Test reader adjustment gestures in both directions, identifying the active thumb or pane and listening for boundary feedback."
+  },
+  {
+    "level": "Extended",
+    "tags": ["rc-editor-toolbar"],
+    "reason": "The Markdown editor renders this toolbar, so notes-touch reaches it without naming it. Apply formatting to a selection, undo it and check that the caret returns."
+  }
+]

@@ -55,6 +55,8 @@ test('options are wrapped in a <ul role="presentation">', async () => {
 
   expect($ul).not.toBeNull();
   expect($ul?.getAttribute('role')).toBe('presentation');
+
+  await expect.element(screen.getByRole('option', { name: 'Banana' })).toBeInTheDocument();
 });
 
 test('has no automated accessibility violations', async () => {
@@ -64,6 +66,11 @@ test('has no automated accessibility violations', async () => {
   $listbox.options = OPTIONS;
   await $listbox.updateComplete;
 
+  await expectNoA11yViolations($listbox);
+
+  $listbox.setSelectedValues(['apple']);
+  await $listbox.updateComplete;
+  expect($listbox.querySelector('[aria-selected="true"]')?.textContent?.trim()).toBe('Apple');
   await expectNoA11yViolations($listbox);
 });
 
@@ -85,6 +92,60 @@ test('bootstraps from pre-rendered <ul>/<li> children', async () => {
   expect($opts).toHaveLength(2);
   expect($opts[0].getAttribute('data-value')).toBe('apple');
   expect($opts[1].getAttribute('data-value')).toBe('banana');
+  await expect.element(screen.getByRole('option', { name: 'Banana' })).toBeInTheDocument();
+});
+
+test('activates options on a click without pointer events', async () => {
+  const screen = render(html`<rc-listbox aria-label="Fruit"></rc-listbox>`);
+  const $listbox = (await screen.getByRole('listbox').element()) as RCListbox;
+  const handler = vi.fn();
+
+  $listbox.options = OPTIONS;
+  $listbox.addEventListener('rc-listbox-change', handler);
+
+  const $banana = (await screen.getByRole('option', { name: 'Banana' }).element()) as HTMLElement;
+  const $cherry = (await screen.getByRole('option', { name: 'Cherry' }).element()) as HTMLElement;
+
+  $banana.click();
+  $cherry.click();
+
+  expect($listbox.selectedValues).toEqual(['banana']);
+  expect(handler).toHaveBeenCalledOnce();
+});
+
+test('activates an option on a lone mouse click, as Firefox sends for a TalkBack double-tap', async () => {
+  const screen = render(html`<rc-listbox aria-label="Fruit"></rc-listbox>`);
+  const $listbox = (await screen.getByRole('listbox').element()) as RCListbox;
+
+  $listbox.options = OPTIONS;
+
+  const $banana = (await screen.getByRole('option', { name: 'Banana' }).element()) as HTMLElement;
+  const mouse = (type: string) =>
+    new MouseEvent(type, { bubbles: true, cancelable: true, composed: true, detail: 1 });
+
+  const mousedown = mouse('mousedown');
+
+  $banana.dispatchEvent(mousedown);
+  $banana.dispatchEvent(mouse('mouseup'));
+  $banana.dispatchEvent(mouse('click'));
+
+  // Canceling mousedown keeps focus on the control that owns the list.
+  expect(mousedown.defaultPrevented).toBe(true);
+  expect($listbox.selectedValues).toEqual(['banana']);
+});
+
+test('a focusable listbox keeps the default mousedown on an option, so it takes focus', async () => {
+  const screen = render(html`<rc-listbox aria-label="Fruit" tabindex="0"></rc-listbox>`);
+  const $listbox = (await screen.getByRole('listbox').element()) as RCListbox;
+
+  $listbox.options = OPTIONS;
+
+  const $banana = (await screen.getByRole('option', { name: 'Banana' }).element()) as HTMLElement;
+  const mousedown = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail: 1 });
+
+  $banana.dispatchEvent(mousedown);
+
+  expect(mousedown.defaultPrevented).toBe(false);
 });
 
 test('options setter replaces pre-rendered DOM', async () => {
@@ -108,6 +169,27 @@ test('options setter replaces pre-rendered DOM', async () => {
   expect($opts[0].textContent?.trim()).toBe('Cherry');
 });
 
+test('assigning the same options array again keeps the option elements', async () => {
+  const screen = render(html`<rc-listbox aria-label="Fruit"></rc-listbox>`);
+  const $listbox = (await screen.getByRole('listbox').element()) as RCListbox;
+  const options = [
+    { value: 'apple', label: 'Apple' },
+    { value: 'banana', label: 'Banana' },
+  ];
+
+  $listbox.options = options;
+
+  const $banana = $listbox.querySelector('[data-value="banana"]');
+
+  $listbox.options = options;
+
+  expect($listbox.querySelector('[data-value="banana"]')).toBe($banana);
+
+  $listbox.options = [...options];
+
+  expect($listbox.querySelector('[data-value="banana"]')).not.toBe($banana);
+});
+
 test('aria-selected reflects setSelectedValues', async () => {
   const screen = render(html`<rc-listbox></rc-listbox>`);
   const $listbox = (await screen.getByRole('listbox').element()) as RCListbox;
@@ -125,14 +207,20 @@ test('selected option colors use CSS custom properties', async () => {
   const screen = render(html`<rc-listbox></rc-listbox>`);
   const $listbox = (await screen.getByRole('listbox').element()) as RCListbox;
 
-  $listbox.style.setProperty('--rc-listbox-selected-bg', 'rgb(1, 2, 3)');
-  $listbox.style.setProperty('--rc-listbox-selected-color', 'rgb(4, 5, 6)');
+  $listbox.style.setProperty('--rc-highlight', 'rgb(24, 32, 64)');
+  $listbox.style.setProperty('--rc-highlight-text', 'rgb(255, 254, 253)');
   $listbox.options = OPTIONS;
   $listbox.setSelectedValues(['apple']);
+  await $listbox.updateComplete;
 
   const $option = $listbox.querySelector('li[role="option"][aria-selected="true"]');
 
   expect($option).not.toBeNull();
+  expect(getComputedStyle($option!).backgroundColor).toBe('rgb(24, 32, 64)');
+  expect(getComputedStyle($option!).color).toBe('rgb(255, 254, 253)');
+
+  $listbox.style.setProperty('--rc-listbox-selected-bg', 'rgb(1, 2, 3)');
+  $listbox.style.setProperty('--rc-listbox-selected-color', 'rgb(4, 5, 6)');
   expect(getComputedStyle($option!).backgroundColor).toBe('rgb(1, 2, 3)');
   expect(getComputedStyle($option!).color).toBe('rgb(4, 5, 6)');
 });
@@ -409,4 +497,29 @@ test('writes the create option in its own locale and rewrites it when lang chang
 
   host.lang = 'en';
   await vi.waitFor(() => expect(option()?.textContent?.trim()).toBe('Create "\u2068pears\u2069"'));
+});
+
+test('focusing the listbox makes the selected option active, or the first one', async () => {
+  const screen = render(html`<rc-listbox tabindex="0"></rc-listbox>`);
+  const $listbox = (await screen.getByRole('listbox').element()) as RCListbox;
+
+  $listbox.options = OPTIONS;
+  $listbox.setSelectedValues(['banana']);
+  await $listbox.updateComplete;
+
+  $listbox.focus();
+
+  const $banana = $listbox.querySelector<HTMLElement>('[data-value="banana"]')!;
+
+  expect($listbox.getAttribute('aria-activedescendant')).toBe($banana.id);
+
+  $listbox.blur();
+  $listbox.setSelectedValues([]);
+  $listbox.focus();
+
+  const $apple = $listbox.querySelector<HTMLElement>('[data-value="apple"]')!;
+
+  expect($listbox.getAttribute('aria-activedescendant')).toBe($apple.id);
+  // Focus only moves the cursor; it never selects.
+  expect($listbox.selectedValues).toEqual([]);
 });

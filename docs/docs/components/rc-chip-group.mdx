@@ -1,12 +1,12 @@
 ---
 title: rc-chip-group
+description: 'Adaptive wrapping and scrolling layout for native-backed chips and arbitrary elements.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { ChipGroupDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-chip-group
 
@@ -27,31 +27,12 @@ arbitrary direct children.
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
-
-```sh
-npm install @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
-
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-chip-group/define';
-```
+<Install tag="rc-chip-group" />
 
 The define entry also registers `rc-chip`, which the group uses for its
 internal Show all/Show less action.
 
-## Native filter markup
+## Usage
 
 Keep fieldset, legend, form value, and selection semantics native:
 
@@ -77,6 +58,20 @@ selection.
 
 <ChipGroupDemo />
 
+## Accessibility
+
+- `kind="filter"` keeps the native radios or checkboxes as the selection controls, so the
+  author's fieldset and legend name the group and each input keeps its role, label, and
+  checked state.
+- `kind="assist"` gives the group `role="toolbar"` and an `aria-label` from `label`. It is a
+  single tab stop: arrow keys along the row move between chips, wrapping, and Home and End move
+  to the first and last chip. The arrow keys follow the inline direction, so Left and Right
+  swap in right-to-left text.
+- `kind="generic"` adds no role or keyboard behavior.
+
+The **Show all** and **Show less** action is a native button whose name changes with the
+state, and its icon and separator are decorative.
+
 ## Adaptive layout
 
 `layout="auto"` is the default. The group first measures its natural wrapped
@@ -90,6 +85,10 @@ Use `layout="wrap"` to always wrap or `layout="scroll"` to always keep one
 horizontal row. The component uses actual rendered rows, so container size,
 text scaling, localization, and consumer content all participate in the
 decision without device-pixel-ratio special cases.
+
+The scrolling row hides its scrollbar, so a vertical mouse wheel over it scrolls
+the row along its inline axis. At either end of the row, the wheel scrolls the
+page as usual. Touch, touch-pad, and Shift+wheel scrolling stay native.
 
 ## Coordination modes
 

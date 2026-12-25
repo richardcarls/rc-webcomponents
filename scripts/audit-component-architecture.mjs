@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -7,49 +8,35 @@ const DEFAULT_ROOT = resolve(SCRIPT_DIR, '..');
 
 export const MARKER_CONTRACTS = {
   'data-rc-action-overflowed': 'component-state',
+  'data-rc-action-priority': 'authored-behavior',
   'data-rc-action-promoted': 'component-state',
+  'data-rc-action-show-label': 'authored-structure',
+  'data-rc-active': 'component-state',
   'data-rc-anchor': 'internal-controller',
   'data-rc-anchor-style': 'style-sentinel',
   'data-rc-bottom-sheet-handle': 'authored-behavior',
-  'data-rc-button-icon': 'authored-structure',
-  'data-rc-button-label': 'authored-structure',
   'data-rc-button-progress': 'authored-structure',
-  'data-rc-button-selected-icon': 'authored-structure',
-  'data-rc-chip-icon': 'authored-structure',
-  'data-rc-chip-label': 'authored-structure',
+  'data-rc-clone': 'internal-component',
   'data-rc-dialog-resize-axis': 'authored-behavior',
   'data-rc-dialog-resize-origin': 'authored-behavior',
   'data-rc-field-control': 'authored-behavior',
   'data-rc-icon': 'authored-structure',
+  'data-rc-label': 'authored-structure',
   'data-rc-light-dom-base': 'style-sentinel',
   'data-rc-list-item-toggle': 'authored-behavior',
-  'data-rc-list-leading': 'authored-structure',
-  'data-rc-list-position': 'component-state',
-  'data-rc-list-supporting': 'authored-structure',
   'data-rc-live-announcer': 'internal-controller',
-  'data-rc-material-rich-tooltip': 'authored-theme-hook',
-  'data-rc-menu-icon': 'authored-structure',
-  'data-rc-menu-label': 'authored-structure',
-  'data-rc-menu-leading': 'authored-structure',
-  'data-rc-menu-shortcut': 'authored-structure',
-  'data-rc-menu-trailing': 'authored-structure',
-  'data-rc-navigation-collapse-icon': 'authored-structure',
-  'data-rc-navigation-expand-icon': 'authored-structure',
-  'data-rc-navigation-icon': 'authored-structure',
-  'data-rc-navigation-indicator': 'authored-behavior',
-  'data-rc-navigation-label': 'authored-structure',
   'data-rc-native': 'authored-theme-hook',
+  'data-rc-navigation-indicator': 'authored-behavior',
+  'data-rc-page': 'authored-behavior',
+  'data-rc-partial': 'authored-structure',
   'data-rc-popover-fallback-open': 'internal-controller',
-  'data-rc-range-slider-reflector': 'internal-component',
   'data-rc-reorder-handle': 'authored-behavior',
   'data-rc-resize-corner': 'internal-controller',
-  'data-rc-scroller-span': 'authored-behavior',
-  'data-rc-segmented-button-selected-icon': 'authored-structure',
+  'data-rc-sort-first': 'authored-behavior',
+  'data-rc-sort-key': 'authored-behavior',
+  'data-rc-tone': 'authored-theme-hook',
   'data-rc-type-scale': 'authored-theme-hook',
-  'data-rc-view-transition': 'authored-theme-hook',
-  'data-rc-win31-default': 'authored-theme-hook',
   'data-rc-win31-inactive': 'authored-theme-hook',
-  'data-rc-win31-toggle': 'authored-theme-hook',
 };
 
 export const REMOVED_TOKEN_CONTRACTS = new Set([
@@ -114,6 +101,7 @@ export const PRIVATE_THEME_TOKEN_CONTRACTS = {
     '--_rc-field-legend-y',
   ]),
   'rc-theme-substrate': new Set(),
+  'rc-theme-tailwind': new Set(),
   'rc-theme-win31': new Set(),
 };
 
@@ -133,28 +121,42 @@ export const PRIVATE_THEME_TOKEN_CONTRACTS = {
  * external-hook tier: every reference in their own namespace is meant to be
  * locally defined.
  */
+export const THEME_PACKAGES = [
+  'rc-theme-material',
+  'rc-theme-substrate',
+  'rc-theme-tailwind',
+  'rc-theme-win31',
+];
+
 export const THEME_OWNED_TOKEN_PREFIXES = {
   'rc-theme-material': '--md-sys-',
   'rc-theme-substrate': '--substrate-',
+  'rc-theme-tailwind': '--tailwind-',
   'rc-theme-win31': '--win31-',
 };
 
 export const THEME_SELECTOR_BUDGETS = {
   'rc-theme-material': {
     // Grouped fields and expanded list details add three part selectors.
-    parts: 111,
-    // Dialog surfaces add no marker coupling; the retained growth comes from
-    // documented chip-icon and visible-list-position contracts.
-    // Four selectors opt the authored rich-tooltip structure into Material styling.
-    markerHooks: 75,
+    // +4: created chips in rc-select and rc-combobox, and their hover.
+    // +2: rc-meter's mark labels and value display take the label-small type.
+    parts: 117,
+    // Shared [data-rc-icon]/[data-rc-label] roles, custom states, and :has()
+    // structure replaced most per-component markers (92 before). The rest:
+    // rc-pagination and rc-data-table style their authored [data-rc-page] and
+    // [data-rc-sort-key] controls. Promoted actions marked
+    // [data-rc-action-show-label] keep their label visible.
+    markerHooks: 76,
     // Dropped from 13: the reduced-motion refinement replaced a blunt
     // *, !important sweep (2 declarations) with token-level overrides.
     // The audit's own comment-stripping fix also corrected a false count
     // (raw text included 3 !important mentions inside a prose comment).
     importantDeclarations: 9,
-    idSelectors: 3,
-    // Grouped and provider-backed field variants add fifteen modifier selectors.
-    modifierHooks: 74,
+    // Was 3 before hex color fallbacks stopped counting as ID selectors.
+    idSelectors: 0,
+    // Grouped and provider-backed field variants add fifteen modifier selectors;
+    // the rich tooltip is the .rc-popover--rich variant.
+    modifierHooks: 78,
   },
   'rc-theme-substrate': {
     // Grew with rc-field coverage: the field's own anatomy plus the resets a
@@ -162,7 +164,20 @@ export const THEME_SELECTOR_BUDGETS = {
     parts: 45,
     // +1: the overrides layer keeps rc-adaptive-menu overflow rows on the
     // menu's item tokens ([data-rc-action-overflowed]).
-    markerHooks: 23,
+    // rc-pagination and rc-data-table style their authored [data-rc-page] and
+    // [data-rc-sort-key] controls.
+    markerHooks: 19,
+    importantDeclarations: 1,
+    idSelectors: 0,
+    modifierHooks: 0,
+  },
+  'rc-theme-tailwind': {
+    // Mirrors substrate's coverage, including the rc-field control-provider
+    // resets and the rc-adaptive-menu overflow overrides.
+    parts: 44,
+    // rc-pagination and rc-data-table style their authored [data-rc-page] and
+    // [data-rc-sort-key] controls.
+    markerHooks: 19,
     importantDeclarations: 1,
     idSelectors: 0,
     modifierHooks: 0,
@@ -175,10 +190,13 @@ export const THEME_SELECTOR_BUDGETS = {
     // +3: the overrides layer keeps rc-adaptive-menu overflow rows on the
     // menu's item tokens, including the native-control reset Win31 needs
     // because it draws buttons on the control rather than through tokens.
-    markerHooks: 22,
+    // rc-pagination and rc-data-table style their authored [data-rc-page] and
+    // [data-rc-sort-key] controls.
+    markerHooks: 16,
     importantDeclarations: 8,
     idSelectors: 0,
-    modifierHooks: 0,
+    // The .rc-button--default and .rc-switch--toggle variants.
+    modifierHooks: 4,
   },
 };
 
@@ -190,7 +208,28 @@ export const THEME_SELECTOR_BUDGETS = {
  * for a component's own source, and theme names for motion a theme package
  * adds on top of a component (see rc-theme-material below).
  */
+/*
+ * Documented CSS custom properties that still lack a `syntax` in the
+ * manifest (`@cssprop {<syntax>} --name`). The count may only go down: new or
+ * changed properties should state their syntax, and lowering this number
+ * after a backfill keeps it from creeping back up.
+ */
+export const CSS_PROPERTY_SYNTAX_BASELINE = 946;
+
+/** Counts documented CSS properties with and without a manifest syntax. */
+export function cssPropertySyntaxCoverage(declarations) {
+  const properties = declarations.flatMap((declaration) => declaration.cssProperties ?? []);
+  const withSyntax = properties.filter((property) => property.syntax).length;
+
+  return { total: properties.length, withSyntax, missing: properties.length - withSyntax };
+}
+
 export const ANIMATED_LAYOUT_PROPERTY_BUDGETS = {
+  // The hidden fit probe runs a 1ms width transition, not visible motion: a
+  // token change in a static row repaints nothing, and WebKit needs the
+  // running transition to schedule the rendering update that delivers the
+  // probe's ResizeObserver entry.
+  'rc-carousel': new Set(['inline-size']),
   // The `<details>` panel measures its open state as actual box height;
   // `calc-size()` isn't broadly supported enough yet to be the primary
   // mechanism. See the motion guide for the tradeoff.
@@ -221,7 +260,8 @@ export const PACKAGE_ID_SELECTOR_BUDGETS = {
   // Grew by two when the overflow trigger gained token-driven :hover and
   // :active states, so themes no longer need ::part rules that cannot reach
   // menus inside other shadow roots.
-  'rc-adaptive-menu': 16,
+  // The legacy viewport-unit fallback repeats the popup's ID selector.
+  'rc-adaptive-menu': 17,
   'rc-app-bar': 29,
   'rc-carousel': 7,
   'rc-chip-group': 10,
@@ -265,6 +305,7 @@ export const PHYSICAL_CSS_ALLOWLIST = {
     'visual-viewport offsets and viewport safe-area insets are physical',
   'packages/rc-theme-material/components/select.css': 'visual-viewport offsets are physical',
   'packages/rc-theme-substrate/components/select.css': 'visual-viewport offsets are physical',
+  'packages/rc-theme-tailwind/components/select.css': 'visual-viewport offsets are physical',
   'packages/rc-virtual-canvas/src/rc-virtual-canvas.styles.ts': 'canvas pixel space is physical',
   'packages/rc-common/src/AnchorController.ts':
     'emits physical CSS only after resolving the placement against the flow',
@@ -357,10 +398,12 @@ export function findAllowlistErrors(hits, allowlist, describe) {
 
 const NON_COMPONENT_PACKAGES = new Set([
   'rc-common',
+  'rc-react',
   'rc-textarea-adapters',
   'rc-textarea-plugin-markdown',
   'rc-theme-material',
   'rc-theme-substrate',
+  'rc-theme-tailwind',
   'rc-theme-win31',
   'rc-webcomponents',
 ]);
@@ -406,8 +449,48 @@ export function extractTokenReferences(text) {
   const fromStyleQueries = [...text.matchAll(/style\(\s*(--(?:_)?rc-[a-z0-9-]+)\s*:/g)].map(
     (match) => match[1],
   );
+  // rcToken() writes the var() at runtime, so the source only names the token.
+  const fromRcToken = [...text.matchAll(/rcToken\(\s*['"](--rc-[a-z0-9-]+)['"]/g)].map(
+    (match) => match[1],
+  );
 
-  return new Set([...fromVars, ...fromComputedStyles, ...fromStyleQueries]);
+  return new Set([...fromVars, ...fromComputedStyles, ...fromStyleQueries, ...fromRcToken]);
+}
+
+/** Shared token names from the token contract, the owner of their defaults. */
+export function readSharedTokens(root) {
+  const contractPath = join(root, 'packages/rc-webcomponents/themes/token-contract.mjs');
+
+  if (!existsSync(contractPath)) {
+    return extractTokenDefinitions(read(join(root, 'packages/rc-webcomponents/themes/base.css')));
+  }
+
+  return new Set(Object.keys(createRequire(import.meta.url)(contractPath).tokens));
+}
+
+/**
+ * Counts `#id` selectors in CSS text, skipping hex colors such as `#fff` or
+ * `#b45309`, which also follow a space or comma inside a declaration value.
+ */
+export function countIdSelectors(text) {
+  return (text.match(/(^|[\s>,+~])#(?![0-9a-fA-F]{3,8}\b)[a-zA-Z_-]/gm) ?? []).length;
+}
+
+/**
+ * Finds hand-written var() reads of shared tokens in component source. They
+ * must go through rcToken() so their fallback matches the contract default.
+ * Comments are ignored, since @cssprop text documents defaults as var().
+ */
+export function findRawSharedTokenReads(text, sharedTokens) {
+  const withoutComments = text.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^\s*\/\/.*$/gm, ' ');
+
+  return sorted(
+    new Set(
+      [...withoutComments.matchAll(/var\(\s*(--rc-[a-z0-9-]+)/g)]
+        .map((match) => match[1])
+        .filter((token) => sharedTokens.has(token)),
+    ),
+  );
 }
 
 /*
@@ -656,7 +739,7 @@ export function extractThemeSelectorMetrics(css) {
     parts: (withoutComments.match(/::part\(/g) ?? []).length,
     markerHooks: (withoutComments.match(/\[data-rc-/g) ?? []).length,
     importantDeclarations: (withoutComments.match(/!important/g) ?? []).length,
-    idSelectors: (withoutComments.match(/(^|[\s>,+~])#[a-zA-Z_-]/gm) ?? []).length,
+    idSelectors: countIdSelectors(withoutComments),
     modifierHooks: (withoutComments.match(/\.rc-[a-z0-9-]+--[a-z0-9-]+/g) ?? []).length,
   };
 }
@@ -731,7 +814,10 @@ function inspectPackage(directory, declarations, baseTokens) {
   const markers = extractMarkers(source);
   const tokens = extractTokenReferences(source);
   const transitionAnalysis = extractTransitionAnalysis(source);
-  const hasLightDomBase = markers.has('data-rc-light-dom-base');
+  // Packages register their base stylesheet through rc-common's helper, which
+  // writes the sentinel attribute itself.
+  const hasLightDomBase =
+    markers.has('data-rc-light-dom-base') || /\bdefineLightDomBaseStyles\(/.test(source);
   const hasShadowStyles = sourceFiles.some(
     (path) => path.endsWith('.styles.ts') || /static\s+(?:override\s+)?styles\s*=/.test(read(path)),
   );
@@ -779,7 +865,7 @@ function inspectPackage(directory, declarations, baseTokens) {
     componentTokenDependencies: sorted([...tokens].filter((token) => !baseTokens.has(token))),
     markers: sorted(markers),
     selectorMetrics: {
-      idSelectors: (source.match(/(^|[\s>,+~])#[a-zA-Z_-]/gm) ?? []).length,
+      idSelectors: countIdSelectors(source),
     },
     animatedLayoutProperties: sorted(transitionAnalysis.layoutProperties),
     transitionsAll: transitionAnalysis.transitionsAll,
@@ -849,8 +935,7 @@ export function inspectTheme(root, themeName) {
 export function runAudit(root = DEFAULT_ROOT) {
   const errors = [];
   const warnings = [];
-  const baseCss = read(join(root, 'packages/rc-webcomponents/themes/base.css'));
-  const baseTokens = extractTokenDefinitions(baseCss);
+  const baseTokens = readSharedTokens(root);
   const stylingGuide = read(join(root, 'docs/docs/guide/styling.mdx'));
   const declarations = manifestDeclarations(root);
   const packages = componentPackages(root).map((directory) =>
@@ -868,19 +953,14 @@ export function runAudit(root = DEFAULT_ROOT) {
       join(root, 'packages/rc-common/src'),
       (path) => extname(path) === '.ts' && !path.endsWith('.test.ts'),
     ),
-    ...listFiles(join(root, 'packages/rc-theme-material/components'), (path) =>
-      path.endsWith('.css'),
+    ...THEME_PACKAGES.flatMap((theme) =>
+      listFiles(join(root, 'packages', theme, 'components'), (path) => path.endsWith('.css')),
     ),
-    ...listFiles(join(root, 'packages/rc-theme-substrate/components'), (path) =>
-      path.endsWith('.css'),
-    ),
-    ...listFiles(join(root, 'packages/rc-theme-win31/components'), (path) => path.endsWith('.css')),
   ];
-  const themeEntryFiles = ['rc-theme-material', 'rc-theme-substrate', 'rc-theme-win31'].flatMap(
-    (theme) =>
-      readdirSync(join(root, 'packages', theme), { withFileTypes: true })
-        .filter((entry) => entry.isFile() && entry.name.endsWith('.css'))
-        .map((entry) => join(root, 'packages', theme, entry.name)),
+  const themeEntryFiles = THEME_PACKAGES.flatMap((theme) =>
+    readdirSync(join(root, 'packages', theme), { withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith('.css'))
+      .map((entry) => join(root, 'packages', theme, entry.name)),
   );
   const discoveredMarkers = new Set(
     [...markerFiles, ...themeEntryFiles].flatMap((path) => [...extractMarkers(read(path))]),
@@ -916,13 +996,31 @@ export function runAudit(root = DEFAULT_ROOT) {
     }
   }
 
+  const syntaxCoverage = cssPropertySyntaxCoverage(declarations);
+
+  if (syntaxCoverage.missing > CSS_PROPERTY_SYNTAX_BASELINE) {
+    errors.push(
+      `${syntaxCoverage.missing - CSS_PROPERTY_SYNTAX_BASELINE} new CSS custom properties lack a syntax; document them as @cssprop {<syntax>} --name.`,
+    );
+  } else if (syntaxCoverage.missing < CSS_PROPERTY_SYNTAX_BASELINE) {
+    warnings.push(
+      `Lower CSS_PROPERTY_SYNTAX_BASELINE to ${syntaxCoverage.missing}; more custom properties now state a syntax.`,
+    );
+  }
+
+  for (const path of sourceFiles) {
+    for (const token of findRawSharedTokenReads(read(path), baseTokens)) {
+      errors.push(
+        `${relative(root, path)}: read shared token ${token} with rcToken() instead of var().`,
+      );
+    }
+  }
+
   for (const pkg of packages.filter((entry) => entry.lightDomBase && !entry.lightDomLayered)) {
     errors.push(`${pkg.package}: injected light-DOM base CSS is not in @layer rc-base.`);
   }
 
-  const themes = ['rc-theme-material', 'rc-theme-substrate', 'rc-theme-win31'].map((theme) =>
-    inspectTheme(root, theme),
-  );
+  const themes = THEME_PACKAGES.map((theme) => inspectTheme(root, theme));
   const tokenConsumers = new Map();
 
   for (const pkg of packages) {
@@ -1130,6 +1228,7 @@ export function runAudit(root = DEFAULT_ROOT) {
       customElements: declarations.length,
       sharedTokens: baseTokens.size,
       classifiedMarkers: Object.keys(MARKER_CONTRACTS).length,
+      cssPropertySyntax: syntaxCoverage,
     },
     markerContracts: MARKER_CONTRACTS,
     packages,
@@ -1150,6 +1249,10 @@ function printAudit(result, json) {
 
   console.log(
     `Audited ${summary.componentPackages} component packages, ${summary.customElements} custom elements, ${summary.sharedTokens} shared tokens, and ${summary.classifiedMarkers} marker contracts.`,
+  );
+
+  console.log(
+    `${summary.cssPropertySyntax.withSyntax} of ${summary.cssPropertySyntax.total} documented CSS custom properties state a syntax.`,
   );
 
   for (const warning of result.warnings) {

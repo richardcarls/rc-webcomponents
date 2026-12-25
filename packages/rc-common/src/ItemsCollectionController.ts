@@ -1,4 +1,4 @@
-import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import { isServer, type ReactiveController, type ReactiveControllerHost } from 'lit';
 
 export interface ItemsCollectionBaseOption {
   value: string;
@@ -9,6 +9,11 @@ export interface ItemsCollectionBaseOption {
 
 export interface ItemsCollectionSelectableOption extends ItemsCollectionBaseOption {
   kind?: 'option';
+  /**
+   * The value is new: it isn't among the values the consumer already had. A
+   * combobox marks the options its Create action adds, and its chips show it.
+   */
+  created?: boolean;
 }
 
 export interface ItemsCollectionActionOption extends ItemsCollectionBaseOption {
@@ -56,6 +61,7 @@ export class ItemsCollectionController implements ReactiveController {
   private _ul: HTMLUListElement | null = null;
   private _options: ItemsCollectionOption[] = [];
   private _liElements: HTMLLIElement[] = [];
+  private _nextOptionId = 0;
   private _createLi: HTMLLIElement | null = null;
   private _createOption: ItemsCollectionActionOption | null = null;
   private _selectedValues = new Set<string>();
@@ -78,6 +84,41 @@ export class ItemsCollectionController implements ReactiveController {
     startY: number;
   } | null = null;
 
+  /**
+   * Time (in ms) after a canceled touch ends during which the browser's
+   * follow-up `click` still confirms it as a tap. Covers the tap-to-click
+   * delay browsers add while waiting for a possible double tap.
+   */
+  private static readonly _CANCELED_TAP_CLICK_WINDOW = 500;
+
+  /**
+   * Time (in ms) after a pointer event during which a `click` belongs to that
+   * pointer gesture. Later clicks with no pointer events, as Firefox for
+   * Android sends for a TalkBack double-tap, are activations.
+   */
+  private static readonly _POINTER_CLICK_WINDOW = 1000;
+
+  /** `timeStamp` of the last `pointerdown`, `pointerup`, or `pointercancel` on the host. */
+  private _lastPointerAt = Number.NEGATIVE_INFINITY;
+
+  /**
+   * Touch the browser canceled before it moved past the tap threshold.
+   * Firefox Android fires `pointercancel` instead of `pointerup` as soon as
+   * its scroller claims a touch, even for a stationary tap, yet still follows
+   * a real tap with `click`. That `click` confirms the tap. The record is
+   * dropped once the touch moves past the threshold (a scroll), and a click
+   * only counts while the touch is down or within
+   * `_CANCELED_TAP_CLICK_WINDOW` of `touchend`, so an unrelated later click
+   * (a screen reader activation, a script) cannot resurrect it.
+   */
+  private _canceledTouch: {
+    li: HTMLLIElement;
+    startX: number;
+    startY: number;
+    /** `timeStamp` after which a click no longer confirms; set on `touchend`. */
+    expiresAt: number;
+  } | null = null;
+
   constructor(host: ReactiveControllerHost & Element, options: ItemsCollectionControllerOptions) {
     this._host = host;
     this._idPrefix = options.idPrefix;
@@ -91,6 +132,10 @@ export class ItemsCollectionController implements ReactiveController {
     this._host.addEventListener('pointermove', this._onPointerMove);
     this._host.addEventListener('pointerup', this._onPointerUp);
     this._host.addEventListener('pointercancel', this._onPointerCancel);
+    this._host.addEventListener('touchmove', this._onTouchMove, { passive: true });
+    this._host.addEventListener('touchend', this._onTouchEnd, { passive: true });
+    this._host.addEventListener('mousedown', this._onMouseDown);
+    this._host.addEventListener('click', this._onClick);
 
     if (!this._optionsInitialized) {
       this._bootstrapFromDom();
@@ -102,7 +147,12 @@ export class ItemsCollectionController implements ReactiveController {
     this._host.removeEventListener('pointermove', this._onPointerMove);
     this._host.removeEventListener('pointerup', this._onPointerUp);
     this._host.removeEventListener('pointercancel', this._onPointerCancel);
+    this._host.removeEventListener('touchmove', this._onTouchMove);
+    this._host.removeEventListener('touchend', this._onTouchEnd);
+    this._host.removeEventListener('mousedown', this._onMouseDown);
+    this._host.removeEventListener('click', this._onClick);
     this._pendingTouchActivation = null;
+    this._canceledTouch = null;
   }
 
   // -- Accessors --
@@ -173,6 +223,13 @@ export class ItemsCollectionController implements ReactiveController {
   setOptions(options: ItemsCollectionOption[]): void {
     this._optionsInitialized = true;
     this._options = [...options];
+
+    // A server render has no light DOM to build; the client builds it when the
+    // element hydrates and the options are set again.
+    if (isServer) {
+      return;
+    }
+
     this._ensureContainer();
     this._syncOptionsToDom();
   }
@@ -183,7 +240,7 @@ export class ItemsCollectionController implements ReactiveController {
     this._options = [...this._options, opt];
 
     const ul = this._ensureContainer();
-    const li = this._createLiElement(opt, this._options.length - 1);
+    const li = this._createLiElement(opt);
 
     this._liElements.push(li);
 
@@ -268,7 +325,6 @@ export class ItemsCollectionController implements ReactiveController {
     }
 
     this._createLi.setAttribute('data-value', this._createOption.value);
-    this._createLi.setAttribute('data-kind', 'action');
     this._createLi.setAttribute('data-action', this._createOption.action);
     this._setLabelText(this._createLi, this._createOption.label);
   }
@@ -288,7 +344,6 @@ export class ItemsCollectionController implements ReactiveController {
     }
 
     ul.setAttribute('role', 'presentation');
-    ul.setAttribute('aria-hidden', 'true');
     this._ul = ul;
 
     return ul;
@@ -303,7 +358,6 @@ export class ItemsCollectionController implements ReactiveController {
 
     this._ul = ul;
     ul.setAttribute('role', 'presentation');
-    ul.setAttribute('aria-hidden', 'true');
 
     const liElements = Array.from(ul.querySelectorAll<HTMLLIElement>(':scope > li'));
 
@@ -323,7 +377,7 @@ export class ItemsCollectionController implements ReactiveController {
       options.push({ value, label, disabled });
 
       li.setAttribute('role', 'option');
-      li.setAttribute('id', `${this._idPrefix}-${i}`);
+      li.setAttribute('id', `${this._idPrefix}-${this._nextOptionId++}`);
       li.setAttribute('part', 'option');
       li.setAttribute('data-value', value);
       li.setAttribute('aria-selected', this._selectedValues.has(value) ? 'true' : 'false');
@@ -341,15 +395,24 @@ export class ItemsCollectionController implements ReactiveController {
 
   private _syncOptionsToDom(): void {
     const ul = this._ensureContainer();
+    const previousIds = new Map<string, string[]>();
 
-    for (const li of this._liElements) {
+    // Match duplicate values in occurrence order. A removed option's ID is never
+    // assigned to a different value, even across multiple replacements.
+    for (const li of [...this._liElements].reverse()) {
+      const key = JSON.stringify([li.getAttribute('data-value'), li.getAttribute('data-action')]);
+      const ids = previousIds.get(key) ?? [];
+
+      ids.push(li.id);
+      previousIds.set(key, ids);
       li.remove();
     }
 
     this._liElements = [];
 
-    for (let i = 0; i < this._options.length; i++) {
-      const li = this._createLiElement(this._options[i], i);
+    for (const option of this._options) {
+      const key = JSON.stringify([option.value, option.kind === 'action' ? option.action : null]);
+      const li = this._createLiElement(option, previousIds.get(key)?.pop());
 
       this._liElements.push(li);
       ul.appendChild(li);
@@ -362,35 +425,37 @@ export class ItemsCollectionController implements ReactiveController {
     this._syncFilterToDom();
   }
 
-  private _createLiElement(opt: ItemsCollectionOption, index: number): HTMLLIElement {
-    const li = document.createElement('li');
+  private _createLiElement(
+    opt: ItemsCollectionOption,
+    id = `${this._idPrefix}-${this._nextOptionId++}`,
+  ): HTMLLIElement {
+    const $li = document.createElement('li');
 
-    li.setAttribute('role', 'option');
-    li.setAttribute('id', `${this._idPrefix}-${index}`);
-    li.setAttribute('part', 'option');
-    li.setAttribute('data-value', opt.value);
-    li.setAttribute('data-kind', opt.kind ?? 'option');
+    $li.setAttribute('role', 'option');
+    $li.setAttribute('id', id);
+    $li.setAttribute('part', 'option');
+    $li.setAttribute('data-value', opt.value);
 
     if (opt.kind === 'action') {
-      li.setAttribute('data-action', opt.action);
+      $li.setAttribute('data-action', opt.action);
     } else {
-      li.removeAttribute('data-action');
+      $li.removeAttribute('data-action');
     }
 
-    li.setAttribute('aria-selected', this._selectedValues.has(opt.value) ? 'true' : 'false');
-    li.setAttribute('aria-disabled', opt.disabled ? 'true' : 'false');
+    $li.setAttribute('aria-selected', this._selectedValues.has(opt.value) ? 'true' : 'false');
+    $li.setAttribute('aria-disabled', opt.disabled ? 'true' : 'false');
 
     if (this._checkmark) {
-      this._ensureCheckmark(li);
+      this._ensureCheckmark($li);
     }
 
-    this._setLabelText(li, opt.label);
+    this._setLabelText($li, opt.label);
 
-    return li;
+    return $li;
   }
 
-  private _setLabelText(li: HTMLLIElement, text: string): void {
-    for (const child of li.childNodes) {
+  private _setLabelText($li: HTMLLIElement, text: string): void {
+    for (const child of $li.childNodes) {
       if (child.nodeType === Node.TEXT_NODE) {
         child.textContent = text;
 
@@ -398,20 +463,20 @@ export class ItemsCollectionController implements ReactiveController {
       }
     }
 
-    li.appendChild(document.createTextNode(text));
+    $li.appendChild(document.createTextNode(text));
   }
 
-  private _ensureCheckmark(li: HTMLLIElement): void {
-    if (li.querySelector('[part="option-checkmark"]')) {
+  private _ensureCheckmark($li: HTMLLIElement): void {
+    if ($li.querySelector('[part="option-checkmark"]')) {
       return;
     }
 
-    const span = document.createElement('span');
+    const $span = document.createElement('span');
 
-    span.setAttribute('part', 'option-checkmark');
-    span.setAttribute('aria-hidden', 'true');
-    span.textContent = '✓';
-    li.insertBefore(span, li.firstChild);
+    $span.setAttribute('part', 'option-checkmark');
+    $span.setAttribute('aria-hidden', 'true');
+    $span.textContent = '✓';
+    $li.insertBefore($span, $li.firstChild);
   }
 
   private _removeCheckmark(li: HTMLLIElement): void {
@@ -499,7 +564,7 @@ export class ItemsCollectionController implements ReactiveController {
   }
 
   /**
-   * Claims a pointer event as an option activation: stops it from continuing
+   * Claims an event as an option activation: stops it from continuing
    * to bubble/compose past this point (left unstopped, a composed event can
    * still be observed by ancestors outside this component — e.g. a <label>
    * wrapping an unrelated sibling control — and be reinterpreted as an
@@ -519,6 +584,9 @@ export class ItemsCollectionController implements ReactiveController {
   private _onPointerDown = (e: Event): void => {
     const pointerEvent = e as PointerEvent;
     const li = this._resolveOptionLi(pointerEvent.target as Element | null);
+
+    this._canceledTouch = null;
+    this._lastPointerAt = e.timeStamp;
 
     if (!li) {
       return;
@@ -578,6 +646,8 @@ export class ItemsCollectionController implements ReactiveController {
     const pending = this._pendingTouchActivation;
     const pointerEvent = e as PointerEvent;
 
+    this._lastPointerAt = e.timeStamp;
+
     if (!pending || pointerEvent.pointerId !== pending.pointerId) {
       return;
     }
@@ -589,8 +659,78 @@ export class ItemsCollectionController implements ReactiveController {
   private _onPointerCancel = (e: Event): void => {
     const pointerEvent = e as PointerEvent;
 
-    if (this._pendingTouchActivation?.pointerId === pointerEvent.pointerId) {
+    const pending = this._pendingTouchActivation;
+
+    this._lastPointerAt = e.timeStamp;
+
+    if (pending?.pointerId === pointerEvent.pointerId) {
+      // Still within the tap threshold: wait for the browser's `click` to
+      // tell a canceled tap from the start of a scroll.
+      this._canceledTouch = {
+        li: pending.li,
+        startX: pending.startX,
+        startY: pending.startY,
+        expiresAt: Number.POSITIVE_INFINITY,
+      };
+
       this._pendingTouchActivation = null;
+    }
+  };
+
+  // Pointer events stop after `pointercancel`, but touch events keep coming,
+  // so they track whether the canceled touch turned into a scroll.
+  private _onTouchMove = (e: Event): void => {
+    const canceled = this._canceledTouch;
+    const touch = (e as TouchEvent).changedTouches[0];
+
+    if (!canceled || !touch) {
+      return;
+    }
+
+    const distance = Math.hypot(touch.clientX - canceled.startX, touch.clientY - canceled.startY);
+
+    if (distance > ItemsCollectionController._TOUCH_TAP_THRESHOLD) {
+      this._canceledTouch = null;
+    }
+  };
+
+  private _onTouchEnd = (e: Event): void => {
+    if (this._canceledTouch) {
+      this._canceledTouch.expiresAt =
+        e.timeStamp + ItemsCollectionController._CANCELED_TAP_CLICK_WINDOW;
+    }
+  };
+
+  /**
+   * Keeps focus on the control that owns a list that can't take focus itself, such as a popup
+   * whose trigger holds focus. An option isn't focusable, so a `mousedown` on it would move focus
+   * to the page. Firefox for Android sends one, with no pointer events, for a TalkBack double-tap,
+   * and TalkBack follows focus out of the list. A focusable list keeps its default and takes focus.
+   */
+  private _onMouseDown = (e: Event): void => {
+    if (!this._host.hasAttribute('tabindex') && this._resolveOptionLi(e.target as Element | null)) {
+      e.preventDefault();
+    }
+  };
+
+  private _onClick = (e: Event): void => {
+    const canceled = this._canceledTouch;
+
+    this._canceledTouch = null;
+
+    const li = this._resolveOptionLi(e.target as Element | null);
+    // A click that ends a pointer gesture was already handled, or rejected, by that gesture.
+    const followsPointer =
+      e.timeStamp - this._lastPointerAt <= ItemsCollectionController._POINTER_CLICK_WINDOW;
+
+    // Assistive technology can activate an option with a click alone.
+    if (
+      li &&
+      ((e as MouseEvent).detail === 0 ||
+        !followsPointer ||
+        (canceled?.li === li && e.timeStamp <= canceled.expiresAt))
+    ) {
+      this._activateLi(li, e);
     }
   };
 }

@@ -7,6 +7,8 @@ import '@rcarls/rc-toolbar/define';
 import { icons } from './icons.js';
 import type { EditorToolbarAction, EditorToolbarActionDetail, HeadingLevel } from './types.js';
 
+import { editorToolbarStyles } from './rc-editor-toolbar.styles.js';
+
 const HEADING_LEVELS: readonly HeadingLevel[] = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
 
 /** Built-in text of `rc-editor-toolbar`. */
@@ -63,15 +65,15 @@ export const DEFAULT_EDITOR_TOOLBAR_MESSAGES: Readonly<RCEditorToolbarMessages> 
 });
 
 declare module '@rcarls/rc-common' {
-  interface RcMessageCatalog {
+  interface RCMessageCatalog {
     'rc-editor-toolbar': RCEditorToolbarMessages;
   }
 }
 
 /**
- * Formatting toolbar for `<rc-markdown-editor>`. Renders themed `rc-button` and
- * `rc-toolbar` controls into its own light DOM so the parent editor can provide
- * their shared appearance.
+ * Formatting toolbar for `<rc-markdown-editor>`. Renders `rc-button` and
+ * `rc-toolbar` controls into its shadow root; the editor's
+ * `--rc-markdown-editor-toolbar-*` tokens inherit into it.
  *
  * Active-format properties are set by the parent editor and reflected as
  * `aria-pressed` on the corresponding buttons. Heading level is shown via a
@@ -100,7 +102,7 @@ declare module '@rcarls/rc-common' {
  * @attr code-language - Language of the code block at the cursor; absent when not in a code block.
  * @attr source-mode - Whether the parent editor is in source mode.
  */
-export class RcEditorToolbar extends LitElement {
+export class RCEditorToolbar extends LitElement {
   /** Built-in text overrides; unset keys fall back to registered text, then English. */
   @property({ attribute: false })
   messages: Partial<RCEditorToolbarMessages> | undefined;
@@ -170,13 +172,19 @@ export class RcEditorToolbar extends LitElement {
   @state()
   protected _langInputValue = '';
 
-  override createRenderRoot(): HTMLElement {
-    return this;
-  }
+  static override styles = editorToolbarStyles;
 
   override updated(changed: Map<string, unknown>): void {
     if (changed.has('codeLanguage') && this.codeLanguage !== null) {
       this._langInputValue = this.codeLanguage;
+    }
+
+    // Once the user picks an option, `selected` attributes no longer move the
+    // selection, so the select's value follows the active heading directly.
+    const $select = this.renderRoot.querySelector<HTMLSelectElement>('.heading-select');
+
+    if ($select) {
+      $select.value = this.activeHeading ?? 'p';
     }
   }
 
@@ -240,7 +248,7 @@ export class RcEditorToolbar extends LitElement {
           aria-label=${label}
           aria-pressed=${String(active)}
         >
-          <span data-rc-button-icon>${icon}</span>
+          <span data-rc-icon>${icon}</span>
         </button>
       </rc-button>
     `;
@@ -309,7 +317,7 @@ export class RcEditorToolbar extends LitElement {
         >
           ${headingOptions.map(
             ({ value, label }) => html`
-              <option value=${value} .selected=${value === (this.activeHeading ?? 'p')}>
+              <option value=${value} ?selected=${value === (this.activeHeading ?? 'p')}>
                 ${label}
               </option>
             `,

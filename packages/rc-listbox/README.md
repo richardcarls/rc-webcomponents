@@ -1,8 +1,9 @@
 # `@rcarls/rc-listbox`
 
-Listbox that keeps option DOM in light DOM for `aria-activedescendant` navigation, following the [WAI-ARIA Listbox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/listbox/).
+Listbox that keeps option DOM in light DOM for `aria-activedescendant` navigation, following
+the [WAI-ARIA Listbox pattern][readme-reference-1].
 
-Docs: [https://richardcarls.github.io/rc-webcomponents/components/rc-listbox](https://richardcarls.github.io/rc-webcomponents/components/rc-listbox).
+Docs: [rc-listbox documentation][readme-reference-2].
 
 `rc-listbox` is primarily an infrastructure component that can be used
 directly when an application or component controls option data and selection state.
@@ -83,9 +84,9 @@ listbox.addEventListener('rc-listbox-change', (event) => {
 
 ## Events
 
-| Event               | Detail                                                                                  | Description                                      |
-| ------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `rc-listbox-change` | `{ reason: 'select'; value; selected; option } \| { reason: 'action'; action; option }` | Fires when an option or action row is activated. |
+| Event               | Detail                                                                                  | Description                                                                               |
+| ------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `rc-listbox-change` | `{ reason: 'select'; value; selected; option } \| { reason: 'action'; action; option }` | Reports selection changes, including single-select navigation, and action-row activation. |
 
 ## Accessibility
 
@@ -102,3 +103,6 @@ ancestor's `lang`, which usually marks content. Override it per element with the
 `messages` property, or for every instance with `registerMessages()` from
 `@rcarls/rc-common` under `rc-listbox`. Keys: `create`. See the
 [rc-common Localization section](https://github.com/richardcarls/rc-webcomponents/tree/develop/packages/rc-common#localization).
+
+[readme-reference-1]: https://www.w3.org/WAI/ARIA/apg/patterns/listbox/
+[readme-reference-2]: https://richardcarls.github.io/rc-webcomponents/components/rc-listbox

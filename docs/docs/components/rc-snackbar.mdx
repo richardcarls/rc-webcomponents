@@ -1,12 +1,12 @@
 ---
 title: rc-snackbar
+description: 'Snackbar live-region host for brief status messages and optional actions.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { SnackbarDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-snackbar
 
@@ -23,26 +23,7 @@ import { SnackbarDemo } from '@site/src/components/ComponentDemos';
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
-
-```sh
-npm install @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
-
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-snackbar/define';
-```
+<Install tag="rc-snackbar" />
 
 ## Usage
 
@@ -59,8 +40,10 @@ document.querySelector('#snackbar').show({
 ```
 
 `rc-snackbar` does not move focus. It announces through a polite status live region
-and queues messages by default. Positive `duration` values auto-dismiss the
-visible message; use `0` only when the application deliberately owns dismissal.
+and queues messages by default. Every message has a dismiss button. Positive `duration`
+values also close the message on a timer, which runs only while the pointer and focus are
+outside the snackbar; use `0` to keep it until someone dismisses it.
+`rc-snackbar-close` reports `dismiss` as its reason when the button closes a message.
 
 `open` reflects visibility and follows the library's controlled/uncontrolled
 convention: host writes are silent, and `default-open` seeds an initial
@@ -70,12 +53,28 @@ don't need queueing, such as an initially visible component seeded from
 server-rendered `message`/`default-open` attributes.
 
 The theme-free surface uses system canvas colors and a plain border, while its
-action retains native button styling. Packaged themes provide the component's color,
+action retains native button styling and the dismiss icon takes the text color. Packaged themes provide the component's color,
 shape, spacing, and action treatment.
 
 ## Live demo
 
 <SnackbarDemo />
+
+## Accessibility
+
+Messages appear in a `role="status"` live region with `aria-live="polite"` and
+`aria-atomic="true"`, so screen readers announce them without moving focus. The action is a
+native button, present only when the message has an action label. The dismiss button is named
+“Dismiss” and sits outside the live region, so it isn't read with every message. Closing a
+message while focus is on one of its buttons moves focus to the next queued message, or back to
+where it was. Translate the name
+with `messages` or [registered text](../guide/localization.mdx). A positive `duration` closes the message on a timer that stops while the
+pointer is over the snackbar or focus is inside it, and starts over when they leave. Switching
+windows with focus inside doesn't restart it.
+
+A screen reader's own position isn't focus, and browsers don't report it. The timer keeps running
+while someone using TalkBack reads the message or swipes to its buttons. Use a `duration` of `0` for a message whose action isn't available elsewhere
+([WCAG 2.2.1](https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable)).
 
 ## API
 

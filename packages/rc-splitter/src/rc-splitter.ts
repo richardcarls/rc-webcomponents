@@ -10,8 +10,8 @@ import {
   FlowController,
   findNearestSnapIndex,
   findNextSnapIndex,
+  HydrationController,
   isReversed,
-  keyInteraction,
   keyNavigation,
   logicalDelta,
   parseCssTime,
@@ -61,9 +61,21 @@ const MIN_SWIPE_DISTANCE = 24;
 const DEFAULT_SNAP_DURATION_MS = 200;
 const SNAP_EASING = 'cubic-bezier(0.4, 0, 0.2, 1)';
 
+/** Detail of `rc-splitter-change`. */
+export interface RCSplitterChangeEvent {
+  /** The new separator value. */
+  value: number;
+  /** The value as a CSS length, such as `40%` or `240px`. */
+  valueText: string;
+}
+
 declare global {
   interface HTMLElementTagNameMap {
     'rc-splitter': RCSplitter;
+  }
+
+  interface HTMLElementEventMap {
+    'rc-splitter-change': CustomEvent<RCSplitterChangeEvent>;
   }
 }
 
@@ -82,7 +94,7 @@ export const DEFAULT_SPLITTER_MESSAGES: Readonly<RCSplitterMessages> = Object.fr
 });
 
 declare module '@rcarls/rc-common' {
-  interface RcMessageCatalog {
+  interface RCMessageCatalog {
     'rc-splitter': RCSplitterMessages;
   }
 }
@@ -141,10 +153,10 @@ declare module '@rcarls/rc-common' {
  * @cssprop [--rc-splitter-collapse-button-hover-bg=ButtonFace] - Collapse button background color on hover
  * @cssprop [--rc-splitter-collapse-button-border=ButtonBorder] - Collapse button border color
  * @cssprop [--rc-splitter-collapse-button-color=ButtonText] - Collapse button icon color
- * @cssprop [--rc-splitter-separator-border-inline-start=1px solid ButtonBorder] - Inline-start border
- * @cssprop [--rc-splitter-separator-border-inline-end=1px solid ButtonBorder] - Inline-end border
- * @cssprop [--rc-splitter-separator-border-block-start=1px solid ButtonBorder] - Block-start border (vertical orientation)
- * @cssprop [--rc-splitter-separator-border-block-end=1px solid ButtonBorder] - Block-end border (vertical orientation)
+ * @cssprop {*} [--rc-splitter-separator-border-inline-start=var(--rc-splitter-keyline, 1px solid ButtonBorder)] - Inline-start border
+ * @cssprop {*} [--rc-splitter-separator-border-inline-end=var(--rc-splitter-keyline, 1px solid ButtonBorder)] - Inline-end border
+ * @cssprop {*} [--rc-splitter-separator-border-block-start=var(--rc-splitter-keyline, 1px solid ButtonBorder)] - Block-start border (vertical orientation)
+ * @cssprop {*} [--rc-splitter-separator-border-block-end=var(--rc-splitter-keyline, 1px solid ButtonBorder)] - Block-end border (vertical orientation)
  * @csspart primary - Primary pane container
  * @csspart secondary - Secondary pane container
  * @csspart separator - The separator bar
@@ -152,6 +164,8 @@ declare module '@rcarls/rc-common' {
  * @csspart collapse-button - The collapse/expand toggle button (only rendered when `collapsible` is set)
  */
 export class RCSplitter extends LitElement {
+  protected readonly _hydration = new HydrationController(this);
+
   static styles = [splitterStyles];
 
   /** Built-in text overrides; unset keys fall back to registered text, then English. */
@@ -172,7 +186,7 @@ export class RCSplitter extends LitElement {
   label: string | undefined;
 
   /** Splitter orientation, for keyboard navigation and initial sizing. */
-  @property({ type: String, reflect: true })
+  @property({ type: String, reflect: true, useDefault: true })
   orientation: SplitterOrientation = 'horizontal';
 
   /**
@@ -182,7 +196,7 @@ export class RCSplitter extends LitElement {
    * - `percent` uses percentage points.
    * - `fixed` uses px for a clampable fixed primary pane while the secondary pane flexes.
    */
-  @property({ type: String, reflect: true })
+  @property({ type: String, reflect: true, useDefault: true })
   mode: SplitterMode = 'length';
 
   /** The step size for resizing, in either pixels or percentage points depending on `mode`. */
@@ -290,7 +304,6 @@ export class RCSplitter extends LitElement {
     const d = CHEVRON_PATHS[points];
 
     return html`<svg
-      data-points=${points}
       aria-hidden="true"
       viewBox="0 0 10 10"
       width="10"
@@ -315,7 +328,7 @@ export class RCSplitter extends LitElement {
 
     if (dispatch && this._value !== oldValue) {
       this.dispatchEvent(
-        new CustomEvent('rc-splitter-change', {
+        new CustomEvent<RCSplitterChangeEvent>('rc-splitter-change', {
           bubbles: true,
           composed: true,
           detail: { value: this._value, valueText: this.valueText },
@@ -416,7 +429,13 @@ export class RCSplitter extends LitElement {
     onCancel: () => this._onGestureCancel(),
   });
 
-  protected _resizeObserver = new ResizeObserver(() => this._onResize());
+  protected _resizeObserverInstance: ResizeObserver | undefined;
+
+  // Created on first use, so constructing the element without a DOM (a
+  // server render) cannot throw.
+  protected get _resizeObserver(): ResizeObserver {
+    return (this._resizeObserverInstance ??= new ResizeObserver(() => this._onResize()));
+  }
 
   /** Keeps the separator's aria-orientation and drag axis on the rendered layout. */
   protected readonly _flow = new FlowController(this);
@@ -751,6 +770,9 @@ export class RCSplitter extends LitElement {
   }
 
   render() {
+    // The server cannot see slotted panes, so hydrate as if there were none first.
+    const hasSecondary = !this._hydration.serverView && this._$secondaryElements.length > 0;
+
     // The separator bar's rendered direction, which turns with the text. The
     // grip dots and resize cursor are physical, so they key off this rather
     // than the orientation attribute, which names a layout.
@@ -774,7 +796,7 @@ export class RCSplitter extends LitElement {
       </div>
 
       <div id="separator" part="separator">
-        ${this.collapsible && this._$secondaryElements.length && !this.fixed
+        ${this.collapsible && hasSecondary && !this.fixed
           ? html`<button
               id="collapse-button"
               part="collapse-button"
@@ -801,15 +823,14 @@ export class RCSplitter extends LitElement {
           aria-valuemax=${this._effectiveMax}
           @keydown=${this._onCollapseKeydown}
           ${keyNavigation(this._onKeyboardResize)}
-          ${keyInteraction()}
-          ?hidden=${!this._$secondaryElements.length}
+          ?hidden=${!hasSecondary}
         ></div>
       </div>
 
       <aside
         id="secondary"
         part="secondary"
-        ?hidden=${!this._$secondaryElements.length || this.value === this._maxValue}
+        ?hidden=${!hasSecondary || this.value === this._maxValue}
       >
         <slot name="secondary" @slotchange=${this._onSecondaryChange}></slot>
       </aside>

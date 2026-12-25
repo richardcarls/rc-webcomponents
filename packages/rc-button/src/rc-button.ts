@@ -2,7 +2,14 @@ import { LitElement, html } from 'lit';
 import type { PropertyValues } from 'lit';
 import { property, query } from 'lit/decorators.js';
 
-import { cssText, cssZoom, logicalRect, resolveFlow } from '@rcarls/rc-common';
+import {
+  cssText,
+  cssZoom,
+  logicalRect,
+  resolveFlow,
+  defineLightDomBaseStyles,
+  MorphRecoveryController,
+} from '@rcarls/rc-common';
 
 import buttonStyles from './rc-button.styles.js';
 
@@ -22,11 +29,11 @@ const LIGHT_DOM_CSS = cssText`
    * Icon-font utility classes commonly set display outside cascade layers.
    * Hiding the inactive icon is structural, so it must win that declaration.
    */
-  rc-button[selected] > button > [data-rc-button-icon] {
+  rc-button[selected] > button:has(> [data-rc-icon="selected"]) > [data-rc-icon]:not([data-rc-icon="selected"]) {
     display: none !important;
   }
 
-  rc-button:not([selected]) > button > [data-rc-button-selected-icon] {
+  rc-button:not([selected]) > button > [data-rc-icon="selected"] {
     display: none !important;
   }
 
@@ -59,12 +66,58 @@ const LIGHT_DOM_CSS = cssText`
 }
 `;
 
+const ensureLightDomBaseStyles = defineLightDomBaseStyles('rc-button', LIGHT_DOM_CSS);
+
 const ACTIVATION_KEYS = new Set(['Enter', ' ']);
 
 /** Detail payload for `rc-button-toggle`. */
 export interface RCButtonToggleDetail {
   /** Requested selected state after user activation. */
   selected: boolean;
+}
+
+/**
+ * Text-backed icons (an icon-font ligature or glyph, an emoji) read as a
+ * label, so the button gets label padding and no icon sizing. Warns when a
+ * button named by `aria-label` or `aria-labelledby` shows an icon-font
+ * ligature in a known icon-font wrapper or a short symbol glyph. Ordinary
+ * short words and abbreviations are labels too. Lives outside the class so
+ * production builds drop it with its `import.meta.env.DEV` call.
+ *
+ * @returns Whether it warned.
+ */
+function warnUnmarkedTextIcon($host: HTMLElement, $button: HTMLButtonElement): boolean {
+  if (
+    !($button.hasAttribute('aria-label') || $button.hasAttribute('aria-labelledby')) ||
+    $button.querySelector(':scope > [data-rc-label]')
+  ) {
+    return false;
+  }
+
+  const text = $button.textContent?.trim() ?? '';
+  const $content = $button.firstElementChild;
+  const hasIconFontClass =
+    $button.childElementCount === 1 &&
+    $content !== null &&
+    [...$content.classList].some((name) =>
+      /^(?:material-icons(?:-outlined|-round|-sharp|-two-tone)?|material-symbols-(?:outlined|rounded|sharp))$/.test(
+        name,
+      ),
+    );
+  const looksLikeIcon =
+    (hasIconFontClass && text !== '') ||
+    ([...text].length <= 2 && /[\u2190-\u2bff\u{1f300}-\u{1faff}]/u.test(text));
+
+  if (!looksLikeIcon || text === $button.getAttribute('aria-label')?.trim()) {
+    return false;
+  }
+
+  console.warn(
+    `[rc-button] "${text}" looks like a text-backed icon (an icon font or emoji). Mark its element with data-rc-icon so the button sizes it as an icon instead of a label.`,
+    $host,
+  );
+
+  return true;
 }
 
 /**
@@ -102,9 +155,9 @@ export interface RCButtonToggleDetail {
  *   icon element without visible label content. Use with CSS selectors (e.g.
  *   `rc-button[has-icon]`).
  * @attr [has-selected-icon] - Present when the native button has a direct
- *   `[data-rc-button-selected-icon]` child.
+ *   `[data-rc-icon="selected"]` child.
  * @attr [has-label] - Present when the native button has visible label content, from either a
- *   `[data-rc-button-label]` child or bare text.
+ *   `[data-rc-label]` child or bare text.
  *
  * @cssprop [--rc-button-gap] - Gap between icon and label content.
  * @cssprop [--rc-button-block-size] - Minimum button block size.
@@ -159,27 +212,15 @@ export interface RCButtonToggleDetail {
  *   active arc color.
  */
 export class RCButton extends LitElement {
+  /** Writes the element's attributes again after a DOM morph removes them. */
+  protected readonly _morphRecovery = new MorphRecoveryController(this, {
+    attributes: ['has-icon', 'has-selected-icon', 'has-label'],
+  });
+
   static override styles = buttonStyles;
 
-  protected static readonly _styledRoots = new WeakSet<Document | ShadowRoot>();
-
   protected static _ensureBaseStyles(root: Document | ShadowRoot): void {
-    if (RCButton._styledRoots.has(root)) {
-      return;
-    }
-
-    RCButton._styledRoots.add(root);
-
-    const $style = (root instanceof Document ? root : root.ownerDocument).createElement('style');
-
-    $style.setAttribute('data-rc-light-dom-base', 'rc-button');
-    $style.textContent = LIGHT_DOM_CSS;
-
-    if (root instanceof Document) {
-      root.head.append($style);
-    } else {
-      root.append($style);
-    }
+    ensureLightDomBaseStyles(root);
   }
 
   /** Mirror disabled state to the native child. */
@@ -259,6 +300,7 @@ export class RCButton extends LitElement {
   protected _pressedOwned = false;
   protected _authorPressed: string | null = null;
   protected _iconOnlyOwned = false;
+  private _warnedUnmarkedTextIcon = false;
   protected _slotMicrotaskQueued = false;
 
   override connectedCallback(): void {
@@ -349,9 +391,7 @@ export class RCButton extends LitElement {
         ) ?? null;
 
     if (!$nextButton && !$nextAnchor && import.meta.env.DEV) {
-      const $misplaced = this.querySelector(
-        ':scope > [data-rc-button-icon], :scope > [data-rc-button-selected-icon], :scope > [data-rc-button-label]',
-      );
+      const $misplaced = this.querySelector(':scope > [data-rc-icon], :scope > [data-rc-label]');
 
       console.warn(
         $misplaced
@@ -409,10 +449,12 @@ export class RCButton extends LitElement {
 
   protected _classifyButton(): void {
     const $button = this._$button;
-    const hasMarkedIcon = !!$button?.querySelector(':scope > [data-rc-button-icon]');
-    const hasSelectedIcon = !!$button?.querySelector(':scope > [data-rc-button-selected-icon]');
+    const hasMarkedIcon = !!$button?.querySelector(
+      ':scope > [data-rc-icon]:not([data-rc-icon="selected"])',
+    );
+    const hasSelectedIcon = !!$button?.querySelector(':scope > [data-rc-icon="selected"]');
     const hasLabel = this._hasLabel($button);
-    // `data-rc-button-icon` is an opt-in marker, easy for a consumer's own
+    // `data-rc-icon` is an opt-in marker, easy for a consumer's own
     // icon wrapper to omit; a labelless button with element content that
     // carries no visible text (an <svg>, an <iconify-icon>, and similar) is
     // unambiguously icon-only. Falling back to this keeps classification
@@ -435,6 +477,16 @@ export class RCButton extends LitElement {
       this._iconOnlyOwned = false;
       this.iconOnly = false;
     }
+
+    if (
+      import.meta.env.DEV &&
+      $button &&
+      hasLabel &&
+      !hasMarkedIcon &&
+      !this._warnedUnmarkedTextIcon
+    ) {
+      this._warnedUnmarkedTextIcon = warnUnmarkedTextIcon(this, $button);
+    }
   }
 
   protected _hasAnyElementChild($button: HTMLButtonElement | null): boolean {
@@ -456,7 +508,7 @@ export class RCButton extends LitElement {
       return false;
     }
 
-    if ($button.querySelector(':scope > [data-rc-button-label]')) {
+    if ($button.querySelector(':scope > [data-rc-label]')) {
       return true;
     }
 
@@ -470,11 +522,7 @@ export class RCButton extends LitElement {
       }
 
       // data-rc-button-progress marks consumer content that must not count as a label.
-      if (
-        $node.matches(
-          '[data-rc-button-icon], [data-rc-button-selected-icon], [data-rc-button-progress], [aria-hidden="true"]',
-        )
-      ) {
+      if ($node.matches('[data-rc-icon], [data-rc-button-progress], [aria-hidden="true"]')) {
         continue;
       }
 

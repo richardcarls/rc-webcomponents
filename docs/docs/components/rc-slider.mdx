@@ -1,12 +1,12 @@
 ---
 title: rc-slider
+description: 'Single-thumb slider backed by a native <input type="range"> with custom track and value display hooks.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { SliderDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-slider
 
@@ -23,34 +23,51 @@ Single-thumb slider backed by a native `<input type="range">` with custom track 
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
+<Install tag="rc-slider" />
 
-```sh
-npm install @rcarls/rc-webcomponents
+## Usage
+
+Wrap a native `<input type="range">`. It stays in the page as the form value, the keyboard
+control, and the no-JavaScript fallback. Label it as any range input.
+
+```html
+<label for="volume">Volume</label>
+<rc-slider>
+  <input id="volume" name="volume" type="range" min="0" max="100" value="40" />
+</rc-slider>
 ```
 
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
-
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-slider/define';
-```
+Set `min`, `max`, or `step` on the host to override the corresponding native setting.
+Remove the host attribute or assign `undefined` to restore the native setting. The
+browser clamps and rounds values to match the active range and step.
 
 ## Live demo
 
 <SliderDemo />
 
+Change the priority and show the form data. Reset restores the initial value from the
+native input's `value` attribute.
+
+## Accessibility
+
+The native input keeps its `slider` role. The slider follows the inline axis by default
+and the block axis with `orientation="vertical"`. The input reports the orientation
+that renders. Set `value-text` to override the native `aria-valuetext`. The track and
+value display are decorative.
+
+| Key                | Action                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| Arrow keys         | Native: moves the value one step.                                                   |
+| Home, End          | Native: moves to the minimum or maximum.                                            |
+| Page Up, Page Down | Moves the value ten steps up or down, or a tenth of the range when `step` is `any`. |
+
+A `readonly` slider ignores Page Up and Page Down and restores its value after any other key or
+pointer change. See the
+[WAI-ARIA Slider pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider/).
+
 ## Theming
 
-The default demo mode shows the component without a package theme. Use the shared preview controls on this page to compare inherited, light, and dark color schemes or to apply the optional Material theme only inside the demo frames.
+Place threshold bands in the `track-background` slot. Use `::part(progress)` to style the filled range.
 
 ## API
 

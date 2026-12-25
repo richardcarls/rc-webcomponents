@@ -1,29 +1,93 @@
 import type { SidebarsConfig } from '@docusaurus/plugin-content-docs';
 
 const sidebars: SidebarsConfig = {
-  docs: [
+  guide: [
     {
       type: 'category',
-      label: 'Start here',
-      collapsible: false,
+      label: 'Get started',
+      collapsed: false,
+      link: {
+        type: 'generated-index',
+        slug: '/guide/get-started',
+        description: 'Install the components and learn the rules every page follows.',
+      },
       items: [
         'guide/installation',
+        'guide/usage-rules',
+        'guide/state',
         'guide/progressive-enhancement',
         'guide/compatibility',
-        'guide/localization',
-        'guide/accessibility-testing',
-        'guide/performance',
-        'guide/react',
-        'guide/angular',
-        'guide/styling',
-        'guide/motion',
-        'guide/theme-previews',
       ],
     },
     {
       type: 'category',
+      label: 'Frameworks',
+      link: {
+        type: 'generated-index',
+        slug: '/guide/frameworks',
+        description: 'Use the components from a framework, a server template, or server rendering.',
+      },
+      items: [
+        'guide/react',
+        'guide/angular',
+        'guide/vue',
+        'guide/svelte',
+        'guide/blazor',
+        {
+          type: 'category',
+          label: 'Server templates',
+          link: { type: 'doc', id: 'guide/server-templates' },
+          items: [
+            'guide/server-templates/pagination',
+            'guide/server-templates/breadcrumbs',
+            'guide/server-templates/sortable-tables',
+          ],
+        },
+        'guide/ssr',
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Styling & theming',
+      link: {
+        type: 'generated-index',
+        slug: '/guide/styling-and-theming',
+        description: 'Adapt the components to a design system with tokens, parts, and themes.',
+      },
+      items: [
+        'guide/styling',
+        'guide/adaptive-layout',
+        {
+          type: 'category',
+          label: 'Themes',
+          items: [
+            'guide/themes/substrate',
+            'guide/themes/tailwind',
+            'guide/themes/material',
+            'guide/themes/win31',
+            'guide/theme-previews',
+          ],
+        },
+        'guide/motion',
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Quality',
+      link: {
+        type: 'generated-index',
+        slug: '/guide/quality',
+        description: 'Accessibility testing, localization, and performance budgets.',
+      },
+      items: ['guide/accessibility-testing', 'guide/localization', 'guide/performance'],
+    },
+    'guide/upgrading',
+  ],
+  components: [
+    'components',
+    {
+      type: 'category',
       label: 'Elements',
-      collapsible: false,
       items: [
         'components/rc-button',
         'components/rc-chip',
@@ -37,14 +101,20 @@ const sidebars: SidebarsConfig = {
         'components/rc-segmented-button',
         'components/rc-slider',
         'components/rc-progress',
+        'components/rc-meter',
+        'components/rc-bar-chart',
         'components/rc-range-slider',
-        'components/rc-textarea',
+        {
+          type: 'category',
+          label: 'rc-textarea',
+          link: { type: 'doc', id: 'components/rc-textarea' },
+          items: ['components/rc-textarea/plugins'],
+        },
       ],
     },
     {
       type: 'category',
       label: 'Collections',
-      collapsible: false,
       items: [
         'components/rc-accordion',
         'components/rc-card',
@@ -61,10 +131,13 @@ const sidebars: SidebarsConfig = {
     {
       type: 'category',
       label: 'Views',
-      collapsible: false,
       items: [
         'components/rc-app-bar',
         'components/rc-carousel',
+        'components/rc-page-turner',
+        'components/rc-breadcrumbs',
+        'components/rc-data-table',
+        'components/rc-pagination',
         'components/rc-navigation-bar',
         'components/rc-navigation-rail',
         'components/rc-scroller',
@@ -75,7 +148,6 @@ const sidebars: SidebarsConfig = {
     {
       type: 'category',
       label: 'Modules',
-      collapsible: false,
       items: [
         'components/rc-dialog',
         'components/rc-bottom-sheet',

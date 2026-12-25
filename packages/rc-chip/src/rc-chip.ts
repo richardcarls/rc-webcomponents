@@ -2,7 +2,12 @@ import { LitElement, html } from 'lit';
 import type { PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 
-import { cssText } from '@rcarls/rc-common';
+import {
+  cssText,
+  defineLightDomBaseStyles,
+  FormResetController,
+  includeDefaults,
+} from '@rcarls/rc-common';
 
 import chipStyles from './rc-chip.styles.js';
 
@@ -21,7 +26,7 @@ const TOGGLE_ROLES = new Set(['checkbox', 'menuitemcheckbox', 'menuitemradio', '
 
 const LIGHT_DOM_CSS = cssText`
 @layer rc-base {
-  rc-chip > :is(button, a, label, [data-rc-chip-label]) {
+  rc-chip > :is(button, a, label, [data-rc-label]) {
     position: relative;
     display: inline-flex;
     box-sizing: border-box;
@@ -58,16 +63,21 @@ const LIGHT_DOM_CSS = cssText`
     border-radius: inherit;
   }
 
-  rc-chip[selected] > :is(button, a, label, [data-rc-chip-label]),
+  rc-chip[selected] > :is(button, a, label, [data-rc-label]),
   rc-chip > label:has(> input:is([type='checkbox'], [type='radio']):checked) {
     border-color: var(--rc-chip-selected-border-color, revert);
     background: var(--rc-chip-selected-bg, revert);
     color: var(--rc-chip-selected-color, revert);
   }
 
+  rc-chip:not([readonly], [disabled]) > :is(button, a[href], label) {
+    cursor: pointer;
+  }
+
   rc-chip[disabled] > :is(button, label),
   rc-chip > label:has(> input:is([type='checkbox'], [type='radio']):disabled) {
     opacity: var(--rc-chip-disabled-opacity, revert);
+    cursor: default;
   }
 
   rc-chip > :is(button, a):focus-visible,
@@ -87,7 +97,7 @@ const LIGHT_DOM_CSS = cssText`
     white-space: nowrap;
   }
 
-  rc-chip[removable] > :is(button, a, label, [data-rc-chip-label]) {
+  rc-chip[removable] > :is(button, a, label, [data-rc-label]) {
     padding-inline-end: var(
       --rc-chip-removable-padding-inline-end,
       calc(
@@ -98,13 +108,13 @@ const LIGHT_DOM_CSS = cssText`
   }
 
   @media (forced-colors: active) {
-    rc-chip > :is(button, a, label, [data-rc-chip-label]) {
+    rc-chip > :is(button, a, label, [data-rc-label]) {
       border-color: ButtonBorder;
       background: ButtonFace;
       color: ButtonText;
     }
 
-    rc-chip[selected] > :is(button, a, label, [data-rc-chip-label]),
+    rc-chip[selected] > :is(button, a, label, [data-rc-label]),
     rc-chip > label:has(> input:is([type='checkbox'], [type='radio']):checked) {
       border-color: Highlight;
       background: Highlight;
@@ -113,6 +123,8 @@ const LIGHT_DOM_CSS = cssText`
   }
 }
 `;
+
+const ensureLightDomBaseStyles = defineLightDomBaseStyles('rc-chip', LIGHT_DOM_CSS);
 
 /** Supported chip variants. */
 export type RCChipVariant = 'assist' | 'filter' | 'input' | 'suggestion';
@@ -133,13 +145,13 @@ export interface RCChipRemoveDetail {
  * Chip wrapper that preserves a direct native `<button>` child for action chips,
  * a direct `<a href>` for navigation chips, or a direct `<label>` containing a
  * native checkbox/radio for filter chips. Read-only chips accept a direct
- * `[data-rc-chip-label]` child.
+ * `[data-rc-label]` child.
  *
  * @see {@link https://richardcarls.github.io/rc-webcomponents/components/rc-chip rc-chip docs}
  * @see {@link https://www.w3.org/WAI/ARIA/apg/patterns/button/ WAI-ARIA button pattern}
  *
  * @slot - A direct native `<button>` child, `<a href>`, native-backed filter
- *   `<label>`, or `[data-rc-chip-label]` when `readonly`.
+ *   `<label>`, or `[data-rc-label]` when `readonly`.
  * @slot remove-icon - Optional presentational remove icon.
  *
  * @fires rc-chip-change - Fired when a user toggles a filter chip.
@@ -197,14 +209,15 @@ export interface RCChipRemoveDetail {
  * @cssprop [--rc-chip-hover-state-layer-opacity=0.08] - Hover state-layer opacity.
  * @cssprop [--rc-chip-focus-state-layer-opacity=0.12] - Focus state-layer opacity.
  * @cssprop [--rc-chip-pressed-state-layer-opacity=0.12] - Pressed state-layer opacity.
- * @cssprop [--rc-chip-state-layer-transition-duration=var(--rc-motion-effects-duration-fast,80ms)] - State-layer effects duration.
- * @cssprop [--rc-chip-state-layer-transition-easing=var(--rc-motion-effects-easing-fast,ease-out)] - State-layer effects easing.
+ * @cssprop [--rc-chip-state-layer-transition-duration=var(--rc-motion-effects-duration-fast)] - State-layer effects duration.
+ * @cssprop [--rc-chip-state-layer-transition-easing=var(--rc-motion-effects-easing-fast)] - State-layer effects easing.
  * @cssprop [--rc-chip-remove-offset-inline=0.125rem] - Inline offset of the remove indicator
  *   from the chip edge.
  * @cssprop [--rc-chip-remove-target-size=1.5rem] - Minimum inline and block size of the remove
  *   indicator's hit target.
  * @cssprop [--rc-chip-remove-radius=9999px] - Border radius of the remove indicator.
- * @cssprop [--rc-chip-remove-icon-size=smaller] - Font size for a slotted remove icon.
+ * @cssprop {<length>} [--rc-chip-remove-icon-size=1.125rem] - Remove icon box size. The built-in close
+ *   icon fills it, and a slotted `remove-icon` is centered and clipped to it.
  * @cssprop [--rc-chip-removable-padding-inline-end=calc(var(--rc-chip-remove-target-size, 1.5rem) + var(--rc-chip-remove-offset-inline, 0.125rem))] - Override for removable chip content end padding.
  *
  * @attr variant - Chip variant: `assist`, `filter`, `input`, or `suggestion`.
@@ -217,25 +230,8 @@ export interface RCChipRemoveDetail {
 export class RCChip extends LitElement {
   static override styles = chipStyles;
 
-  private static readonly _styledRoots = new WeakSet<Document | ShadowRoot>();
-
   private static _ensureBaseStyles(root: Document | ShadowRoot): void {
-    if (RCChip._styledRoots.has(root)) {
-      return;
-    }
-
-    RCChip._styledRoots.add(root);
-
-    const $style = (root instanceof Document ? root : root.ownerDocument).createElement('style');
-
-    $style.setAttribute('data-rc-light-dom-base', 'rc-chip');
-    $style.textContent = LIGHT_DOM_CSS;
-
-    if (root instanceof Document) {
-      root.head.append($style);
-    } else {
-      root.append($style);
-    }
+    ensureLightDomBaseStyles(root);
   }
 
   private _selected: boolean | undefined;
@@ -244,15 +240,20 @@ export class RCChip extends LitElement {
   private _selectedInitialized = false;
   private _$button: HTMLButtonElement | null = null;
   private _$input: HTMLInputElement | null = null;
-  private _$form: HTMLFormElement | null = null;
   private _controlObserver: MutationObserver | null = null;
   private _disabledOwned = false;
   private _pressedOwned = false;
   private _slotMicrotaskQueued = false;
+
+  private readonly _formReset = new FormResetController(this, {
+    control: () => this._$input,
+    onReset: () => this._syncCheckedFromNative(),
+  });
+
   private _lastChildWarning: string | null = null;
 
   /** Chip variant. */
-  @property({ type: String, reflect: true })
+  @property({ type: String, reflect: true, useDefault: true })
   variant: RCChipVariant = 'assist';
 
   /** Current selected state. Host writes are silent. */
@@ -309,12 +310,15 @@ export class RCChip extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     RCChip._ensureBaseStyles(this.getRootNode() as Document | ShadowRoot);
+
+    if (this.hasUpdated) {
+      this._syncSlottedButton();
+    }
   }
 
   override disconnectedCallback(): void {
     this._$button?.removeEventListener('click', this._handleButtonClick);
     this._$input?.removeEventListener('change', this._handleNativeChange);
-    this._$form?.removeEventListener('reset', this._handleFormReset);
     this._controlObserver?.disconnect();
     this._controlObserver = null;
     super.disconnectedCallback();
@@ -323,6 +327,10 @@ export class RCChip extends LitElement {
   /** Synchronizes uncontrolled filter state from the direct native input. @internal */
   syncNativeSelection(): void {
     this._syncCheckedFromNative();
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    includeDefaults(this, changed);
   }
 
   protected override firstUpdated(): void {
@@ -342,10 +350,6 @@ export class RCChip extends LitElement {
     ) {
       this._syncPressedState();
     }
-
-    if (changed.has('selected')) {
-      this._syncCheckedState();
-    }
   }
 
   protected override render() {
@@ -355,7 +359,16 @@ export class RCChip extends LitElement {
       ${this.removable
         ? html`
             <span part="remove" aria-hidden="true">
-              <slot name="remove-icon">×</slot>
+              <span id="remove-icon">
+                <slot name="remove-icon">
+                  <svg viewBox="0 0 24 24" focusable="false">
+                    <path
+                      fill="currentColor"
+                      d="M6.4 5 5 6.4l5.6 5.6L5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6Z"
+                    />
+                  </svg>
+                </slot>
+              </span>
             </span>
           `
         : ''}
@@ -392,7 +405,7 @@ export class RCChip extends LitElement {
 
       if (!$nextButton && !$anchor && !$label && !this.readonly) {
         childWarning =
-          '[rc-chip] No supported direct child found. Place a native <button>, <a href>, or a <label> containing a direct checkbox/radio inside <rc-chip>, or use readonly with a [data-rc-chip-label] child.';
+          '[rc-chip] No supported direct child found. Place a native <button>, <a href>, or a <label> containing a direct checkbox/radio inside <rc-chip>, or use readonly with a [data-rc-label] child.';
       } else if ($label && !$nextInput && !this.readonly) {
         childWarning =
           '[rc-chip] A direct child <label> must contain a direct <input type="checkbox"> or <input type="radio">.';
@@ -405,9 +418,11 @@ export class RCChip extends LitElement {
       this._lastChildWarning = childWarning;
     }
 
-    if ($nextButton === this._$button && $nextInput === this._$input) {
+    const controlChanged = $nextButton !== this._$button || $nextInput !== this._$input;
+
+    if (!controlChanged && this._controlObserver) {
       this._syncDisabled();
-      this._syncCheckedState();
+      this._syncCheckedFromNative();
       this._syncPressedState();
 
       return;
@@ -415,14 +430,21 @@ export class RCChip extends LitElement {
 
     this._$button?.removeEventListener('click', this._handleButtonClick);
     this._$input?.removeEventListener('change', this._handleNativeChange);
-    this._$form?.removeEventListener('reset', this._handleFormReset);
     this._controlObserver?.disconnect();
     this._controlObserver = null;
     this._$button = $nextButton;
     this._$input = $nextInput;
-    this._$form = $nextInput?.form ?? null;
-    this._disabledOwned = false;
-    this._pressedOwned = false;
+
+    if (controlChanged) {
+      this._disabledOwned = false;
+      this._pressedOwned = false;
+    }
+
+    if ($nextInput) {
+      this._formReset.observeRoot($nextInput.getRootNode());
+    } else {
+      this._formReset.setForm(null);
+    }
 
     if ($nextButton) {
       $nextButton.addEventListener('click', this._handleButtonClick);
@@ -440,12 +462,11 @@ export class RCChip extends LitElement {
         } else {
           this.requestUpdate('selected', oldValue);
         }
-      } else {
+      } else if (controlChanged) {
         this._syncCheckedState();
       }
 
       $nextInput.addEventListener('change', this._handleNativeChange);
-      this._$form?.addEventListener('reset', this._handleFormReset);
     }
 
     const $observedControl = $nextInput ?? $nextButton;
@@ -463,7 +484,7 @@ export class RCChip extends LitElement {
     }
 
     this._syncDisabled();
-    this._syncCheckedState();
+    this._syncCheckedFromNative();
     this._syncPressedState();
   }
 
@@ -554,11 +575,12 @@ export class RCChip extends LitElement {
     }
 
     if (this.disabled || this.readonly) {
+      // Write only on a change: even an unchanged disabled write queues a
+      // mutation record, and the control observer calls back here.
       if (!$control.disabled) {
         this._disabledOwned = true;
+        $control.disabled = true;
       }
-
-      $control.disabled = true;
     } else if (this._disabledOwned) {
       $control.disabled = false;
       this._disabledOwned = false;
@@ -590,10 +612,6 @@ export class RCChip extends LitElement {
       this._syncCheckedState();
     }
   }
-
-  private readonly _handleFormReset = (): void => {
-    queueMicrotask(() => this._syncCheckedFromNative());
-  };
 
   private _syncPressedState(): void {
     const $button = this._$button;

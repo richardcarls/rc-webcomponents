@@ -1,4 +1,4 @@
-import { LitElement, html } from 'lit';
+import { LitElement, html, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 
 import {
@@ -9,6 +9,7 @@ import {
   scrollSize,
   type Flow,
   type LogicalAxis,
+  includeDefaults,
 } from '@rcarls/rc-common';
 
 import scrollerStyles from './rc-scroller.styles.js';
@@ -37,13 +38,14 @@ declare global {
  * fullbleed layout tracks. The custom element host is the scroll container,
  * so native scrolling APIs and events work directly on `<rc-scroller>`.
  *
- * With `layout="content"`, direct children use the centered content track.
- * Add `data-rc-scroller-span="fullbleed"` to a direct child to span the full
- * available inline size. This child attribute is a layout convention rather
- * than component state.
+ * With `layout="content"`, direct children use the centered `content` grid
+ * track. Give a direct child `grid-column: fullbleed` to span the full
+ * available inline size; page rules outrank the component's default.
  *
  * The author owns the accessible name and landmark semantics when the region
  * needs them. The component does not add `role` or `tabindex` automatically.
+ *
+ * @see {@link https://richardcarls.github.io/rc-webcomponents/components/rc-scroller rc-scroller docs}
  *
  * @slot - Scrollable content.
  *
@@ -81,26 +83,26 @@ export class RCScroller extends LitElement {
   );
 
   /** Scroll axis. */
-  @property({ reflect: true })
+  @property({ reflect: true, useDefault: true })
   axis: RCScrollerAxis = 'block';
 
   /** Optional child layout. */
-  @property({ reflect: true })
+  @property({ reflect: true, useDefault: true })
   layout: RCScrollerLayout = 'none';
 
-  /** Reflected, computed. See the class doc comment. */
+  /** Whether the region is at the block-start edge or cannot scroll on that axis. */
   @property({ type: Boolean, reflect: true, attribute: 'at-block-start' })
   atBlockStart = true;
 
-  /** Reflected, computed. See the class doc comment. */
+  /** Whether the region is at the block-end edge or cannot scroll on that axis. */
   @property({ type: Boolean, reflect: true, attribute: 'at-block-end' })
   atBlockEnd = true;
 
-  /** Reflected, computed. See the class doc comment. */
+  /** Whether the region is at the inline-start edge or cannot scroll on that axis. */
   @property({ type: Boolean, reflect: true, attribute: 'at-inline-start' })
   atInlineStart = true;
 
-  /** Reflected, computed. See the class doc comment. */
+  /** Whether the region is at the inline-end edge or cannot scroll on that axis. */
   @property({ type: Boolean, reflect: true, attribute: 'at-inline-end' })
   atInlineEnd = true;
 
@@ -117,6 +119,10 @@ export class RCScroller extends LitElement {
       this._resizeObserver = new ResizeObserver(this._onScroll);
       this._resizeObserver.observe(this);
     }
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    includeDefaults(this, changed);
   }
 
   override firstUpdated(): void {

@@ -1,0 +1,4 @@
+touch:help       collapsed, Help, Button
+double-tap       expanded | expanded, Help, Button
+swipe:right~     Changes affect future exports
+Escape           collapsed

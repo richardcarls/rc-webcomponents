@@ -1,0 +1,5 @@
+Tab~             Required, Editing, Edit box, Guest name
+Tab~             Send form, button
+Enter            Required, Editing, Edit box, Guest name Name required
+type:Ada         capital A | capital A, End of field | d | d, End of field | a | a, End of field
+Enter            Form sent

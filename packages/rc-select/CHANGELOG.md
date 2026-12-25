@@ -1,5 +1,359 @@
 # @rcarls/rc-select
 
+## 0.8.0
+
+### Minor Changes
+
+- e233d25: Chips for new values stand apart from existing ones. A selectable option takes
+  `created: true`, and `rc-combobox` sets it on the options its Create action
+  adds. Their chips get the `chip-created` part beside `chip`, a leading plus
+  icon (`chip-created-icon`), an accent dashed outline, and the accessible name
+  from the new `removeCreated` message ("Remove new item X"). Style them with
+  `--rc-select-chip-created-*` and `--rc-combobox-chip-created-*` (`border`,
+  `background`, `text`). `rc-theme-material` fills them with the tertiary
+  container color.
+- aebaedd: **Breaking:** component icon areas share one icon box contract
+  (`iconBoxStyles()`, new in `@rcarls/rc-common`). Each box is a square sized
+  by one custom property. Built-in icons are SVGs that fill it and scale with
+  text, slotted `svg` and `img` icons are centered and kept inside it, an SVG
+  without a size fills it, slotted text takes its font size, and the box clips
+  overflow and keeps its size while an icon element renders late.
+
+  - `rc-carousel` and `rc-page-turner` add `--rc-carousel-navigation-icon-size`
+    and `--rc-page-turner-navigation-icon-size` (default `1.5rem`).
+  - `rc-combobox` renames `--rc-combobox-toggle-size` to
+    `--rc-combobox-toggle-icon-size`, which also sizes the toggle icon box.
+  - `rc-select` sizes the `toggle-indicator` part as a square box from
+    `--rc-select-toggle-indicator-size`, and the dialog cancel icon is
+    `1.5rem`.
+  - `rc-adaptive-menu` renames `--rc-adaptive-menu-icon-size` to
+    `--rc-adaptive-menu-overflow-icon-size`.
+  - `rc-chip` draws its remove icon as an SVG, and `--rc-chip-remove-icon-size`
+    is now the box length (default `1.125rem`) instead of a font size (default
+    `smaller`).
+  - `rc-search-bar` draws its clear icon as an SVG and adds
+    `--rc-search-bar-clear-icon-size` (default `1.25em`).
+  - `rc-menu-button` centers a slotted `indicator` in the
+    `--rc-menu-button-indicator-size` box instead of stretching it.
+
+  Migration: rename `--rc-combobox-toggle-size` to
+  `--rc-combobox-toggle-icon-size` and `--rc-adaptive-menu-icon-size` to
+  `--rc-adaptive-menu-overflow-icon-size`. Replace a font-size value of
+  `--rc-chip-remove-icon-size`, such as `smaller`, with a length.
+
+- 0722bd9: **Breaking:** markers that land in light DOM carry the `data-rc-` prefix.
+  `rc-adaptive-menu` reads `data-rc-action-priority` instead of `data-priority`.
+  Active menu, listbox, and option rows carry `data-rc-active` instead of
+  `data-active`. Carousel loop clones carry `data-rc-clone` instead of
+  `data-clone`.
+
+  Migration: rename `data-priority` on adaptive menu actions to
+  `data-rc-action-priority`, and update selectors for `[data-active]` and
+  `[data-clone]`.
+
+- 6fef402: Reflected properties no longer write their default values to the host. An
+  element without an `orientation`, `variant`, `placement`, or similar attribute
+  now carries none until the property changes, and removing the attribute
+  restores the default instead of leaving the property `null`. Pages updated by
+  DOM morphing, such as Turbo, Livewire, htmx, or Blazor enhanced navigation, no
+  longer lose those properties when the server markup omits them.
+
+  `rc-common` adds `includeDefaults()`, which puts `useDefault` properties back
+  into the first update's changed map.
+
+  Breaking changes:
+
+  - CSS that selected a default value, such as `rc-toolbar[orientation='horizontal']`,
+    no longer matches an element that omits the attribute. Select the
+    non-default value instead, or use `:not([orientation='vertical'])`.
+  - `rc-segmented-button` no longer reflects `value`, and `rc-menu-button` and
+    `rc-fab-menu` no longer reflect `placement`. Both attributes still set the
+    property.
+  - `rc-markdown-editor` replaces the `toolbar` property, which defaulted to
+    `true`, with `hideToolbar` (`hide-toolbar`). Replace `.toolbar=${false}`
+    with the `hide-toolbar` attribute.
+
+- c67b527: **Breaking:** in dialog mode, `rc-select` and `rc-combobox` open the dialog
+  from a `<button aria-haspopup="dialog">` named by the field label and the
+  selection summary, instead of a select-only `role="combobox"` that
+  TalkBack in Firefox for Android skips. Without chips, the button is the whole field
+  and carries the `trigger` part (`anchor` in `rc-combobox`). With chips, they
+  sit beside the button in the field: `rc-select`'s `trigger` part is that
+  field box and the new `trigger-button` part is the button, and
+  `rc-combobox`'s `input` part is the button. `rc-combobox` now honors `display` in dialog mode, so `auto` shows
+  the compact summary on touch devices. The field box shows focus with
+  `:focus-within`, in the base styles and in the themes.
+
+  Migration: replace `rc-select::part(trigger):focus-visible` with
+  `rc-select::part(trigger):focus-within`. Rules that targeted dialog mode's
+  `rc-combobox::part(anchor)` as the focused control should use
+  `::part(input)` for the button.
+
+- 6585098: **Breaking:** picking an option in a single `rc-select` or `rc-combobox`
+  dialog commits it and closes the dialog, as the native picker does. Tap,
+  click, and Enter pick an option. Space also picks in the focused select
+  listbox. In the editable combobox filter, Space enters text. Arrow keys in
+  the `rc-select` list only
+  move the choice, and Escape or the cancel button discards it. Creating an
+  option in a single `rc-combobox` dialog also commits it. A multiple dialog
+  still stages its options until Done.
+
+  Migration: a single dialog has no Done button, so its `dialog-actions` and
+  `dialog-confirm` parts are gone. Remove any test step or script that clicks
+  `dialog-confirm` after a single choice.
+
+- 67af090: Screen readers now say when a `required` select or combobox is required in
+  dialog mode. The trigger is a button there, which can't have `aria-required`,
+  so it gets a description. Translate it with the new `required` message.
+
+  Consumers implementing the full `RCSelectMessages` or `RCComboboxMessages`
+  interface must supply `required`. Partial catalog entries remain valid.
+
+- 6aae6c9: **Breaking:** a single `rc-select` now lists an `<option value="">` as a
+  choice, as the native picker does. Choosing it clears `value` to `''`, and
+  the trigger shows the option's text, falling back to `placeholder` when the
+  option has none. A `disabled` empty option is shown but can't be chosen. A
+  `hidden` option, or an empty option without text, isn't listed.
+
+  A multiple select no longer counts an empty-value option marked `selected`.
+  It used to keep it in `selectedValues` and submit it while the list hid it.
+  Now it drops the selection, so the form no longer submits `''`.
+
+  Migration: to keep an empty option as a placeholder only, mark it `hidden`
+  or leave its text empty and set `placeholder`. Remove any `''` handling a
+  multiple select's form data relied on.
+
+- 42e9949: **Breaking:** a single `rc-select` with no option marked `selected` now keeps
+  the browser's fallback first option, as a native select does, so `value`
+  matches the submitted form data. It used to start empty and show the
+  placeholder while the form still submitted the first option. Clearing the
+  value now leaves the native select with no selection, or selects its
+  `<option value="">`. `rc-combobox` still starts empty and no longer submits
+  the first option.
+
+  Migration: to start a single select empty and show the placeholder, put an
+  `<option value="">` first, or set `value` or `defaultValue` to `''`.
+
+- 927b39c: **Breaking:** `popup-mode` defaults to the new `auto`, which picks the
+  popover for a mouse or touchpad. On a touch screen, matched by the exported
+  `TOUCH_POINTER_QUERY` (`(pointer: coarse), (hover: none)`), it picks the
+  native select for a single `rc-select`, and the dialog for a multiple
+  `rc-select` and for `rc-combobox`. The hover test covers Firefox for
+  Android, which reports a fine pointer when the touch screen also lists a
+  stylus. The new `native` mode on `rc-select` leaves the slotted
+  select visible and in charge, with its own picker, and mirrors its changes
+  to `value` and `rc-select-change`. `rc-combobox` has no `native` mode and
+  uses `dialog` instead.
+
+  An explicit `popup-mode="popover"` on `rc-select` logs a development
+  warning: its select-only combobox trigger is skipped by TalkBack in Firefox
+  for Android. `rc-combobox`'s popover keeps an editable input, so it doesn't
+  warn.
+
+  Migration: to keep the popover on touch devices, set
+  `popup-mode="popover"`. Code that assumed a shadow trigger on touch should
+  handle `native` mode, where `focus()` targets the native select.
+
+- 2aedabf: **Breaking:** shared token defaults now have one owner, the token contract in
+  `themes/token-contract.mjs`. `base.css`, component fallbacks, and the styling
+  guide are generated from it.
+
+  - Components fall back to the same defaults `base.css` declares, so a page
+    without `base.css` now renders like one with it. Fallbacks that differed
+    before change without `base.css`: for example, `rc-button`, `rc-field`, and
+    `rc-search-bar` use a `2.25em` control block size instead of `2.5rem`,
+    popups use a `0.125em` radius, and dialogs, sheets, and snackbars fade over
+    `120ms`. Fallbacks that defer to native or inherited styling, such as
+    `rc-button`'s `revert` background, are unchanged.
+  - `base.css` no longer declares derived tokens (`--rc-border`,
+    `--rc-control-radius`, the `--rc-popup-*` tokens, `--rc-motion-duration`,
+    and the item type tokens). Components resolve them where they read them, so
+    a theme scoped to a class or shadow host that sets only `--rc-surface` now
+    reaches popups too. Migration: if your own CSS reads one of these tokens
+    without a fallback, add the fallback or declare the token yourself.
+  - `base.css` no longer declares `--rc-font-family: inherit`, which left the
+    token unset anyway. Components still inherit the page font.
+  - `--rc-item-font-family`, `--rc-item-font-size`, and `--rc-item-line-height`
+    default to the shared type tokens, so menu, listbox, and adaptive-menu items
+    follow a theme's `--rc-font-*` tokens unless it sets an item type scale.
+  - `--rc-shadow` defaults to `0 2px 8px color-mix(in srgb, CanvasText 15%, transparent)`,
+    the value components already used, which follows dark color schemes.
+  - `@rcarls/rc-common` adds `rcToken()`, which reads a shared token with its
+    contract default as the fallback.
+
+### Patch Changes
+
+- 7efb2b2: A single-choice select dialog no longer says "Banana, selected" after an arrow
+  key already moved to and spoke the selected option. Status messages now leave
+  the page after five seconds, so screen reader users don't come across an old
+  one when they move past the component.
+- 6c1fcf5: `rc-combobox` now announces how many options match when typing pauses, such
+  as “2 results” or “No results”. Translate it with the new `results` message.
+  The option list in `rc-combobox`, and in the `rc-select` popover, now has
+  the field's name.
+- 0c21956: Keep a held Enter key from activating the first item when a popup opens
+  or reopening the popup after a selection returns focus to the trigger.
+  Release Enter and press it again to activate the newly focused control.
+  Arrow keys still repeat during navigation.
+- 362f44f: A TalkBack double-tap on a listbox option in Firefox for Android now selects it and keeps focus in
+  the control. Firefox sends that tap as a mouse click with no pointer events. A click that doesn't
+  end a pointer gesture activates an option, and a `mousedown` on an option in a list that can't
+  take focus no longer moves focus to the page.
+- b88d260: Preserve native select choices made before enhancement, without adopting the
+  browser's fallback first option when no option is marked selected. Keep chip state synchronized
+  after moving between forms, and refresh a slider when its replacement external form
+  resets. FormResetController can follow a control's current form owner within its tree.
+  Clarify when the combobox dialog emits a selection change.
+- f8bc3ec: Android's Back button closes an open select or combobox popover list instead of leaving the
+  page. `PopoverController` takes an `onCloseRequest` callback and watches for close requests with
+  `CloseWatcher` while the popup is open.
+- d5c33fd: In Firefox, every failed submit now moves focus to an invalid `rc-select`,
+  `rc-combobox` or `rc-textarea`, and the browser's message closes when focus
+  leaves. The native control gets a `blur` event at that point.
+- d1e2526: Theme dialog styles now apply when `popup-mode="auto"` picks the dialog on a
+  touch device; they had required the `popup-mode="dialog"` attribute. In
+  native mode, the select takes the trigger's border, padding, background,
+  color and font tokens, so it matches the field it sits in.
+- d42dab4: Removing a selected value's chip by click or tap keeps focus in the control. Focus moves to the
+  nearest remaining chip, or to the field when no chips remain, instead of falling to the page,
+  where a screen reader followed it.
+- a7e011a: A server-rendered `rc-select` or `rc-combobox` hydrates correctly on a touch
+  device. The first client update resolves `popup-mode="auto"` and
+  `display="auto"` as the server did, then the next update applies the
+  device's touch screen.
+- 472b781: Removing a chip from the field in dialog mode no longer throws while the
+  dialog is closed, so the value is removed cleanly and focus moves to the
+  nearest remaining chip or the trigger.
+- 1f4c6f7: Keep the single-select dialog open when TalkBack sends Alt+Enter after
+  clicking the trigger. The dialog list now passes Alt+Enter, Control+Enter
+  and Meta+Enter through to shortcut handlers. Plain Enter picks the active option and returns focus to the trigger.
+- 85df9b7: Toggling an option with the keyboard in a dialog's listbox now announces
+  its new state. TalkBack in Chrome didn't speak the change on the active
+  option.
+- bbac69f: Clearing an option by tapping it in a select dialog is announced, as selecting one already was.
+- 08cf651: A failed submit now moves focus to a required `rc-select` or `rc-combobox` with
+  nothing chosen, and the browser shows its message there. Before, the form
+  stayed put with no explanation.
+- 40d1f67: Activating the `<label>` of the hidden native select, by a tap or a screen reader, focuses the
+  enhanced control as a native label would.
+- e12103f: Preserve native form eligibility and selection when the multiple-select picker
+  guard is active. Disabled controls stay out of submissions, reset synchronizes
+  selection without emitting a change event, and wrapping labels supply their text
+  without including option names, slotted indicators, or hidden content. An
+  unlabeled trigger's name follows later placeholder and language changes.
+- 6585098: `rc-select` opens its popover with the selected option active, or the
+  first option when nothing is selected, whether a click, a tap, Enter,
+  Space, or Down Arrow opened it. Previously a click left no active option,
+  so the first Down Arrow landed on the first option, and Down Arrow skipped
+  past the selected one.
+- 45776dd: Fix `rc-select` after a switch out of `native` mode, when the popover listbox
+  had no options. Switching into or out of `native` mode keeps focus on the
+  control, and `disabled` on the host now disables the native select in
+  `native` mode. A dialog-mode opener with no label, placeholder, or selection
+  is named "Options" again.
+- 0040599: Choosing the selected option again in a single `rc-select` keeps it, as a
+  native select does, instead of clearing the value. When the value doesn't
+  change, no `input`, `change`, or `rc-select-change` event fires. Switching
+  a multiple select to `native` mode now keeps focus on the control.
+- 627b23e: A screen reader announces "Banana, selected" or "Banana, not selected" when Space toggles an
+  option in a multiple-select popup, when Enter stages one from a dialog's search field, and
+  "Banana, not selected" when a chip removes it. In dialog mode the announcement comes from inside
+  the dialog, so it isn't silenced behind the modal. Translate the new `rc-select` messages
+  `optionSelected` and `optionNotSelected`; until then they are spoken in English.
+- 9805587: `rc-select` renders on the server again; it no longer reads the pointer
+  media query there. A server-rendered select now shows its selection after
+  hydration. Pages that morph the DOM should give a single `rc-combobox` an
+  `<option value="">` so an empty selection stays empty after a morph.
+- 254e8c0: Picking an option with a finger no longer also presses the button or link
+  under the popup.
+- 50cb2f8: After a tap selects an option and closes a popover list, the control is blurred and focused again
+  two frames later, so TalkBack's focus returns to it instead of falling to a container. Code
+  listening for `focus` and `blur` on the control sees this pair after a pointer selection.
+  Keyboard selection is unchanged.
+- aeba8b1: Switch the field background and text colors together when the color
+  scheme or theme changes. This keeps the selected label and filter text
+  readable during the switch. Border, shadow and popup transitions remain
+  unchanged.
+- d6bc571: Improve the contrast of highlighted options in unthemed selection controls.
+  The default highlight uses CanvasText for the background and Canvas for
+  the label. Standalone listbox selections now use the same shared tokens.
+  Set `--rc-highlight` and `--rc-highlight-text` together to customize the pair.
+  Listbox-specific selection colors still take precedence.
+- 45785ec: Preserve a combobox's selection when tabbing through without typing and restore its label when
+  dismissing the popup. Preserve the keyboard target when options reorder, focus multiple selects
+  from their native labels, and keep ignored pointer gestures from changing subsequent keyboard focus.
+- e00df90: Every element now renders with Lit's server renderer (`@lit-labs/ssr`), and shadow-DOM
+  elements render a declarative shadow root. Elements no longer create observers in
+  constructors or read the DOM, inline styles, or ancestors while rendering on a server.
+
+  `rc-common` adds `setServerLocale()`, the UI language elements use while rendering on a
+  server, and `HydrationController`, which lets an element that reads its light DOM while
+  rendering hydrate a server-rendered shadow root to the same result a client render gives.
+  `rc-progress` uses it.
+
+- 9a05625: `rc-tooltip` now opens above its trigger on a touch screen and below it
+  elsewhere. `placement` defaults to `auto`, a new value. Set
+  `placement="block-end"` to keep it below everywhere.
+
+  The tooltip is centered on its trigger again in browsers where it was centered
+  on the page. Centered popups placed above or to the left also land correctly in
+  browsers without anchor positioning, where the gap to the trigger is no longer
+  doubled. `rc-common` exports `TOUCH_POINTER_QUERY`,
+  which `rc-select` still exports.
+
+- aca4b5b: Every custom event these elements dispatch is now declared in `HTMLElementEventMap`, so
+  `addEventListener('rc-select-change', ...)` and similar calls receive a typed `CustomEvent`.
+  `rc-menu`, `rc-splitter`, and `rc-textarea` export the detail types they were missing:
+  `RCMenuCloseEvent`, `RCSplitterChangeEvent`, `RCTextareaChangeEvent`, and
+  `RCTextareaSelectEvent`.
+- Updated dependencies [7efb2b2]
+- Updated dependencies [1edc005]
+- Updated dependencies [3f7d469]
+- Updated dependencies [e233d25]
+- Updated dependencies [38f5100]
+- Updated dependencies [f42051e]
+- Updated dependencies [7663825]
+- Updated dependencies [89356e4]
+- Updated dependencies [5467aa0]
+- Updated dependencies [d77e2e2]
+- Updated dependencies [9a47284]
+- Updated dependencies [2fb11a8]
+- Updated dependencies [8aa7299]
+- Updated dependencies [aebaedd]
+- Updated dependencies [2a499c0]
+- Updated dependencies [a7e0741]
+- Updated dependencies [e9b9af4]
+- Updated dependencies [362f44f]
+- Updated dependencies [954d46f]
+- Updated dependencies [37f6f2e]
+- Updated dependencies [b9fd59d]
+- Updated dependencies [6c3a2d1]
+- Updated dependencies [3c0b1f6]
+- Updated dependencies [b88d260]
+- Updated dependencies [9723b63]
+- Updated dependencies [019446e]
+- Updated dependencies [f13e8db]
+- Updated dependencies [f8bc3ec]
+- Updated dependencies [de4a86e]
+- Updated dependencies [0722bd9]
+- Updated dependencies [6fef402]
+- Updated dependencies [55f3ab3]
+- Updated dependencies [d6bc571]
+- Updated dependencies [45785ec]
+- Updated dependencies [429a0c1]
+- Updated dependencies [ea64bd7]
+- Updated dependencies [ccdf1cf]
+- Updated dependencies [2aedabf]
+- Updated dependencies [3f21c58]
+- Updated dependencies [e00df90]
+- Updated dependencies [984e712]
+- Updated dependencies [9a05625]
+- Updated dependencies [aca4b5b]
+  - @rcarls/rc-common@0.8.0
+  - @rcarls/rc-dialog@0.8.0
+  - @rcarls/rc-chip-group@0.8.0
+  - @rcarls/rc-listbox@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes

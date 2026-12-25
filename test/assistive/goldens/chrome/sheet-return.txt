@@ -1,0 +1,3 @@
+Tab~             Open filters, dialog pop up button
+Enter            Clear filters, button | Filters
+Escape           Open filters, dialog pop up button

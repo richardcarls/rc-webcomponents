@@ -9,6 +9,10 @@ import './define.js';
 import type { RCListItem } from './rc-list-item.js';
 import type { RCList } from './rc-list.js';
 
+/** The row position state the parent list set on an item. */
+const positionOf = (row: Element): string | undefined =>
+  ['only', 'first', 'middle', 'last'].find((name) => row.matches(`:state(${name})`));
+
 async function settle(list: RCList): Promise<void> {
   await list.updateComplete;
 
@@ -153,15 +157,15 @@ test('assigns segmented row positions as visible children change', async () => {
 
   await settle(list);
 
-  expect(first.dataset.rcListPosition).toBe('first');
-  expect(second.dataset.rcListPosition).toBe('middle');
-  expect(third.dataset.rcListPosition).toBe('last');
+  expect(positionOf(first)).toBe('first');
+  expect(positionOf(second)).toBe('middle');
+  expect(positionOf(third)).toBe('last');
 
   second.hidden = true;
   await settle(list);
 
-  expect(first.dataset.rcListPosition).toBe('first');
-  expect(third.dataset.rcListPosition).toBe('last');
+  expect(positionOf(first)).toBe('first');
+  expect(positionOf(third)).toBe('last');
 });
 
 test('mirrors native radio state and activates it from the row surface', async () => {
@@ -483,14 +487,14 @@ test('takes row positions from aria-posinset and aria-setsize when a slice is re
 
   await settle(list);
 
-  expect(rows.map((row) => row.dataset.rcListPosition)).toEqual(['middle', 'middle', 'middle']);
+  expect(rows.map((row) => positionOf(row))).toEqual(['middle', 'middle', 'middle']);
 
   // The true ends of the set still get their end styling.
   rows[0]!.setAttribute('aria-posinset', '1');
   rows[2]!.setAttribute('aria-posinset', '300');
   await settle(list);
 
-  expect(rows.map((row) => row.dataset.rcListPosition)).toEqual(['first', 'middle', 'last']);
+  expect(rows.map((row) => positionOf(row))).toEqual(['first', 'middle', 'last']);
 
   // A set of one is the only row.
   rows[1]!.hidden = true;
@@ -498,7 +502,7 @@ test('takes row positions from aria-posinset and aria-setsize when a slice is re
   rows[0]!.setAttribute('aria-setsize', '1');
   await settle(list);
 
-  expect(rows[0]!.dataset.rcListPosition).toBe('only');
+  expect(positionOf(rows[0]!)).toBe('only');
 });
 
 test('an ordered list exposes item positions without rendering counters', async () => {
@@ -610,6 +614,47 @@ test('a details toggle expands the supporting region and wires its state', async
 
   expect(details.hidden).toBe(true);
   expect(toggled).toHaveBeenLastCalledWith(false);
+});
+
+test('a whole-row toggle expands from the row but not from its details', async () => {
+  const screen = render(html`
+    <rc-list data-testid="list" aria-label="Ingredients">
+      <rc-list-item data-testid="item" interactive action-target="toggle">
+        <span slot="leading" aria-hidden="true">!</span>
+        <button id="toggle" type="button" data-rc-list-item-toggle>2 garlic cloves</button>
+        <div slot="details" data-testid="details">"garlic" resembles "gallon".</div>
+      </rc-list-item>
+    </rc-list>
+  `);
+  const list = (await screen.getByTestId('list').element()) as RCList;
+  const item = (await screen.getByTestId('item').element()) as RCListItem;
+  const details = (await screen.getByTestId('details').element()) as HTMLElement;
+  const leading = item.querySelector<HTMLElement>('[slot="leading"]')!;
+
+  await settle(list);
+  await userEvent.click(leading);
+  await settle(list);
+
+  expect(item.expanded).toBe(true);
+  expect(details.hidden).toBe(false);
+
+  await userEvent.click(details);
+  await settle(list);
+
+  expect(item.expanded).toBe(true);
+  expect(details.hidden).toBe(false);
+
+  // The wrapper's own padding, below the slotted text, is details too.
+  item.style.setProperty('--rc-list-item-details-padding-block-end', '2rem');
+  await settle(list);
+
+  const wrapper = item.shadowRoot!.querySelector<HTMLElement>('[part~="details"]')!;
+  const { height } = wrapper.getBoundingClientRect();
+
+  await userEvent.click(wrapper, { position: { x: 4, y: height - 4 } });
+  await settle(list);
+
+  expect(item.expanded).toBe(true);
 });
 
 test('a controlled item reports requested state without changing until the host does', async () => {

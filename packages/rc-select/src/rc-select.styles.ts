@@ -1,6 +1,8 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 
-export const selectStyles = css`
+import { iconBoxStyles, rcToken } from '@rcarls/rc-common';
+
+const selectStylesBase = css`
   :host {
     display: inline-block;
   }
@@ -9,41 +11,69 @@ export const selectStyles = css`
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: var(--rc-select-gap, var(--rc-control-gap, 0.25em));
+    gap: var(--rc-select-gap, ${rcToken('--rc-control-gap')});
   }
 
-  #trigger {
+  /* Dialog mode's chipless trigger is a button that is the field; undo what the box doesn't set. */
+  button[part='trigger'] {
+    appearance: none;
+    box-sizing: border-box;
+    inline-size: 100%;
+    margin: 0;
+    text-align: start;
+  }
+
+  [part='trigger'] {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: var(--rc-select-gap, var(--rc-control-gap, 0.25em));
-    min-block-size: var(--rc-select-control-block-size, var(--rc-control-block-size, auto));
-    padding: var(--rc-select-padding-block, var(--rc-control-padding-block, 1px))
-      var(--rc-select-padding-inline, var(--rc-control-padding-inline, 4px));
+    gap: var(--rc-select-gap, ${rcToken('--rc-control-gap')});
+    min-block-size: var(--rc-select-control-block-size, ${rcToken('--rc-control-block-size')});
+    padding: var(--rc-select-padding-block, ${rcToken('--rc-control-padding-block')})
+      var(--rc-select-padding-inline, ${rcToken('--rc-control-padding-inline')});
     min-width: 8em;
     cursor: default;
     user-select: none;
-    border: var(
-      --rc-select-border,
-      var(--rc-border, 1px solid var(--rc-border-color, ButtonBorder))
-    );
-    border-radius: var(--rc-select-radius, var(--rc-control-radius, var(--rc-radius-sm, 0.125em)));
-    background: var(--rc-field, Field);
-    color: var(--rc-field-text, FieldText);
-    font-family: var(--rc-font-family, inherit);
-    font-size: var(--rc-font-size, inherit);
-    line-height: var(--rc-line-height, normal);
+    border: var(--rc-select-border, ${rcToken('--rc-border')});
+    border-radius: var(--rc-select-radius, ${rcToken('--rc-control-radius')});
+    background: ${rcToken('--rc-field')};
+    color: ${rcToken('--rc-field-text')};
+    font-family: ${rcToken('--rc-font-family', 'inherit')};
+    font-size: ${rcToken('--rc-font-size', 'inherit')};
+    line-height: ${rcToken('--rc-line-height')};
+    /* Switch the field background with the text so a theme change preserves contrast. */
     transition:
-      background-color var(--rc-motion-duration, 120ms),
-      border-color var(--rc-motion-duration, 120ms),
-      box-shadow var(--rc-motion-duration, 120ms);
+      border-color ${rcToken('--rc-motion-duration')},
+      box-shadow ${rcToken('--rc-motion-duration')};
 
-    /* Keyboard focus indicator */
+    /* Focus ring: the field shows it while the trigger or anything inside it has focus. */
     outline: none;
-    &:focus-visible {
-      outline: var(--rc-focus-ring, auto);
-      outline-offset: var(--rc-focus-ring-offset, 0);
+    &:focus-within {
+      outline: ${rcToken('--rc-focus-ring')};
+      outline-offset: ${rcToken('--rc-focus-ring-offset')};
     }
+  }
+
+  /* Dialog mode's trigger: an unstyled button filling the field beside any chips. */
+  [part='trigger-button'] {
+    all: unset;
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    align-self: stretch;
+    gap: var(--rc-select-gap, ${rcToken('--rc-control-gap')});
+    min-inline-size: 0;
+    cursor: default;
+  }
+
+  /* The field label that starts a dialog opener's accessible name; see _renderTriggerName. */
+  .trigger-name {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   [part='value-display'] {
@@ -53,19 +83,11 @@ export const selectStyles = css`
     white-space: nowrap;
   }
 
-  [part='toggle-indicator'] {
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    inline-size: var(--rc-select-toggle-indicator-size, 1.1em);
-  }
-
   [part='chips'] {
     flex: 0 1 auto;
     max-inline-size: 100%;
     min-inline-size: 0;
-    --rc-chip-group-column-gap: var(--rc-select-gap, var(--rc-control-gap, 0.25em));
+    --rc-chip-group-column-gap: var(--rc-select-gap, ${rcToken('--rc-control-gap')});
     /*
      * Chip touch-target overlap tokens inherit to every chip, but they are
      * only meant to reach into the field's own block padding. Returning the
@@ -79,10 +101,10 @@ export const selectStyles = css`
   }
 
   /* Input-chip chrome; rc-chip keeps the native button as the removal action. */
-  [part='chip'] {
+  [part~='chip'] {
     display: inline-flex;
     align-items: center;
-    gap: var(--rc-select-chip-gap, calc(var(--rc-control-gap, 0.25em) * 0.8));
+    gap: var(--rc-select-chip-gap, calc(${rcToken('--rc-control-gap')} * 0.8));
     padding-block: var(--rc-select-chip-padding-block, 0.1em);
     padding-inline-start: var(--rc-select-chip-padding-inline-start, 0.3em);
     padding-inline-end: var(
@@ -91,26 +113,37 @@ export const selectStyles = css`
         var(--rc-chip-remove-target-size, 1.5rem) + var(--rc-chip-remove-offset-inline, 0.125rem)
       )
     );
-    border: var(
-      --rc-select-chip-border,
-      var(--rc-border, 1px solid var(--rc-border-color, ButtonBorder))
-    );
-    border-radius: var(--rc-select-chip-radius, var(--rc-radius-md, 0.25em));
-    background: var(--rc-button-bg, ButtonFace);
-    color: var(--rc-button-text, ButtonText);
+    border: var(--rc-select-chip-border, ${rcToken('--rc-border')});
+    border-radius: var(--rc-select-chip-radius, ${rcToken('--rc-radius-md')});
+    background: ${rcToken('--rc-button-bg')};
+    color: ${rcToken('--rc-button-text')};
     font: inherit;
     font-size: 0.875em;
     cursor: pointer;
 
     &:hover {
-      background: var(--rc-highlight, Highlight);
-      color: var(--rc-highlight-text, HighlightText);
+      background: ${rcToken('--rc-highlight')};
+      color: ${rcToken('--rc-highlight-text')};
     }
 
     &:focus-visible {
-      outline: var(--rc-focus-ring, auto);
-      outline-offset: var(--rc-focus-ring-offset, 0);
+      outline: ${rcToken('--rc-focus-ring')};
+      outline-offset: ${rcToken('--rc-focus-ring-offset')};
     }
+  }
+
+  /* A new value: an accent outline and a leading plus icon. */
+  [part~='chip-created'] {
+    border: var(--rc-select-chip-created-border, 1px dashed ${rcToken('--rc-accent')});
+    background: var(--rc-select-chip-created-background, ${rcToken('--rc-button-bg')});
+    color: var(--rc-select-chip-created-text, ${rcToken('--rc-accent')});
+  }
+
+  [part='chip-created-icon'] {
+    flex: none;
+    inline-size: 1.125em;
+    block-size: 1.125em;
+    margin-inline-start: -0.125em;
   }
 
   /* Decorative × icon inside the chip — no interaction, aria-hidden. */
@@ -124,8 +157,44 @@ export const selectStyles = css`
   }
 
   /* Hide the default slot — visually suppresses the slotted native <select> */
-  slot:not([name]) {
+  slot:not([name], .native) {
     display: none;
+  }
+
+  /* While the browser reports the native select as invalid it must be focusable, and its message
+     points here, just below the trigger. */
+  slot.reporting:not([name], .native) {
+    display: block;
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Native mode: the slotted select is the control, boxed like the enhanced trigger so
+     theme and field tokens apply to both. */
+  slot.native::slotted(select) {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-block-size: var(--rc-select-control-block-size, ${rcToken('--rc-control-block-size')});
+    margin: 0;
+    padding: var(--rc-select-padding-block, ${rcToken('--rc-control-padding-block')})
+      var(--rc-select-padding-inline, ${rcToken('--rc-control-padding-inline')});
+    border: var(--rc-select-border, ${rcToken('--rc-border')});
+    border-radius: var(--rc-select-radius, ${rcToken('--rc-control-radius')});
+    background: ${rcToken('--rc-field')};
+    color: ${rcToken('--rc-field-text')};
+    font-family: ${rcToken('--rc-font-family', 'inherit')};
+    font-size: ${rcToken('--rc-font-size', 'inherit')};
+    outline: none;
+  }
+
+  slot.native::slotted(select:focus-visible) {
+    outline: ${rcToken('--rc-focus-ring')};
+    outline-offset: ${rcToken('--rc-focus-ring-offset')};
   }
 
   /* Listbox popup — positioned by AnchorController via adoptedStyleSheets */
@@ -133,37 +202,22 @@ export const selectStyles = css`
     max-height: var(--rc-select-max-height, 20em);
     overflow-y: auto;
     overflow-block: auto;
-    background: var(
-      --rc-select-listbox-background,
-      var(--rc-popup-background, var(--rc-surface, Canvas))
-    );
-    border: var(
-      --rc-select-listbox-border,
-      var(--rc-popup-border, var(--rc-border, 1px solid var(--rc-border-color, ButtonBorder)))
-    );
-    border-radius: var(--rc-select-listbox-radius, var(--rc-popup-radius, var(--rc-radius-sm, 0)));
-    box-shadow: var(
-      --rc-select-shadow,
-      var(
-        --rc-popup-shadow,
-        var(--rc-shadow, 0 2px 8px color-mix(in srgb, CanvasText 15%, transparent))
-      )
-    );
-    color: var(--rc-select-listbox-color, var(--rc-popup-color, var(--rc-field-text, FieldText)));
-    padding-block: var(
-      --rc-select-listbox-padding-block,
-      var(--rc-popup-padding-block, var(--rc-control-padding-block, 0.25em))
-    );
-    --rc-listbox-option-gap: var(--rc-item-gap, 0.4em);
-    --rc-listbox-option-padding-block: var(--rc-item-padding-block, 0.3em);
-    --rc-listbox-option-padding-inline: var(--rc-item-padding-inline, 0.75em);
-    --rc-listbox-hover-bg: var(--rc-highlight, Highlight);
-    --rc-listbox-hover-color: var(--rc-highlight-text, HighlightText);
-    --rc-listbox-active-bg: var(--rc-highlight, Highlight);
-    --rc-listbox-active-color: var(--rc-highlight-text, HighlightText);
-    --rc-listbox-selected-bg: var(--rc-highlight, Highlight);
-    --rc-listbox-selected-color: var(--rc-highlight-text, HighlightText);
-    --rc-listbox-disabled-opacity: var(--rc-disabled-opacity, 0.5);
+    background: var(--rc-select-listbox-background, ${rcToken('--rc-popup-background')});
+    border: var(--rc-select-listbox-border, ${rcToken('--rc-popup-border')});
+    border-radius: var(--rc-select-listbox-radius, ${rcToken('--rc-popup-radius')});
+    box-shadow: var(--rc-select-shadow, ${rcToken('--rc-popup-shadow')});
+    color: var(--rc-select-listbox-color, ${rcToken('--rc-popup-color')});
+    padding-block: var(--rc-select-listbox-padding-block, ${rcToken('--rc-popup-padding-block')});
+    --rc-listbox-option-gap: ${rcToken('--rc-item-gap')};
+    --rc-listbox-option-padding-block: ${rcToken('--rc-item-padding-block')};
+    --rc-listbox-option-padding-inline: ${rcToken('--rc-item-padding-inline')};
+    --rc-listbox-hover-bg: ${rcToken('--rc-highlight')};
+    --rc-listbox-hover-color: ${rcToken('--rc-highlight-text')};
+    --rc-listbox-active-bg: ${rcToken('--rc-highlight')};
+    --rc-listbox-active-color: ${rcToken('--rc-highlight-text')};
+    --rc-listbox-selected-bg: ${rcToken('--rc-highlight')};
+    --rc-listbox-selected-color: ${rcToken('--rc-highlight-text')};
+    --rc-listbox-disabled-opacity: ${rcToken('--rc-disabled-opacity')};
   }
 
   /*
@@ -192,7 +246,7 @@ export const selectStyles = css`
       opacity: 1;
       transition:
         opacity var(--rc-select-listbox-duration, 150ms)
-          var(--rc-motion-effects-easing-enter, ease-out),
+          ${rcToken('--rc-motion-effects-easing-enter')},
         overlay var(--rc-select-listbox-duration, 150ms) allow-discrete,
         display var(--rc-select-listbox-duration, 150ms) allow-discrete;
     }
@@ -201,7 +255,7 @@ export const selectStyles = css`
       opacity: 0;
       transition:
         opacity var(--rc-select-listbox-duration, 150ms)
-          var(--rc-motion-effects-easing-exit, ease-in),
+          ${rcToken('--rc-motion-effects-easing-exit')},
         overlay var(--rc-select-listbox-duration, 150ms) allow-discrete,
         display var(--rc-select-listbox-duration, 150ms) allow-discrete;
     }
@@ -223,9 +277,9 @@ export const selectStyles = css`
 
   [part~='dialog'] {
     box-sizing: border-box;
-    background: var(--rc-surface, Canvas);
-    color: var(--rc-field-text, CanvasText);
-    font-family: var(--rc-font-family, inherit);
+    background: ${rcToken('--rc-surface')};
+    color: ${rcToken('--rc-field-text')};
+    font-family: ${rcToken('--rc-font-family', 'inherit')};
 
     &[open] {
       display: flex;
@@ -268,6 +322,8 @@ export const selectStyles = css`
   }
 
   [part~='dialog-cancel-icon'] {
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
     fill: currentColor;
   }
 
@@ -287,8 +343,8 @@ export const selectStyles = css`
     display: none;
   }
 
-  rc-listbox [part~='option'][data-active]:not([aria-disabled='true']) {
-    outline: var(--rc-focus-ring, 2px solid var(--rc-accent, Highlight));
+  rc-listbox [part~='option'][data-rc-active]:not([aria-disabled='true']) {
+    outline: ${rcToken('--rc-focus-ring')};
     outline-offset: -2px;
   }
 
@@ -311,10 +367,19 @@ export const selectStyles = css`
 
   rc-listbox [part~='create-option'] {
     font-style: italic;
-    border-top: 1px solid var(--rc-border-color, ButtonBorder);
+    border-top: 1px solid ${rcToken('--rc-border-color')};
     margin-top: 0.25em;
     padding-top: 0.3em;
   }
 `;
+
+export const selectStyles: CSSResultGroup = [
+  selectStylesBase,
+  iconBoxStyles({
+    box: "[part='toggle-indicator']",
+    size: '--rc-select-toggle-indicator-size',
+    fallback: '1.1em',
+  }),
+];
 
 export default selectStyles;

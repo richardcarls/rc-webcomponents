@@ -76,27 +76,13 @@ children when their presentation belongs to a themed menu, toolbar, or other
 component context. Add `data-rc-native="off"` to an element to opt it and its
 descendants out of the native layer. The
 opt-in `css-components.css` recipes cover `.rc-button`, `.rc-chip`,
-`.rc-chip-group`, `.rc-select`, `.rc-textarea`, `.rc-card`, `.rc-list`, and
-`details.rc-disclosure`; each is also exported as
+`.rc-chip-group`, `.rc-select`, `.rc-textarea`, `.rc-card`, `.rc-list`,
+`.rc-description-list`, and `details.rc-disclosure`; each is also exported as
 `css-components/<name>.css`. They provide appearance and CSS-visible states
 only, not behavior, events, popup replacement, or measured overflow.
 
 Tag general icon-font markup with `data-rc-icon`; component-specific markers
-such as `data-rc-button-icon` and `data-rc-navigation-icon` opt in
+such as `data-rc-icon` and `data-rc-icon` opt in
 automatically. The shared `--rc-icon-font-size` and
 `--rc-icon-font-line-height` tokens keep glyph geometry consistent and can be
 overridden at the theme boundary or on one component.
-
-## View transitions
-
-Substrate includes stable CSS hooks for apps that opt into View Transitions,
-but it does not start transitions or require browser support:
-
-```css
-.rc-theme-substrate [data-rc-view-transition='panel'] {
-  --rc-view-transition-name: rc-panel;
-}
-```
-
-Application code remains responsible for deciding when to call
-`document.startViewTransition()`.

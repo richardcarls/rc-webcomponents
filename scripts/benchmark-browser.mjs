@@ -16,12 +16,13 @@ function readJson(path) {
 }
 
 /*
- * `measureScenario()` in benchmarks/browser.ts always includes `samples`
- * (the raw per-run timings) alongside whatever metrics it measured. It's
- * report detail, not a budgeted metric, so it's excluded here rather than
- * required to have a RUNTIME_METRICS entry.
+ * `measureMotionScenario()` in benchmarks/browser.ts always includes
+ * `samples` (the raw per-run timings) alongside whatever metrics it measured.
+ * It's report detail, not a budgeted metric, so it's excluded here rather
+ * than required to have a RUNTIME_METRICS entry. Runtime scenario timings are
+ * compared against the base commit by scripts/benchmark-compare.mjs instead.
  */
-const NON_METRIC_RESULT_FIELDS = new Set(['samples', 'frameWaitSamples']);
+const NON_METRIC_RESULT_FIELDS = new Set(['samples']);
 
 /*
  * Three budget semantics, mirroring BYTE_METRICS/COUNT_METRICS in
@@ -32,8 +33,15 @@ const NON_METRIC_RESULT_FIELDS = new Set(['samples', 'frameWaitSamples']);
  * baseline value itself isn't a meaningful budget input (a frame that blows
  * past ~50ms is bad regardless of how fast prior runs happened to be).
  */
+/*
+ * Scenarios await requestAnimationFrame, so their timings move in whole
+ * ~16.7ms frames. A budget at least one frame above the baseline keeps a
+ * single frame-aligned sample from reading as a regression.
+ */
+export const FRAME_MS = 1000 / 60;
+
 export function timingBudget(value) {
-  return Math.max(value * 1.2, value + 5);
+  return Math.max(value * 1.2, value + FRAME_MS);
 }
 
 export function countBudget(value) {

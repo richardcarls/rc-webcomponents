@@ -1,19 +1,26 @@
-import { LitElement, html, nothing } from 'lit';
+import { LitElement, html } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 
 import {
   arrowKeys,
+  HydrationController,
   MessagesController,
   MutationObserverController,
   NativeChildController,
   resolveFlow,
   warnMissingDirectChild,
+  MorphRecoveryController,
 } from '@rcarls/rc-common';
 import type { ListboxOption, RCListbox, RCListboxChangeEvent } from '@rcarls/rc-listbox';
 import '@rcarls/rc-listbox/define';
 import '@rcarls/rc-toolbar/define';
 
 import { transferListStyles } from './rc-transfer-list.styles.js';
+
+/** Joins part names, skipping the conditional ones that are off. */
+function partList(...names: (string | false)[]): string {
+  return names.filter(Boolean).join(' ');
+}
 
 /** Built-in text of `rc-transfer-list`. */
 export interface RCTransferListMessages {
@@ -44,7 +51,7 @@ export const DEFAULT_TRANSFER_LIST_MESSAGES: Readonly<RCTransferListMessages> = 
 });
 
 declare module '@rcarls/rc-common' {
-  interface RcMessageCatalog {
+  interface RCMessageCatalog {
     'rc-transfer-list': RCTransferListMessages;
   }
 }
@@ -57,6 +64,10 @@ export interface RCTransferListChangeEvent {
 declare global {
   interface HTMLElementTagNameMap {
     'rc-transfer-list': RCTransferList;
+  }
+
+  interface HTMLElementEventMap {
+    'rc-transfer-list-change': CustomEvent<RCTransferListChangeEvent>;
   }
 }
 
@@ -88,25 +99,29 @@ declare global {
  * @attr available-label - Visible label for the available list. Defaults to the `available` message.
  * @attr selected-label - Visible label for the selected list. Defaults to the `selected` message.
  *
- * @cssprop [--rc-transfer-list-gap=var(--rc-control-gap, 0.75rem)] - Gap between panels and the action toolbar
- * @cssprop [--rc-transfer-list-panel-gap=var(--rc-control-gap, 0.35rem)] - Gap between a panel label and its listbox
+ * @cssprop [--rc-transfer-list-gap=var(--rc-control-gap)] - Gap between panels and the action toolbar
+ * @cssprop [--rc-transfer-list-panel-gap=var(--rc-control-gap)] - Gap between a panel label and its listbox
  * @cssprop [--rc-transfer-list-listbox-min-block-size=10rem] - Minimum block size for each listbox
- * @cssprop [--rc-transfer-list-listbox-border=var(--rc-border, 1px solid ButtonBorder)] - Border around each listbox
- * @cssprop [--rc-transfer-list-listbox-radius=var(--rc-control-radius, 0.125rem)] - Corner radius of each listbox
- * @cssprop [--rc-transfer-list-listbox-bg=var(--rc-surface, Canvas)] - Background of each listbox
- * @cssprop [--rc-transfer-list-listbox-color=var(--rc-field-text, FieldText)] - Text color of each listbox
- * @cssprop [--rc-transfer-list-option-gap=var(--rc-item-gap, 0.4em)] - Gap between option adornments and labels
- * @cssprop [--rc-transfer-list-option-padding-block=var(--rc-item-padding-block, 0.3em)] - Block padding for option rows
- * @cssprop [--rc-transfer-list-option-padding-inline=var(--rc-item-padding-inline, 0.75em)] - Inline padding for option rows
- * @cssprop [--rc-transfer-list-option-selected-bg=var(--rc-highlight, Highlight)] - Selected option background
- * @cssprop [--rc-transfer-list-option-selected-color=var(--rc-highlight-text, HighlightText)] - Selected option foreground
- * @cssprop [--rc-transfer-list-option-hover-bg=var(--rc-transfer-list-option-selected-bg, var(--rc-highlight, Highlight))] - Hovered/active option background
- * @cssprop [--rc-transfer-list-option-hover-color=var(--rc-transfer-list-option-selected-color, var(--rc-highlight-text, HighlightText))] - Hovered/active option foreground
+ * @cssprop [--rc-transfer-list-listbox-border=var(--rc-border)] - Border around each listbox
+ * @cssprop [--rc-transfer-list-listbox-radius=var(--rc-control-radius)] - Corner radius of each listbox
+ * @cssprop [--rc-transfer-list-listbox-bg=var(--rc-surface)] - Background of each listbox
+ * @cssprop [--rc-transfer-list-listbox-color=var(--rc-field-text)] - Text color of each listbox
+ * @cssprop [--rc-transfer-list-option-gap=var(--rc-item-gap)] - Gap between option adornments and labels
+ * @cssprop [--rc-transfer-list-option-padding-block=var(--rc-item-padding-block)] - Block padding for option rows
+ * @cssprop [--rc-transfer-list-option-padding-inline=var(--rc-item-padding-inline)] - Inline padding for option rows
+ * @cssprop [--rc-transfer-list-option-selected-bg=var(--rc-highlight)] - Selected option background
+ * @cssprop [--rc-transfer-list-option-selected-color=var(--rc-highlight-text)] - Selected option foreground
+ * @cssprop [--rc-transfer-list-option-hover-bg=var(--rc-transfer-list-option-selected-bg, var(--rc-highlight))] - Hovered/active option background
+ * @cssprop [--rc-transfer-list-option-hover-color=var(--rc-transfer-list-option-selected-color, var(--rc-highlight-text))] - Hovered/active option foreground
  *
- * @csspart root - Root layout wrapper. Reflects data-can-move-up/down.
+ * @csspart root - Root layout wrapper.
+ * @csspart can-move-up - Added to the root while the selected panel's highlighted rows can move up.
+ * @csspart can-move-down - Added to the root while the selected panel's highlighted rows can move down.
  * @csspart panel - Shared list panel surface.
- * @csspart available-panel - Available/left panel. Reflects data-empty and data-has-selection.
- * @csspart selected-panel - Selected/right panel. Reflects data-empty and data-has-selection.
+ * @csspart available-panel - Available/left panel.
+ * @csspart selected-panel - Selected/right panel.
+ * @csspart empty - Added to a panel whose list has no options.
+ * @csspart has-selection - Added to a panel with highlighted rows.
  * @csspart label - Shared panel label surface.
  * @csspart available-label - Label for the available panel.
  * @csspart selected-label - Label for the selected panel.
@@ -123,6 +138,19 @@ declare global {
  * @csspart move-down-button - Moves highlighted selected options down.
  */
 export class RCTransferList extends LitElement {
+  /** Writes the element's attributes again after a DOM morph removes them. */
+  protected readonly _morphRecovery = new MorphRecoveryController(this, {
+    attributes: ['style'],
+    resync: () => {
+      if (this._$select) {
+        this._hideSelect(this._$select);
+      }
+    },
+  });
+
+  // Re-syncs slot state after hydrating a server-rendered shadow root.
+  protected readonly _hydration = new HydrationController(this);
+
   static override styles = transferListStyles;
 
   /** Enable multi-selection in both lists. */
@@ -324,8 +352,10 @@ export class RCTransferList extends LitElement {
   }
 
   override render() {
-    const available = this.available; // reads <select> directly; requestUpdate() always precedes render
-    const selected = this.selected;
+    // The server cannot see the native <select>, so hydrate with no options first.
+    const serverView = this._hydration.serverView;
+    const available = serverView ? [] : this.available; // reads <select> directly; requestUpdate() always precedes render
+    const selected = serverView ? [] : this.selected;
     const selectedValues = new Set(this._selectedSelection);
     const noAvailable = available.length === 0;
     const noSelected = selected.length === 0;
@@ -339,18 +369,18 @@ export class RCTransferList extends LitElement {
     return html`
       <div
         id="root"
-        part="root"
+        part=${partList('root', canMoveUp && 'can-move-up', canMoveDown && 'can-move-down')}
         class="rc-transfer-list-root"
-        data-can-move-up=${canMoveUp ? '' : nothing}
-        data-can-move-down=${canMoveDown ? '' : nothing}
         @keydown=${this._onKeydown}
       >
         <section
-          part="panel available-panel"
+          part=${partList(
+            'panel available-panel',
+            noAvailable && 'empty',
+            !noAvailableSelection && 'has-selection',
+          )}
           class="rc-transfer-list-panel"
           aria-labelledby="available-label"
-          data-empty=${noAvailable ? '' : nothing}
-          data-has-selection=${!noAvailableSelection ? '' : nothing}
         >
           <span part="label available-label" id="available-label"
             >${this.availableLabel ?? m.available}</span
@@ -429,11 +459,13 @@ export class RCTransferList extends LitElement {
         </rc-toolbar>
 
         <section
-          part="panel selected-panel"
+          part=${partList(
+            'panel selected-panel',
+            noSelected && 'empty',
+            !noSelectedSelection && 'has-selection',
+          )}
           class="rc-transfer-list-panel"
           aria-labelledby="selected-label"
-          data-empty=${noSelected ? '' : nothing}
-          data-has-selection=${!noSelectedSelection ? '' : nothing}
         >
           <span part="label selected-label" id="selected-label"
             >${this.selectedLabel ?? m.selected}</span
@@ -697,11 +729,7 @@ export class RCTransferList extends LitElement {
       return;
     }
 
-    // Remove from visual display, AT, and tab order — the rc-listbox UI is the
-    // accessible interface; the <select> is only present for form serialisation.
-    $select.style.display = 'none';
-    $select.setAttribute('aria-hidden', 'true');
-    $select.tabIndex = -1;
+    this._hideSelect($select);
 
     // Watch for external option additions/removals (attribute-level opt.selected
     // changes via IDL are not observable; use the component API instead).
@@ -716,6 +744,17 @@ export class RCTransferList extends LitElement {
     }
 
     this.requestUpdate();
+  }
+
+  /**
+   * Removes the native select from display, assistive technology, and the tab
+   * order: the rc-listbox UI is the accessible interface, and the select is
+   * present only for form serialization.
+   */
+  private _hideSelect($select: HTMLSelectElement): void {
+    $select.style.display = 'none';
+    $select.setAttribute('aria-hidden', 'true');
+    $select.tabIndex = -1;
   }
 
   private _teardownSelect(): void {

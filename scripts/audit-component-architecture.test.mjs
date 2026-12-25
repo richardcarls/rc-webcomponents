@@ -4,8 +4,12 @@ import { test } from 'node:test';
 import {
   ANIMATED_LAYOUT_PROPERTY_BUDGETS,
   CROSS_COMPONENT_TOKEN_CONTRACTS,
+  CSS_PROPERTY_SYNTAX_BASELINE,
   PRIVATE_THEME_TOKEN_CONTRACTS,
   REMOVED_TOKEN_CONTRACTS,
+  THEME_PACKAGES,
+  countIdSelectors,
+  cssPropertySyntaxCoverage,
   extractMarkers,
   extractThemeSelectorMetrics,
   extractTokenDefinitions,
@@ -14,7 +18,9 @@ import {
   extractTransitionAnalysis,
   findAllowlistErrors,
   findMarkerContractErrors,
+  findRawSharedTokenReads,
   inspectTheme,
+  readSharedTokens,
   readsDirection,
   runAudit,
 } from './audit-component-architecture.mjs';
@@ -42,10 +48,12 @@ test('finds physical scrolling axes unless a logical fallback sits beside them',
     [...extractPhysicalCss('a { overflow-x: auto; scroll-snap-type: x mandatory; }', true)].sort(),
     ['overflow-x', 'scroll-snap-type:x'],
   );
+
   assert.deepEqual(
     [...extractPhysicalCss('a { overflow-x: auto; overflow-inline: auto; }', true)],
     [],
   );
+
   assert.deepEqual(
     [
       ...extractPhysicalCss('a { border-top-left-radius: 4px; scroll-padding-left: 1rem; }', true),
@@ -127,7 +135,7 @@ test('recognizes only the canonical 0.7 token namespace', () => {
 
   // The segmented button stopped parameterizing its structure through private
   // tokens, so no theme overrides any of them now.
-  for (const theme of ['rc-theme-material', 'rc-theme-substrate', 'rc-theme-win31']) {
+  for (const theme of THEME_PACKAGES) {
     assert.ok(
       ![...PRIVATE_THEME_TOKEN_CONTRACTS[theme]].some((token) =>
         token.startsWith('--_rc-segmented-button-'),
@@ -203,6 +211,25 @@ test('selector metrics ignore prose mentioning !important, ::part(), or a marker
   });
 });
 
+test('selector metrics count ID selectors but not hex color fallbacks', () => {
+  const css = `
+    .theme { --surface: var(--color-white, #fff); --line: var(--slate, #e2e8f0); }
+    #main, .shell > #nav { color: red; }
+  `;
+
+  assert.equal(extractThemeSelectorMetrics(css).idSelectors, 2);
+});
+
+test('component source ID-selector counts skip hex color fallbacks', () => {
+  const source = `
+    .fill { background: var(--rc-meter-poor-fill-background, #b91c1c); }
+    .mark { color: #fff; border-color: #e2e8f0; }
+    #popup, :host > #panel { display: block; }
+  `;
+
+  assert.equal(countIdSelectors(source), 2);
+});
+
 test('theme entrypoints import and layer every component stylesheet', () => {
   for (const themeName of ['rc-theme-material', 'rc-theme-substrate']) {
     const theme = inspectTheme(process.cwd(), themeName);
@@ -216,9 +243,10 @@ test('the current component architecture satisfies hard guardrails', () => {
   const result = runAudit(process.cwd());
 
   assert.deepEqual(result.errors, []);
-  assert.equal(result.summary.componentPackages, 40);
-  assert.equal(result.summary.customElements, 43);
-  assert.deepEqual(result.themeCoverage['rc-theme-substrate'].missing, []);
+  assert.equal(result.summary.componentPackages, 46);
+  assert.equal(result.summary.customElements, 50);
+  // Substrate coverage is selective; rc-page-turner has no recipe there yet.
+  assert.deepEqual(result.themeCoverage['rc-theme-substrate'].missing, ['rc-page-turner']);
 
   assert.deepEqual(result.familyTokens['--rc-thumb-radius'], ['rc-range-slider', 'rc-slider']);
 
@@ -227,4 +255,48 @@ test('the current component architecture satisfies hard guardrails', () => {
       .find((theme) => theme.name === 'rc-theme-material')
       .privateTokenOverrides.some((token) => token.startsWith('--_rc-button-ripple-')),
   );
+});
+
+test('counts rcToken() calls as token references', () => {
+  assert.deepEqual(
+    [
+      ...extractTokenReferences(
+        'gap: ${rcToken(\'--rc-control-gap\')}; color: ${rcToken("--rc-accent")};',
+      ),
+    ],
+    ['--rc-control-gap', '--rc-accent'],
+  );
+});
+
+test('reads shared tokens from the token contract, including unset ones', () => {
+  const tokens = readSharedTokens(process.cwd());
+
+  assert.ok(tokens.has('--rc-control-block-size'));
+  assert.ok(tokens.has('--rc-font-family'));
+  assert.ok(tokens.has('--rc-popup-background'));
+});
+
+test('reports hand-written var() reads of shared tokens outside comments', () => {
+  const shared = new Set(['--rc-control-gap', '--rc-border']);
+  const source = `
+    /** @cssprop [--rc-example-gap=var(--rc-control-gap)] - Documented default. */
+    // var(--rc-border) in a line comment
+    const styles = css\`a { gap: var(--rc-example-gap, var( --rc-control-gap, 4px)); }\`;
+    const ok = css\`a { border: var(--rc-example-border); }\`;
+  `;
+
+  assert.deepEqual(findRawSharedTokenReads(source, shared), ['--rc-control-gap']);
+});
+
+test('counts documented CSS properties that state a syntax', () => {
+  assert.deepEqual(
+    cssPropertySyntaxCoverage([
+      { cssProperties: [{ name: '--rc-a', syntax: '<length>' }, { name: '--rc-b' }] },
+      { cssProperties: [{ name: '--rc-c' }] },
+      {},
+    ]),
+    { total: 3, withSyntax: 1, missing: 2 },
+  );
+
+  assert.ok(Number.isInteger(CSS_PROPERTY_SYNTAX_BASELINE));
 });

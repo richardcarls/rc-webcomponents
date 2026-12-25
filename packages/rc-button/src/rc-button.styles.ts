@@ -1,7 +1,11 @@
 import { css } from 'lit';
 
+import { rcToken } from '@rcarls/rc-common';
+
 export const buttonStyles = css`
   :host {
+    /* Keep internal z-index layers from stacking against the page. */
+    isolation: isolate;
     position: relative;
     display: inline-grid;
     place-items: center;
@@ -78,7 +82,7 @@ export const buttonStyles = css`
     padding-inline: var(--rc-button-padding-inline, revert);
     border: var(--rc-button-border, revert);
     border-radius: var(--rc-button-radius, revert);
-    background: var(--rc-button-bg, revert);
+    background: ${rcToken('--rc-button-bg', 'revert')};
     color: var(--rc-button-color, revert);
     box-shadow: var(--rc-button-shadow, revert);
     font: var(--rc-button-font, revert);
@@ -92,6 +96,8 @@ export const buttonStyles = css`
     overflow: clip;
     box-sizing: border-box;
     z-index: 0;
+    /* Links already show a pointer; a button matches them while enabled. */
+    cursor: pointer;
     transition: var(--rc-button-transition, revert);
   }
 
@@ -102,11 +108,11 @@ export const buttonStyles = css`
   :host([icon-only]) ::slotted(button) {
     inline-size: var(
       --rc-button-icon-size,
-      var(--rc-button-block-size, var(--rc-control-block-size, 2.5rem))
+      var(--rc-button-block-size, ${rcToken('--rc-control-block-size')})
     );
     min-inline-size: var(
       --rc-button-icon-size,
-      var(--rc-button-block-size, var(--rc-control-block-size, 2.5rem))
+      var(--rc-button-block-size, ${rcToken('--rc-control-block-size')})
     );
     padding-inline: 0;
     overflow: visible;

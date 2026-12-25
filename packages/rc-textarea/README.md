@@ -2,7 +2,7 @@
 
 Textarea wrapper with line decorations, gutter rendering, folding actions, and plugin hooks.
 
-Docs: [https://richardcarls.github.io/rc-webcomponents/components/rc-textarea](https://richardcarls.github.io/rc-webcomponents/components/rc-textarea).
+Docs: [rc-textarea documentation][readme-reference-1].
 
 Made with [Lit](https://lit.dev) and [Parchment](https://github.com/quilljs/parchment).
 
@@ -46,8 +46,9 @@ import type { RCTextarea, RCTextareaPlugin } from '@rcarls/rc-textarea';
 
 ## Basic Usage
 
-Slot a native `<textarea>` as the direct child. It is hidden from view and used
-only for form wiring.
+Place a native `<textarea>` directly inside the wrapper. After upgrade, it
+retains form submission and supplies the content language and direction. Set
+`readonly` on the native control to display text without allowing edits.
 
 ```html
 <label for="message">Message</label>
@@ -58,7 +59,8 @@ only for form wiring.
 ```
 
 Use the `value` property for controlled updates, `defaultValue` for an initial uncontrolled
-value, and `rc-textarea-change` for user-originated changes.
+value, and `rc-textarea-change` for user-originated changes. As in a native textarea, CRLF
+and CR line endings normalize to LF.
 
 ```ts
 const editor = document.querySelector('rc-textarea');
@@ -95,8 +97,8 @@ When the user edits, the slotted textarea is kept in sync and dispatches a nativ
 
 Read-only state comes from the slotted native control: set `readonly` on the `<textarea>`. The
 editor keeps the enabled field appearance, stays focusable and selectable, announces
-`aria-readonly`, and rejects edits. The host reflects `data-readonly`, and the `readOnly` getter
-reports the state.
+`aria-readonly`, and rejects edits. The host matches `:state(readonly)`, and the `readOnly`
+getter reports the state.
 
 Put the content's `lang`, `dir` and `spellcheck` on the slotted `<textarea>`: the editor mirrors
 `lang` and `spellcheck`, and takes its base direction from `dir` (`auto` follows the native
@@ -160,7 +162,7 @@ editor.addPattern({
 });
 ```
 
-See [PLUGIN_AUTHORING.md](PLUGIN_AUTHORING.md) for the complete decoration and plugin model.
+See [rc-textarea plugins][plugins-guide] for the complete decoration and plugin model.
 
 ## Markdown Plugin Package
 
@@ -242,7 +244,8 @@ For Lezer, Unified, and Shiki integrations, see `@rcarls/rc-textarea-adapters`.
 
 ## Theming
 
-`rc-textarea` is design-system neutral and uses CSS system colors by default. Theme it with broad tokens
+`rc-textarea` is design-system neutral and uses CSS system colors by default. Theme it with
+broad tokens
 for the field, then add component tokens for editor-specific surfaces.
 
 ### Broad Theme Tokens
@@ -258,7 +261,7 @@ The component reads inherited tokens where possible:
 
 | Token                                     | Default                                     | Use                                                                                                                      |
 | ----------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `--rc-textarea-font-family`               | `monospace`                                 | Editor font family.                                                                                                      |
+| `--rc-textarea-font-family`               | `monospace`                                 | Editor font family. While unset, the editor copies the native `<textarea>`'s font, line height, and spacing.             |
 | `--rc-textarea-font-size`                 | `1em`                                       | Editor and gutter font size.                                                                                             |
 | `--rc-textarea-line-height`               | `1.5`                                       | Editor and gutter line height.                                                                                           |
 | `--rc-textarea-padding-block`             | `0.5em`                                     | Editor and gutter block padding; any `padding-block` value.                                                              |
@@ -334,7 +337,7 @@ Buttons can sit in the gutter or trailing lane. See the
 [interactive folding examples](https://richardcarls.github.io/rc-webcomponents/components/rc-textarea#folding-actions)
 for setup and lifecycle details.
 
-- [PLUGIN_AUTHORING.md](PLUGIN_AUTHORING.md) covers custom plugins, decoration types,
+- [rc-textarea plugins][plugins-guide] covers custom plugins, decoration types,
   selection APIs, stylesheet injection, and parser/highlighter recipes.
 - [ARCHITECTURE.md](ARCHITECTURE.md) is an internal contributor reference for the rendering
   loop, Parchment integration, selection mapping, and gutter synchronization.
@@ -342,3 +345,6 @@ for setup and lifecycle details.
 ## License
 
 [MIT](../../LICENSE)
+
+[plugins-guide]: https://richardcarls.github.io/rc-webcomponents/components/rc-textarea/plugins
+[readme-reference-1]: https://richardcarls.github.io/rc-webcomponents/components/rc-textarea

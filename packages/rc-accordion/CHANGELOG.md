@@ -1,5 +1,73 @@
 # @rcarls/rc-accordion
 
+## 0.8.0
+
+### Minor Changes
+
+- 984e712: Every component that injects light-DOM base styles now also ships them as a static
+  stylesheet at `@rcarls/<package>/base.css`, and `@rcarls/rc-webcomponents` adds
+  `themes/components-base.css`, which imports all of them. Linking these from a
+  server-rendered page applies the structural layout before the elements upgrade. A
+  `<link>` or `<style>` marked `data-rc-light-dom-base="<tag>"` (or `"all"`) also stops the
+  element from injecting its runtime copy.
+
+### Patch Changes
+
+- 1f12e60: `rc-accordion` now extends Lit's `ReactiveElement` with a light-DOM render root instead of
+  `HTMLElement`, so the package can be imported where no DOM exists, such as during a server
+  render. Behavior, attributes, and keyboard support are unchanged; the element now also
+  exposes Lit's `updateComplete` promise.
+- 5dd4869: Enable accordion keyboard navigation inside shadow roots and keep disclosure
+  fragment navigation scoped to the target in its own tree. Handle malformed
+  fragment escapes without interrupting disclosure setup.
+- ccdf1cf: `rc-common` adds `defineLightDomBaseStyles(name, css)`, which registers a component's
+  structural light-DOM stylesheet and returns the function that installs it once per document
+  or shadow root, plus `registeredLightDomBaseStyles()` for build tooling. Every component
+  that injects light-DOM base styles now uses it.
+
+  A root that already holds a stylesheet whose `data-rc-light-dom-base` attribute lists the
+  component's tag, or `all`, no longer receives a second runtime copy. A server-rendered page
+  can mark a linked base stylesheet that way to skip the injection.
+
+- Updated dependencies [7efb2b2]
+- Updated dependencies [e233d25]
+- Updated dependencies [38f5100]
+- Updated dependencies [f42051e]
+- Updated dependencies [7663825]
+- Updated dependencies [59c7389]
+- Updated dependencies [5dd4869]
+- Updated dependencies [8aa7299]
+- Updated dependencies [aebaedd]
+- Updated dependencies [2a499c0]
+- Updated dependencies [a7e0741]
+- Updated dependencies [e9b9af4]
+- Updated dependencies [362f44f]
+- Updated dependencies [37f6f2e]
+- Updated dependencies [b9fd59d]
+- Updated dependencies [6c3a2d1]
+- Updated dependencies [3c0b1f6]
+- Updated dependencies [b88d260]
+- Updated dependencies [9723b63]
+- Updated dependencies [f13e8db]
+- Updated dependencies [f8bc3ec]
+- Updated dependencies [de4a86e]
+- Updated dependencies [0722bd9]
+- Updated dependencies [6fef402]
+- Updated dependencies [55f3ab3]
+- Updated dependencies [d6bc571]
+- Updated dependencies [45785ec]
+- Updated dependencies [429a0c1]
+- Updated dependencies [ea64bd7]
+- Updated dependencies [ccdf1cf]
+- Updated dependencies [2aedabf]
+- Updated dependencies [3f21c58]
+- Updated dependencies [e00df90]
+- Updated dependencies [984e712]
+- Updated dependencies [9a05625]
+- Updated dependencies [aca4b5b]
+  - @rcarls/rc-common@0.8.0
+  - @rcarls/rc-disclosure@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes

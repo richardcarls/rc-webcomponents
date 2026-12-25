@@ -33,13 +33,18 @@ const REGISTRY_FIELDS = [
 ];
 // npm sometimes prints "Your package is being processed and may take a few
 // minutes to become available" right after a successful publish; the SLSA
-// provenance attestation can lag the package itself by several minutes. Use a
-// bounded exponential backoff so a delayed attestation gets about 12.5 minutes
-// to propagate without querying the registry every few seconds for that whole
-// window.
+// provenance attestation can lag the package itself by several minutes. Every
+// package is published before any is verified, so most attestations are
+// already visible by the first check. One that is not gets a bounded
+// exponential backoff of about 12.5 minutes to propagate without querying the
+// registry every few seconds for that whole window.
 const DEFAULT_PROVENANCE_MAX_RETRIES = 10;
 const DEFAULT_PROVENANCE_INITIAL_DELAY_MS = 5_000;
 const DEFAULT_PROVENANCE_MAX_DELAY_MS = 120_000;
+// Sigstore can record a provenance entry and still fail npm's request, which then reports this
+// conflict without publishing; a fresh publish signs a new entry.
+const TRANSPARENCY_LOG_CONFLICT = 'TLOG_CREATE_ENTRY_ERROR';
+const DEFAULT_PUBLISH_RETRY_DELAY_MS = 30_000;
 const PUBLISHED_DEPENDENCY_FIELDS = ['dependencies', 'optionalDependencies', 'peerDependencies'];
 
 function sleep(milliseconds) {
@@ -97,6 +102,11 @@ function npmErrorCode(result) {
   }
 
   return undefined;
+}
+
+/** Reads the code from an `npm error code <CODE>` line in npm's publish output. */
+export function publishErrorCode(output) {
+  return output?.match(/npm error code (\S+)/)?.[1];
 }
 
 function commandFailure(command, args, result) {
@@ -461,18 +471,28 @@ export function createPublisherOperations({ env, npmTag = 'latest', runtimeDirec
 
     publish(tarballPath) {
       const args = buildPublishArgs({ npmTag, tarballPath });
+      // Capture stderr to read npm's error code, then pass it through to the log.
       const result = spawnCommand('npm', args, {
         cwd: runtimeDirectory,
+        encoding: 'utf8',
         env: npmEnvironment,
-        stdio: 'inherit',
+        stdio: ['inherit', 'inherit', 'pipe'],
       });
+
+      if (result.stderr) {
+        process.stderr.write(result.stderr);
+      }
 
       if (result.error) {
         throw result.error;
       }
 
       if (result.status !== 0) {
-        throw new Error(`npm publish failed with exit ${result.status}`);
+        const error = new Error(`npm publish failed with exit ${result.status}`);
+
+        error.npmCode = publishErrorCode(result.stderr);
+
+        throw error;
       }
     },
 
@@ -509,6 +529,12 @@ async function waitForVerifiedPackage({
   workspace,
 }) {
   let metadata = initialMetadata;
+
+  if (metadata === undefined) {
+    const result = await operations.query(workspace);
+
+    metadata = result.state === 'found' ? result.metadata : undefined;
+  }
 
   for (let retry = 0; retry <= provenanceMaxRetries; retry += 1) {
     if (metadata) {
@@ -553,6 +579,16 @@ async function waitForVerifiedPackage({
   );
 }
 
+function validateRegistryManifest({ internalNames, metadata, workspace }) {
+  validatePublishedManifest({
+    internalNames,
+    manifest: metadata,
+    packageName: workspace.name,
+    sourceManifest: workspace.manifest,
+    version: workspace.manifest.version,
+  });
+}
+
 function addUnattempted(summary, ordered, index) {
   summary.unattempted.push(...ordered.slice(index + 1).map(({ name }) => name));
 }
@@ -565,6 +601,7 @@ export async function executePublication({
   provenanceMaxDelayMs = DEFAULT_PROVENANCE_MAX_DELAY_MS,
   provenanceMaxRetries = DEFAULT_PROVENANCE_MAX_RETRIES,
   provenanceExceptions = new Set(),
+  publishRetryDelayMs = DEFAULT_PUBLISH_RETRY_DELAY_MS,
   workspaces,
 }) {
   const ordered = topologicallySortWorkspaces(workspaces);
@@ -578,8 +615,12 @@ export async function executePublication({
     skipped: [],
     unattempted: [],
     unregistered: [],
+    unverified: [],
     validated: [],
   };
+  // Provenance can lag a publish by minutes, so every package is published
+  // before any is verified rather than waiting on each one in turn.
+  const pendingVerification = [];
 
   for (const [index, workspace] of ordered.entries()) {
     try {
@@ -606,27 +647,15 @@ export async function executePublication({
       const existing = await operations.query(workspace);
 
       if (existing.state === 'found') {
-        const packageSpec = `${workspace.name}@${workspace.manifest.version}`;
-        const provenanceVerified = await waitForVerifiedPackage({
-          allowMissingProvenance: provenanceExceptions.has(packageSpec),
-          initialMetadata: existing.metadata,
-          internalNames,
-          log,
-          operations,
-          provenanceInitialDelayMs,
-          provenanceMaxDelayMs,
-          provenanceMaxRetries,
-          workspace,
-        });
-
+        // A mismatched registry manifest stops the run before dependents publish.
+        validateRegistryManifest({ internalNames, metadata: existing.metadata, workspace });
         summary.skipped.push(workspace.name);
 
-        if (provenanceVerified) {
-          log.log(`skip (published and verified): ${packageSpec}`);
-        } else {
-          summary.provenanceExceptions.push(packageSpec);
-          log.log(`skip (published without provenance by recovery exception): ${packageSpec}`);
-        }
+        pendingVerification.push({
+          initialMetadata: existing.metadata,
+          kind: 'skipped',
+          workspace,
+        });
 
         continue;
       }
@@ -636,33 +665,70 @@ export async function executePublication({
       validatePackedManifest({ internalNames, manifest: packed.manifest, workspace });
       log.log(`publishing with npm OIDC: ${workspace.name}@${workspace.manifest.version}`);
 
-      try {
-        await operations.publish(packed.tarballPath, workspace);
-      } catch (publishError) {
-        const raced = await operations.query(workspace);
+      let raceRecovered = false;
 
-        if (raced.state !== 'found') {
-          throw publishError;
+      for (let attempt = 1; ; attempt += 1) {
+        try {
+          await operations.publish(packed.tarballPath, workspace);
+
+          break;
+        } catch (publishError) {
+          const raced = await operations.query(workspace);
+
+          if (raced.state === 'found') {
+            validateRegistryManifest({ internalNames, metadata: raced.metadata, workspace });
+
+            pendingVerification.push({
+              initialMetadata: raced.metadata,
+              kind: 'raceRecovered',
+              workspace,
+            });
+
+            raceRecovered = true;
+
+            break;
+          }
+
+          if (attempt > 1 || publishError.npmCode !== TRANSPARENCY_LOG_CONFLICT) {
+            throw publishError;
+          }
+
+          log.log(
+            `retrying publish after a transparency log conflict: ${workspace.name}@${workspace.manifest.version}`,
+          );
+
+          await operations.sleep(publishRetryDelayMs);
         }
+      }
 
-        await waitForVerifiedPackage({
-          initialMetadata: raced.metadata,
-          internalNames,
-          log,
-          operations,
-          provenanceInitialDelayMs,
-          provenanceMaxDelayMs,
-          provenanceMaxRetries,
-          workspace,
-        });
-
+      if (raceRecovered) {
         summary.raceRecovered.push(workspace.name);
         log.log(`publish race recovered: ${workspace.name}@${workspace.manifest.version}`);
 
         continue;
       }
 
-      await waitForVerifiedPackage({
+      summary.published.push(workspace.name);
+      log.log(`published: ${workspace.name}@${workspace.manifest.version}`);
+      pendingVerification.push({ kind: 'published', workspace });
+    } catch (error) {
+      summary.failed.push(workspace.name);
+      addUnattempted(summary, ordered, index);
+      error.publicationSummary = summary;
+
+      throw error;
+    }
+  }
+
+  const verificationErrors = [];
+
+  for (const { initialMetadata, kind, workspace } of pendingVerification) {
+    const packageSpec = `${workspace.name}@${workspace.manifest.version}`;
+
+    try {
+      const provenanceVerified = await waitForVerifiedPackage({
+        allowMissingProvenance: kind === 'skipped' && provenanceExceptions.has(packageSpec),
+        initialMetadata,
         internalNames,
         log,
         operations,
@@ -672,14 +738,33 @@ export async function executePublication({
         workspace,
       });
 
-      summary.published.push(workspace.name);
+      if (!provenanceVerified) {
+        summary.provenanceExceptions.push(packageSpec);
+        log.log(`skip (published without provenance by recovery exception): ${packageSpec}`);
+      } else if (kind === 'skipped') {
+        log.log(`skip (published and verified): ${packageSpec}`);
+      } else {
+        log.log(`verified: ${packageSpec}`);
+      }
     } catch (error) {
-      summary.failed.push(workspace.name);
-      addUnattempted(summary, ordered, index);
-      error.publicationSummary = summary;
-
-      throw error;
+      summary.unverified.push(workspace.name);
+      verificationErrors.push(error);
+      log.log(`verification failed: ${error.message}`);
     }
+  }
+
+  if (verificationErrors.length > 0) {
+    const error =
+      verificationErrors.length === 1
+        ? verificationErrors[0]
+        : new Error(
+            `${verificationErrors.length} packages failed verification: ` +
+              verificationErrors.map(({ message }) => message).join('; '),
+          );
+
+    error.publicationSummary = summary;
+
+    throw error;
   }
 
   if (summary.unregistered.length > 0) {
@@ -706,6 +791,7 @@ export function printPublicationSummary(summary, log = console) {
     ['already published', summary.skipped],
     ['provenance exceptions', summary.provenanceExceptions],
     ['race recovered', summary.raceRecovered],
+    ['unverified', summary.unverified],
     ['failed', summary.failed],
     ['not attempted', summary.unattempted],
   ]) {

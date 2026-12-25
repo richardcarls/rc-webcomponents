@@ -1,12 +1,12 @@
 ---
 title: rc-list
+description: 'Shared-column list rows with native-backed selection patterns.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { ListDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-list
 
@@ -18,7 +18,7 @@ leading and trailing content, and native-backed selection.
   tag="rc-list, rc-list-item"
   native="Author-owned radio or checkbox controls in selecting lists"
   state="Native checked/disabled state mirrored to list items"
-  events={[]}
+  events={['rc-list-reorder']}
   related={[
     { label: 'rc-listbox', href: '/components/rc-listbox' },
     { label: 'rc-scroller', href: '/components/rc-scroller' },
@@ -27,30 +27,37 @@ leading and trailing content, and native-backed selection.
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
+<Install tag="rc-list" />
 
-```sh
-npm install @rcarls/rc-webcomponents
-```
+## Usage
 
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
+Place `rc-list-item` elements as direct children, and name the list with `aria-label` or
+`aria-labelledby`.
 
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-list/define';
+```html
+<rc-list aria-label="Recent recipes">
+  <rc-list-item>Apple pie</rc-list-item>
+  <rc-list-item>Tomato soup</rc-list-item>
+</rc-list>
 ```
 
 ## Live demo
 
 <ListDemo />
+
+## Accessibility
+
+The list and its items expose the `list` and `listitem` roles through `ElementInternals`, so no
+role attributes appear in the markup. Rows add no keyboard behavior of their own; each feature
+keeps native controls in charge:
+
+- [Reordering](#reordering) uses native handle buttons, with Space or Enter to pick up and drop,
+  arrow keys, Home, and End to move, and announcements in a polite live region.
+- [Expandable details](#expandable-details) wires `aria-expanded` and `aria-controls` onto the
+  author's toggle button.
+- [Native selection](#native-selection) leaves the radio or checkbox as the source of checked,
+  disabled, and accessibility state.
+- [Action targets](#action-targets) extend pointer reach only; the target stays its own tab stop.
 
 ## Shared columns
 
@@ -60,14 +67,14 @@ aligned even when leading visuals or trailing actions have different sizes.
 If no visible row uses an optional slot, the corresponding column and gap
 collapse across the whole list.
 
-Mark an icon in the leading slot with `data-rc-list-leading` when the active
-theme should apply its standard icon size and alignment. Other leading media
+An `<svg>` in the leading slot, or an icon-font element marked `data-rc-icon`,
+takes the active theme's standard icon size and alignment. Other leading media
 such as images, avatars, and selection controls retain their authored geometry.
 
 ```html
 <rc-list aria-label="Recent recipes">
   <rc-list-item>
-    <span slot="leading" data-rc-list-leading aria-hidden="true">★</span>
+    <span slot="leading" data-rc-icon aria-hidden="true">★</span>
     Apple pie
     <span slot="trailing">42 min</span>
   </rc-list-item>
@@ -148,7 +155,8 @@ replace along with every announcement.
   drops it. Each step is announced through a polite live region in the nearest open dialog or
   popover, else the document body.
 
-Each committed move fires a cancelable `rc-list-reorder` event with `{ item, from, to }`. Left
+Each committed move fires a cancelable `rc-list-reorder` event with `{ item, from, to }`.
+The positions `from` and `to` are zero-based among visible items. Left
 alone, the list moves the item's node itself, so plain HTML needs no script. A framework that
 renders the items cancels the event and reorders its own data; focus returns to the moved
 item's handle even when the framework replaces the item's nodes. A pointer drag fires once on
@@ -178,9 +186,12 @@ list.addEventListener('rc-list-reorder', (event) => {
 });
 ```
 
-While an item is lifted it carries `data-dragging` and the list carries `data-reordering`. Themes
+While an item is lifted it matches `:state(dragging)` and the list `:state(reordering)`. Themes
 style the lifted item with the `--rc-list-item-dragged-*` properties and animate the shifting
 items with `--rc-list-item-reorder-duration`. Reduced motion turns that shift off.
+The list contains the lifted row's layer during the reorder, so the row stays below
+page overlays. Between reorders, a fallback popup in an enabled row can open over
+neighboring rows.
 
 ## Expandable details
 
@@ -277,4 +288,4 @@ Override them with `reorderMessages`, or register them for every list under `reo
 
 <ApiTable tag="rc-list" />
 
-<ApiTable tag="rc-list-item" />
+<ApiTable tag="rc-list-item" companion />

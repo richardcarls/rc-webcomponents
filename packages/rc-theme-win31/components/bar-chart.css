@@ -1,0 +1,11 @@
+@layer rc-theme-win31.components {
+  /* Solid navy bars on the system font, with a plain bordered tooltip. */
+  :where(.rc-theme-win31, :host(.rc-theme-win31)) rc-bar-chart {
+    --rc-bar-chart-font-size: 1em;
+    --rc-bar-chart-tooltip-font-size: 1em;
+    --rc-bar-chart-tooltip-border: var(--win31-hairline) solid var(--win31-color-frame);
+
+    font-family: var(--win31-font-family);
+    font-size: var(--win31-font-size);
+  }
+}

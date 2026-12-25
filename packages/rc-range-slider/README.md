@@ -6,9 +6,9 @@ Docs: [https://richardcarls.github.io/rc-webcomponents/components/rc-range-slide
 
 `rc-range-slider` progressively enhances two direct child
 `<input type="range">` elements. Before upgrade, those inputs are the usable
-no-JavaScript fallback. After upgrade, the inputs remain in light DOM as hidden
-form reflectors while custom shadow-DOM thumbs provide the APG slider
-interaction surface.
+no-JavaScript fallback. After upgrade they stay the focusable, accessible
+sliders. Each one is transparent and fills the visual thumb that shows its value,
+so screen reader gestures that adjust a native range input work here too.
 
 ```html
 <rc-range-slider aria-label="Price range">
@@ -17,11 +17,10 @@ interaction surface.
 </rc-range-slider>
 ```
 
-The custom thumbs expose `role="slider"`, stable tab order, dynamic
-`aria-valuemin` / `aria-valuemax` bounds, keyboard support, and optional
-`aria-valuetext` through `low-value-text` and `high-value-text`. The hidden
-native inputs keep their `name`, current `value`, and disabled state so normal
-form submission keeps working.
+The inputs keep their `name`, `min`, `max`, labels and place in the tab order.
+Each thumb stops at the other one. `low-value-text` and `high-value-text` set
+`aria-valuetext`. The component sets each input's `slot` attribute, so don't set
+your own.
 
 ## Styling Hooks
 
@@ -45,9 +44,10 @@ Consumers can decorate the track with a real named slot:
 </rc-range-slider>
 ```
 
-Visual thumb styling belongs to CSS parts, not native input pseudo-elements,
-because the upgraded interaction surface is custom shadow DOM. The fallback
-inputs remain ordinary native range controls before the component upgrades.
+Style the thumbs with CSS parts, not native input pseudo-elements, because the
+upgraded inputs are transparent. `:hover` and `:active` work on `::part(thumb)`.
+Focus is on the input, so use `rc-range-slider::part(thumb):focus-within` in place
+of `:focus`. The inputs are ordinary range controls before the component upgrades.
 
 ## Localization
 

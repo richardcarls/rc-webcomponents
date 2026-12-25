@@ -15,6 +15,7 @@ import '@rcarls/rc-select/define';
 import '@rcarls/rc-textarea/define';
 
 import './theme.css';
+import { stubMediaFeatures } from '../../test-helpers/media';
 import { logicalInsets, unexpectedOverflow } from '../../test-helpers/rendered-ui';
 
 // Baselines come from the pinned Docker image with Roboto mounted (see
@@ -83,7 +84,7 @@ test('Material fields render filled and outlined native-control compositions', a
   expect($filledSurface!.getBoundingClientRect().height).toBe(56);
   expect(getComputedStyle($filledSurface!).borderBottomWidth).toBe('1px');
   expect(getComputedStyle($outlinedSurface!).borderTopWidth).toBe('1px');
-  expect($outlined.hasAttribute('data-multiline')).toBe(true);
+  expect($outlined.matches(':state(multiline)')).toBe(true);
   expect($filled.querySelector('input')?.isConnected).toBe(true);
 
   expect($filledLabel!.getBoundingClientRect().left).toBe(
@@ -99,7 +100,7 @@ test('Material fields render filled and outlined native-control compositions', a
   $emptyControl!.focus();
   await settle($empty);
 
-  expect($empty.hasAttribute('data-focused')).toBe(true);
+  expect($empty.matches(':state(focused)')).toBe(true);
 
   await expect.poll(() => $emptyLabel!.getBoundingClientRect().top).toBeLessThan(restingTop);
 });
@@ -112,7 +113,7 @@ test('filled Material field aligns a textarea gutter with its floated label', as
   scope.innerHTML = `
     <rc-field>
       <label slot="label" for="ingredient-notes">Ingredients</label>
-      <rc-textarea data-rc-field-control gutter>
+      <rc-textarea gutter>
         <textarea id="ingredient-notes" name="ingredients">Flour\nWater</textarea>
       </rc-textarea>
     </rc-field>
@@ -154,7 +155,7 @@ test('filled Material field shows a read-only textarea as a focusable field with
   scope.innerHTML = `
     <rc-field>
       <label slot="label" for="preview-notes">Ingredients</label>
-      <rc-textarea data-rc-field-control>
+      <rc-textarea>
         <textarea id="preview-notes" readonly>Flour</textarea>
       </rc-textarea>
     </rc-field>
@@ -169,7 +170,7 @@ test('filled Material field shows a read-only textarea as a focusable field with
   const $surface = $field.shadowRoot!.querySelector<HTMLElement>('[part="field"]')!;
   const resting = getComputedStyle($surface).backgroundColor;
 
-  await vi.waitFor(() => expect($field).toHaveAttribute('data-readonly'));
+  await vi.waitFor(() => expect($field.matches(':state(readonly)')).toBe(true));
   expect($editor).toHaveAttribute('aria-readonly', 'true');
   expect($editor).toHaveAccessibleName('Ingredients');
 
@@ -177,7 +178,7 @@ test('filled Material field shows a read-only textarea as a focusable field with
   expect(getComputedStyle($surface).backgroundColor).toBe(resting);
 
   await userEvent.click($editor);
-  await vi.waitFor(() => expect($field).toHaveAttribute('data-focused'));
+  await vi.waitFor(() => expect($field.matches(':state(focused)')).toBe(true));
 });
 
 test('filled Material field clears a page focus outline on its native control', async () => {
@@ -211,7 +212,7 @@ test('filled Material field clears a page focus outline on its native control', 
 
   try {
     await userEvent.click($input);
-    await vi.waitFor(() => expect($field).toHaveAttribute('data-focused'));
+    await vi.waitFor(() => expect($field.matches(':state(focused)')).toBe(true));
     expect($input).toHaveFocus();
     expect($input.matches(':focus-visible')).toBe(true);
     expect(getComputedStyle($input).outlineStyle).toBe('none');
@@ -259,7 +260,7 @@ test('a grouped Material field matches a single field with its legend as the flo
   const labelRect = singleLabel.getBoundingClientRect();
   const legendRect = legend.getBoundingClientRect();
 
-  expect($group).toHaveAttribute('data-group');
+  expect($group.matches(':has(> fieldset)')).toBe(true);
   expect(Math.round(groupRect.height)).toBe(Math.round(singleRect.height));
   expect(legendRect.top - groupRect.top).toBeCloseTo(labelRect.top - singleRect.top, 0);
   expect(legendRect.left - groupRect.left).toBeCloseTo(labelRect.left - singleRect.left, 0);
@@ -276,7 +277,7 @@ test('a grouped Material field matches a single field with its legend as the flo
   expect(getComputedStyle(note, '::placeholder').color).toBe('rgba(0, 0, 0, 0)');
 
   await userEvent.click(unit);
-  await vi.waitFor(() => expect($group).toHaveAttribute('data-focused'));
+  await vi.waitFor(() => expect($group.matches(':state(focused)')).toBe(true));
   expect(getComputedStyle(note, '::placeholder').color).not.toBe('rgba(0, 0, 0, 0)');
   expect(getComputedStyle(unit).outlineStyle).toBe('none');
 
@@ -356,7 +357,7 @@ test('a grouped Material legend rests and floats like a single field label', asy
   $group.querySelector('input')!.focus();
   $single.querySelector('input')!.focus();
   $group.querySelector('input')!.focus();
-  await vi.waitFor(() => expect($group).toHaveAttribute('data-focused'));
+  await vi.waitFor(() => expect($group.matches(':state(focused)')).toBe(true));
   await waitForTransitions();
   expect(getComputedStyle(legend).fontSize).toBe('12px');
 
@@ -375,7 +376,7 @@ test('rc-select and rc-combobox lose their own chrome when composed as rc-field 
   scope.innerHTML = `
     <rc-field>
       <label slot="label">Unit</label>
-      <rc-select data-rc-field-control>
+      <rc-select>
         <select>
           <option value="">Choose a unit</option>
           <option value="oz">oz</option>
@@ -384,7 +385,7 @@ test('rc-select and rc-combobox lose their own chrome when composed as rc-field 
     </rc-field>
     <rc-field>
       <label slot="label">Categories</label>
-      <rc-combobox data-rc-field-control multiple>
+      <rc-combobox multiple>
         <select multiple>
           <option value="braiser">Braiser</option>
         </select>
@@ -402,9 +403,9 @@ test('rc-select and rc-combobox lose their own chrome when composed as rc-field 
   const $comboboxAnchor = $combobox.shadowRoot!.querySelector<HTMLElement>('[part="anchor"]')!;
 
   expect($selectField.control).toBe($select.querySelector('select'));
-  expect($selectField.hasAttribute('data-control-provider')).toBe(true);
+  expect($selectField.matches(':has(> rc-select)')).toBe(true);
   expect($comboboxField.control).toBe($combobox.querySelector('select'));
-  expect($comboboxField.hasAttribute('data-control-provider')).toBe(true);
+  expect($comboboxField.matches(':has(> rc-combobox)')).toBe(true);
 
   expect(getComputedStyle($selectTrigger).borderWidth).toBe('0px');
   expect(getComputedStyle($selectTrigger).backgroundColor).toBe('rgba(0, 0, 0, 0)');
@@ -414,7 +415,7 @@ test('rc-select and rc-combobox lose their own chrome when composed as rc-field 
   ($select as unknown as { focus(): void }).focus();
   await settle($selectField);
 
-  expect($selectField.hasAttribute('data-focused')).toBe(true);
+  expect($selectField.matches(':state(focused)')).toBe(true);
 
   // border-color is moot once border-width is 0 (invisible regardless of color), and
   // :focus-visible is a scripted-focus heuristic that varies by environment; border-width
@@ -425,7 +426,7 @@ test('rc-select and rc-combobox lose their own chrome when composed as rc-field 
   $combobox.shadowRoot!.querySelector<HTMLInputElement>('[part~="input"]')!.focus();
   await settle($comboboxField);
 
-  expect($comboboxField.hasAttribute('data-focused')).toBe(true);
+  expect($comboboxField.matches(':state(focused)')).toBe(true);
   expect($comboboxAnchor.matches(':focus-within')).toBe(true);
   expect(getComputedStyle($comboboxAnchor).outlineStyle).toBe('none');
 });
@@ -439,7 +440,7 @@ test('readonly Material chips keep visible space between wrapped rows', async ()
     <rc-chip-group layout="auto" max-rows="1" default-expanded style="inline-size: 12rem">
       ${Array.from(
         { length: 6 },
-        (_, index) => `<rc-chip readonly><span data-rc-chip-label>Chip ${index}</span></rc-chip>`,
+        (_, index) => `<rc-chip readonly><span data-rc-label>Chip ${index}</span></rc-chip>`,
       ).join('')}
     </rc-chip-group>
   `;
@@ -457,7 +458,7 @@ test('readonly Material chips keep visible space between wrapped rows', async ()
   const chipRows = [...new Set($chips.map(($chip) => $chip.getBoundingClientRect().top))];
 
   expect($chips.map(($chip) => $chip.getBoundingClientRect().height)).toEqual(Array(6).fill(48));
-  expect($chips[0].querySelector('[data-rc-chip-label]')!.getBoundingClientRect().height).toBe(32);
+  expect($chips[0].querySelector('[data-rc-label]')!.getBoundingClientRect().height).toBe(32);
   expect(chipRows.length).toBeGreaterThan(1);
   expect(chipRows[1] - chipRows[0]).toBe(48);
 
@@ -475,17 +476,17 @@ test('floated field labels share one offset while chip rows grow the filled fiel
     <rc-field data-k="text"><label slot="label">Name</label><input value="Tacos"></rc-field>
     <rc-field data-k="select">
       <label slot="label">Difficulty</label>
-      <rc-select data-rc-field-control>
+      <rc-select>
         <select><option value=""></option><option value="easy" selected>Easy</option></select>
       </rc-select>
     </rc-field>
     <rc-field data-k="chips">
       <label slot="label">Categories</label>
-      <rc-select data-rc-field-control><select multiple>${options}</select></rc-select>
+      <rc-select><select multiple>${options}</select></rc-select>
     </rc-field>
     <rc-field data-k="dense">
       <label slot="label">Categories</label>
-      <rc-select class="rc-select--dense" data-rc-field-control>
+      <rc-select class="rc-select--dense">
         <select multiple>${options}</select>
       </rc-select>
     </rc-field>
@@ -494,7 +495,7 @@ test('floated field labels share one offset while chip rows grow the filled fiel
     </rc-field>
     <rc-field class="rc-field--outlined" data-k="outlined-select">
       <label slot="label">Difficulty</label>
-      <rc-select data-rc-field-control>
+      <rc-select>
         <select><option value=""></option><option value="easy" selected>Easy</option></select>
       </rc-select>
     </rc-field>
@@ -549,7 +550,7 @@ test('dialog-mode combobox fills the current visual viewport', async () => {
   scope.innerHTML = `
     <rc-field>
       <label slot="label">Categories</label>
-      <rc-combobox data-rc-field-control popup-mode="dialog" multiple>
+      <rc-combobox popup-mode="dialog" multiple>
         <select aria-label="Categories" multiple>
           <option value="quick">Quick meal</option>
           <option value="vegetarian">Vegetarian</option>
@@ -585,6 +586,84 @@ test('dialog-mode combobox fills the current visual viewport', async () => {
   expect(rect.height).toBeCloseTo(viewport?.height ?? window.innerHeight, 0);
 
   $dialog.close();
+});
+
+test('a dialog chosen by auto mode on a touch device gets the themed header', async () => {
+  const pointer = stubMediaFeatures({ pointer: 'coarse', hover: 'none' });
+  const scope = document.createElement('div');
+
+  scope.className = 'rc-theme-material';
+
+  scope.innerHTML = `
+    <rc-field>
+      <label slot="label">Categories</label>
+      <rc-combobox multiple>
+        <select aria-label="Categories" multiple>
+          <option value="quick">Quick meal</option>
+          <option value="vegetarian">Vegetarian</option>
+        </select>
+      </rc-combobox>
+    </rc-field>
+  `;
+
+  try {
+    document.body.append(scope);
+    await settle(scope);
+
+    const $combobox = scope.querySelector<HTMLElement & { openPopup(): void }>('rc-combobox')!;
+
+    expect(($combobox as HTMLElement & { popupMode: string }).popupMode).toBe('auto');
+
+    $combobox.openPopup();
+    await settle($combobox);
+
+    const $dialog = $combobox.shadowRoot!.querySelector<HTMLDialogElement>('[part~="dialog"]')!;
+    const $confirm = $dialog.querySelector<HTMLButtonElement>('[part~="dialog-confirm"]')!;
+    const $title = $dialog.querySelector<HTMLElement>('[part~="dialog-title"]')!;
+
+    expect($dialog.open).toBe(true);
+    expect(getComputedStyle($confirm).borderStyle).toBe('none');
+    expect(getComputedStyle($confirm).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle($title).fontSize).toBe('24px');
+
+    $dialog.close();
+  } finally {
+    pointer.mockRestore();
+  }
+});
+
+test('a native-mode select takes the field box like the enhanced trigger', async () => {
+  const scope = document.createElement('div');
+  const field = (mode: string) => `
+    <rc-field>
+      <label slot="label">Measure</label>
+      <rc-select popup-mode="${mode}">
+        <select>
+          <option value="tsp">teaspoon</option>
+          <option value="tbsp">tablespoon</option>
+        </select>
+      </rc-select>
+    </rc-field>
+  `;
+
+  scope.className = 'rc-theme-material';
+  scope.innerHTML = field('native') + field('popover');
+  document.body.append(scope);
+  await settle(scope);
+
+  const [$native, $enhanced] = scope.querySelectorAll('rc-select');
+  const native = getComputedStyle($native.querySelector('select')!);
+  const trigger = getComputedStyle($enhanced.shadowRoot!.querySelector('[part~="trigger"]')!);
+
+  for (const property of [
+    'border-top-style',
+    'background-color',
+    'padding-inline-start',
+    'font-size',
+    'color',
+  ]) {
+    expect(native.getPropertyValue(property), property).toBe(trigger.getPropertyValue(property));
+  }
 });
 
 test('standalone fullscreen dialog uses the Material visual viewport surface', async () => {
@@ -687,7 +766,7 @@ test('segmented Material list rows render with 16px inline content padding', asy
   iconList.setAttribute('variant', 'segmented');
   item.textContent = 'Padded setting';
   leading.slot = 'leading';
-  leading.dataset.rcListLeading = '';
+  leading.dataset.rcIcon = '';
   leading.textContent = '★';
   iconItem.textContent = 'Icon setting';
   iconItem.prepend(leading);
@@ -710,6 +789,67 @@ test('segmented Material list rows render with 16px inline content padding', asy
   expect(getComputedStyle(leading).fontSize).toBe('24px');
 });
 
+test('an interactive row divides its trailing icon action from the row action', async () => {
+  const scope = document.createElement('div');
+
+  scope.className = 'rc-theme-material';
+
+  scope.innerHTML = `
+    <rc-list>
+      <rc-list-item interactive action-target="open-sync" data-testid="split">
+        <button id="open-sync" type="button">Cloud storage</button>
+        <rc-button icon-only class="rc-icon-button--standard" slot="trailing">
+          <button type="button" aria-label="Sync now">
+            <span data-rc-icon aria-hidden="true">↻</span>
+          </button>
+        </rc-button>
+      </rc-list-item>
+      <rc-list-item interactive action-target="open-backup" data-testid="large">
+        <button id="open-backup" type="button">Backups</button>
+        <rc-button icon-only class="rc-icon-button--standard rc-button--large" slot="trailing">
+          <button type="button" aria-label="Back up now">
+            <span data-rc-icon aria-hidden="true">↥</span>
+          </button>
+        </rc-button>
+      </rc-list-item>
+      <rc-list-item data-testid="plain">
+        Static row
+        <rc-button icon-only class="rc-icon-button--standard" slot="trailing">
+          <button type="button" aria-label="More">
+            <span data-rc-icon aria-hidden="true">⋮</span>
+          </button>
+        </rc-button>
+      </rc-list-item>
+    </rc-list>
+  `;
+
+  document.body.append(scope);
+  await settle(scope);
+
+  const split = scope.querySelector('[data-testid="split"] > rc-button') as HTMLElement;
+  const plain = scope.querySelector('[data-testid="plain"] > rc-button') as HTMLElement;
+  const divider = getComputedStyle(split, '::before');
+  const host = split.getBoundingClientRect();
+
+  expect(divider.content).toBe('""');
+  expect(divider.position).toBe('absolute');
+  expect(divider.borderInlineStartWidth).toBe('1px');
+  expect(host.height).toBe(48);
+  expect(divider.height).toBe('32px');
+  // The 40px container fills the box inline, so the divider sits 4px outside it.
+  expect(host.width).toBe(40);
+  expect(divider.insetInlineStart).toBe('-4px');
+
+  // A larger icon button keeps the same short divider instead of one inset
+  // from its taller edges.
+  const large = scope.querySelector('[data-testid="large"] > rc-button') as HTMLElement;
+
+  expect(large.getBoundingClientRect().height).toBe(96);
+  expect(getComputedStyle(large, '::before').height).toBe('32px');
+  expect(getComputedStyle(large, '::before').insetInlineStart).toBe('-4px');
+  expect(getComputedStyle(plain, '::before').content).toBe('none');
+});
+
 test('adaptive menu actions fit their container without unexpected overflow', async () => {
   const scope = document.createElement('div');
 
@@ -718,22 +858,22 @@ test('adaptive menu actions fit their container without unexpected overflow', as
   scope.innerHTML = `
     <div style="inline-size: 184px">
       <rc-adaptive-menu max-shown="3" data-testid="adaptive-menu">
-        <rc-button icon-only class="rc-icon-button--standard" data-priority="30">
+        <rc-button icon-only class="rc-icon-button--standard" data-rc-action-priority="30">
           <button type="button" aria-label="Favorite">
-            <span data-rc-menu-leading aria-hidden="true">★</span>
-            <span data-rc-menu-label>Favorite</span>
+            <span data-rc-icon aria-hidden="true">★</span>
+            <span data-rc-label>Favorite</span>
           </button>
         </rc-button>
-        <rc-button icon-only class="rc-icon-button--standard" data-priority="20">
+        <rc-button icon-only class="rc-icon-button--standard" data-rc-action-priority="20">
           <button type="button" aria-label="Edit">
-            <span data-rc-menu-leading aria-hidden="true">✎</span>
-            <span data-rc-menu-label>Edit</span>
+            <span data-rc-icon aria-hidden="true">✎</span>
+            <span data-rc-label>Edit</span>
           </button>
         </rc-button>
-        <rc-button icon-only class="rc-icon-button--standard" data-priority="10">
+        <rc-button icon-only class="rc-icon-button--standard" data-rc-action-priority="10">
           <button type="button" aria-label="Share">
-            <span data-rc-menu-leading aria-hidden="true">↗</span>
-            <span data-rc-menu-label>Share</span>
+            <span data-rc-icon aria-hidden="true">↗</span>
+            <span data-rc-label>Share</span>
           </button>
         </rc-button>
       </rc-adaptive-menu>
@@ -759,12 +899,100 @@ test('adaptive menu actions fit their container without unexpected overflow', as
       // the same exemption.
       ignore: (element) =>
         element.matches(
-          'rc-adaptive-menu, rc-button[icon-only], rc-button[icon-only] *, [data-rc-menu-label]',
+          'rc-adaptive-menu, rc-button[icon-only], rc-button[icon-only] *, [data-rc-label]',
         ),
     }),
   ).toEqual([]);
 
   expect(menu!.querySelectorAll('[data-rc-action-promoted]')).toHaveLength(3);
+});
+
+test('a promoted action marked data-rc-action-show-label keeps its label visible', async () => {
+  const scope = document.createElement('div');
+
+  scope.className = 'rc-theme-material';
+
+  scope.innerHTML = `
+    <rc-adaptive-menu max-shown="2">
+      <rc-button class="rc-button--tonal" data-rc-action-priority="30" data-rc-action-show-label>
+        <button type="button" aria-label="Edit recipe">
+          <span data-rc-icon aria-hidden="true">✎</span>
+          <span data-rc-label data-testid="shown">Edit</span>
+        </button>
+      </rc-button>
+      <rc-button icon-only class="rc-icon-button--standard" data-rc-action-priority="20">
+        <button type="button" aria-label="Favorite">
+          <span data-rc-icon aria-hidden="true">★</span>
+          <span data-rc-label data-testid="hidden">Favorite</span>
+        </button>
+      </rc-button>
+      <rc-button icon-only class="rc-icon-button--standard" data-rc-action-show-label data-rc-action-priority="10">
+        <button type="button" aria-label="Share">
+          <span data-rc-icon aria-hidden="true">↗</span>
+          <span data-rc-label data-testid="overflowed">Share</span>
+        </button>
+      </rc-button>
+    </rc-adaptive-menu>
+  `;
+
+  document.body.append(scope);
+  await settle(scope);
+
+  const label = (id: string) => scope.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+  const menu = scope.querySelector('rc-adaptive-menu')!;
+
+  expect(label('shown').getBoundingClientRect().width).toBeGreaterThan(10);
+  expect(getComputedStyle(label('shown')).position).not.toBe('absolute');
+  expect(getComputedStyle(label('hidden')).position).toBe('absolute');
+  expect(label('hidden').getBoundingClientRect().width).toBeLessThanOrEqual(1);
+
+  // In the overflow menu the marker changes nothing: the label lays out as
+  // any other overflow item's does.
+  menu.openMenu();
+  await settle(scope);
+  expect(label('overflowed').closest('[data-rc-action-overflowed]')).not.toBeNull();
+  expect(label('overflowed').getBoundingClientRect().width).toBeGreaterThan(10);
+
+  scope.remove();
+});
+
+test("a promoted icon-only menu button's popup items keep their labels", async () => {
+  const scope = document.createElement('div');
+
+  scope.className = 'rc-theme-material';
+
+  scope.innerHTML = `
+    <rc-adaptive-menu>
+      <rc-menu-button icon-only>
+        <button slot="trigger" type="button" aria-label="View">
+          <span data-rc-icon aria-hidden="true">▦</span>
+          <span data-rc-label data-testid="trigger">View</span>
+        </button>
+        <rc-menu label="View">
+          <button type="button" role="menuitemradio" aria-checked="true">
+            <span data-rc-icon aria-hidden="true">▦</span>
+            <span data-rc-label data-testid="item">Grid</span>
+          </button>
+        </rc-menu>
+      </rc-menu-button>
+    </rc-adaptive-menu>
+  `;
+
+  document.body.append(scope);
+  await settle(scope);
+
+  const label = (id: string) => scope.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+  const menuButton = scope.querySelector('rc-menu-button')!;
+
+  expect(menuButton.hasAttribute('data-rc-action-promoted')).toBe(true);
+  expect(getComputedStyle(label('trigger')).position).toBe('absolute');
+
+  menuButton.openMenu();
+  await settle(scope);
+  expect(getComputedStyle(label('item')).position).not.toBe('absolute');
+  expect(label('item').getBoundingClientRect().width).toBeGreaterThan(10);
+
+  scope.remove();
 });
 
 test('adaptive overflow labels use Material menu-item typography', async () => {
@@ -776,14 +1004,14 @@ test('adaptive overflow labels use Material menu-item typography', async () => {
     <rc-adaptive-menu>
       <rc-button icon-only class="rc-icon-button--standard" slot="overflow">
         <button type="button" aria-label="Settings">
-          <span data-rc-menu-leading aria-hidden="true">⚙</span>
-          <span data-rc-menu-label>Settings</span>
+          <span data-rc-icon aria-hidden="true">⚙</span>
+          <span data-rc-label>Settings</span>
         </button>
       </rc-button>
       <rc-menu-button icon-only slot="overflow">
         <button type="button" slot="trigger" aria-label="View">
-          <span data-rc-menu-leading aria-hidden="true">☷</span>
-          <span data-rc-menu-label>View</span>
+          <span data-rc-icon aria-hidden="true">☷</span>
+          <span data-rc-label>View</span>
         </button>
         <span slot="indicator" aria-hidden="true">›</span>
         <rc-menu label="View">
@@ -802,8 +1030,8 @@ test('adaptive overflow labels use Material menu-item typography', async () => {
   menu!.openMenu();
   await settle(scope);
 
-  const labels = scope.querySelectorAll<HTMLElement>('[data-rc-menu-label]');
-  const icons = scope.querySelectorAll<HTMLElement>('[data-rc-menu-leading]');
+  const labels = scope.querySelectorAll<HTMLElement>('[data-rc-label]');
+  const icons = scope.querySelectorAll<HTMLElement>('[data-rc-icon]');
   const overflowTrigger = menu!.shadowRoot?.querySelector<HTMLElement>('#overflow-trigger');
   const overflowTarget = menu!.shadowRoot?.querySelector<HTMLElement>('#overflow-trigger-target');
 
@@ -891,14 +1119,14 @@ test.runIf(isChromium).each(['light', 'dark'] as const)(
       <rc-adaptive-menu>
         <rc-button icon-only class="rc-icon-button--standard" slot="overflow">
           <button type="button" aria-label="Settings">
-            <span data-rc-menu-leading aria-hidden="true">⚙</span>
-            <span data-rc-menu-label>Settings</span>
+            <span data-rc-icon aria-hidden="true">⚙</span>
+            <span data-rc-label>Settings</span>
           </button>
         </rc-button>
         <rc-menu-button icon-only slot="overflow">
           <button type="button" slot="trigger" aria-label="View">
-            <span data-rc-menu-leading aria-hidden="true">☷</span>
-            <span data-rc-menu-label>View</span>
+            <span data-rc-icon aria-hidden="true">☷</span>
+            <span data-rc-label>View</span>
           </button>
           <span slot="indicator" aria-hidden="true">›</span>
           <rc-menu label="View">
@@ -914,6 +1142,9 @@ test.runIf(isChromium).each(['light', 'dark'] as const)(
     const menu = scope.querySelector('rc-adaptive-menu');
 
     expect(menu).not.toBeNull();
+    // Programmatic focus matches :focus-visible only after keyboard input,
+    // so pin the modality instead of inheriting an earlier test's clicks.
+    await userEvent.keyboard('{Shift}');
     menu!.openMenu();
     await settle(scope);
 
@@ -957,31 +1188,31 @@ test.runIf(isChromium).each(['light', 'dark'] as const)(
       <rc-list variant="segmented">
         <rc-list-item>
           <span data-rc-list-headline>Theme</span>
-          <small data-rc-list-supporting>Use device setting</small>
+          <small>Use device setting</small>
         </rc-list-item>
         <rc-list-item>
           <span data-rc-list-headline>Sync</span>
-          <small data-rc-list-supporting>Connected to cloud storage</small>
+          <small>Connected to cloud storage</small>
         </rc-list-item>
       </rc-list>
       <div style="inline-size:184px;justify-self:end">
         <rc-adaptive-menu max-shown="2">
-          <rc-button icon-only class="rc-icon-button--standard" data-priority="20">
+          <rc-button icon-only class="rc-icon-button--standard" data-rc-action-priority="20">
             <button type="button" aria-label="Favorite">
-              <span data-rc-menu-leading aria-hidden="true">★</span>
-              <span data-rc-menu-label>Favorite</span>
+              <span data-rc-icon aria-hidden="true">★</span>
+              <span data-rc-label>Favorite</span>
             </button>
           </rc-button>
-          <rc-button icon-only class="rc-icon-button--standard" data-priority="10">
+          <rc-button icon-only class="rc-icon-button--standard" data-rc-action-priority="10">
             <button type="button" aria-label="Edit">
-              <span data-rc-menu-leading aria-hidden="true">✎</span>
-              <span data-rc-menu-label>Edit</span>
+              <span data-rc-icon aria-hidden="true">✎</span>
+              <span data-rc-label>Edit</span>
             </button>
           </rc-button>
           <rc-button icon-only class="rc-icon-button--standard" slot="overflow">
             <button type="button" aria-label="Delete">
-              <span data-rc-menu-leading aria-hidden="true">×</span>
-              <span data-rc-menu-label>Delete</span>
+              <span data-rc-icon aria-hidden="true">×</span>
+              <span data-rc-label>Delete</span>
             </button>
           </rc-button>
         </rc-adaptive-menu>
@@ -1012,7 +1243,7 @@ test('popups and their items keep the Material menu style inside foreign shadow 
   const label = Object.assign(document.createElement('span'), { textContent: 'Edit' });
   const action = document.createElement('button');
 
-  label.setAttribute('data-rc-menu-label', '');
+  label.setAttribute('data-rc-label', '');
   action.append(label);
   adaptiveMenu.append(action);
   menuButton.append(menu);
@@ -1085,7 +1316,7 @@ test('reorderable list handles and lifted items follow the Material dragged stat
   expect(handleStyles.minInlineSize).toBe('48px');
   expect(getComputedStyle($row).boxShadow).toBe('none');
 
-  $item.toggleAttribute('data-dragging', true);
+  $item._setDragging(true);
 
   const probe = document.createElement('div');
 
@@ -1121,6 +1352,7 @@ test('a data-rc-type-scale region scales Material type and RC text tokens', asyn
       <rc-list-item>Unscaled row</rc-list-item>
     </rc-list>
   `;
+
   document.body.append(scope);
   await settle(scope);
 
@@ -1152,10 +1384,12 @@ test('a theme root marked data-rc-type-scale scales its own type tokens', async 
   scope.className = 'rc-theme-material';
   scope.setAttribute('data-rc-type-scale', '');
   scope.style.setProperty('--rc-type-scale', '0.75');
+
   scope.innerHTML = `
     <p style="font: var(--md-sys-typescale-body-large-size) / var(--md-sys-typescale-body-large-line-height) sans-serif">Scaled</p>
     <rc-button><button type="button">Scaled button</button></rc-button>
   `;
+
   document.body.append(scope);
   await settle(scope);
 

@@ -21,6 +21,13 @@ customElements.get('rc-slider') || customElements.define('rc-slider', BlockHostE
 customElements.get('rc-range-slider') ||
   customElements.define('rc-range-slider', BlockHostElementAlt);
 
+/** Stands in for `rc-app-bar` so a test can set the custom states the theme selects. */
+class StateHostAppBar extends HTMLElement {
+  readonly internals = this.attachInternals();
+}
+
+customElements.get('rc-app-bar') || customElements.define('rc-app-bar', StateHostAppBar);
+
 afterEach(() => {
   document.body.replaceChildren();
 });
@@ -99,6 +106,9 @@ test('aggregate component styles cover the reference styling surface', () => {
     ['rc-splitter', ['--rc-splitter-separator-color', '']],
     ['rc-disclosure', ['display', 'block']],
     ['rc-accordion', ['display', 'grid']],
+    ['rc-breadcrumbs', ['--rc-breadcrumbs-current-color', '']],
+    ['rc-data-table', ['--rc-data-table-cell-padding-inline', '']],
+    ['rc-pagination', ['--rc-pagination-gap', '0.25rem']],
     ['rc-virtual-canvas', ['overflow', 'hidden']],
     ['rc-popover', ['--rc-popover-padding-inline', '0.75rem']],
     ['rc-tooltip', ['--rc-tooltip-border', '0']],
@@ -158,7 +168,7 @@ test('canonical 0.7 component tokens replace removed theme-only names', () => {
     '0.75rem',
   );
 
-  appBar.setAttribute('data-scrolled', '');
+  (appBar as StateHostAppBar).internals.states.add('scrolled');
 
   expect(getComputedStyle(appBar).getPropertyValue('--rc-app-bar-shadow')).not.toBe('');
 });
@@ -254,9 +264,9 @@ test('icon consumers share the theme icon-font convention', () => {
   const buttonIcon = document.createElement('span');
 
   button.setAttribute('icon-only', '');
-  barIcon.dataset.rcNavigationIcon = '';
-  railIcon.dataset.rcNavigationIcon = '';
-  buttonIcon.dataset.rcButtonIcon = '';
+  barIcon.dataset.rcIcon = '';
+  railIcon.dataset.rcIcon = '';
+  buttonIcon.dataset.rcIcon = '';
   listIcon.dataset.rcIcon = '';
   bar.append(barIcon);
   rail.append(railIcon);

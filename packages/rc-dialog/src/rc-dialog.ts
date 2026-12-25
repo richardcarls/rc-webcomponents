@@ -1,4 +1,4 @@
-import { LitElement, nothing, type PropertyValues } from 'lit';
+import { ReactiveElement, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 
 import {
@@ -10,6 +10,11 @@ import {
   type ResizeOrigin,
   SoftKeyboardViewport,
   warnMissingDirectChild,
+  includeDefaults,
+  isFocusable,
+  MorphRecoveryController,
+  setCustomState,
+  optionalInternals,
 } from '@rcarls/rc-common';
 import { ensureDialogBaseStyles } from './dialogBaseStyles.js';
 import type { DialogGeometry } from './geometry.js';
@@ -89,7 +94,8 @@ declare global {
  * @attr default-open - Initial uncontrolled open state.
  * @attr movable - Allow the dialog to be moved by dragging.
  * @attr move-handle - CSS selector (within the inner `<dialog>`) for the drag handle element.
- * @attr move-bounds - Bounds constraint for movement: `viewport` or `parent`.
+ * @attr move-bounds - Area that moving and resizing stay inside: `viewport`, or `parent` for the
+ *   element that contains `<rc-dialog>`.
  * @attr move-step - Keyboard arrow-key step in px for moving.
  * @attr resize - Enable resizing, mirroring the CSS `resize` property values.
  * @attr resize-origin - Origin for resize edge hit-testing or explicit handles.
@@ -103,6 +109,9 @@ declare global {
  *   `fullscreen`, or `side`, a modal side sheet docked to the inline end.
  * @prop modal - Whether controlled open state uses `showModal()` instead of `show()`.
  *   JavaScript property only; no attribute is observed.
+ *
+ * @cssstate detached - While open without the native `<dialog>` open state: a non-modal
+ *   dialog with `closed-by="none"`. The inner `<dialog>` has no `[open]` then.
  *
  * @cssprop [--rc-dialog-inline-size=fit-content] - Standard surface preferred inline size. Set
  *   `100%` for a task dialog whose fluid content would otherwise shrink it to its minimum.
@@ -149,7 +158,32 @@ declare global {
  * move the dialog, and the component overwrites them on the next viewport change. They are
  * candidates for private `--_rc-dialog-*` names in the next compatible API revision.
  */
-export class RCDialog extends LitElement {
+export class RCDialog extends ReactiveElement {
+  private _internals = optionalInternals(this);
+
+  /**
+   * Defaults a subclass changes. Lit keeps a property's first value off the
+   * host as its default, so a subclass sets these instead of initializing the
+   * properties a second time, which would reflect them.
+   */
+  protected static _defaults: {
+    closedBy: 'any' | 'closerequest' | 'none' | '';
+    resize: 'none' | 'both' | 'horizontal' | 'vertical';
+  } = { closedBy: '', resize: 'none' };
+
+  /** Writes the proxied `closedby` again after a DOM morph removes it. */
+  protected readonly _morphRecovery = new MorphRecoveryController(this, {
+    attributes: ['closedby'],
+    resync: () => {
+      const $dialog = this._$dialog;
+
+      if ($dialog) {
+        this._syncClosedBy($dialog);
+      }
+    },
+  });
+
+  /** Renders nothing: the author's `<dialog>` stays the element's only content. */
   override createRenderRoot() {
     return this;
   }
@@ -170,7 +204,10 @@ export class RCDialog extends LitElement {
   @property({ type: String, attribute: 'move-handle' })
   moveHandle = '';
 
-  /** Bounds constraint for movement. */
+  /**
+   * Area that moving and resizing stay inside: `viewport`, or `parent` for the element that
+   * contains `<rc-dialog>`.
+   */
   @property({ type: String, attribute: 'move-bounds' })
   moveBounds: 'viewport' | 'parent' = 'viewport';
 
@@ -185,8 +222,9 @@ export class RCDialog extends LitElement {
    * rebuilds the resize behavior and re-queries `resize-handle` matches, so
    * `'none'` turns resizing off and restores the handles' focusability.
    */
-  @property({ type: String, reflect: true })
-  resize: 'none' | 'both' | 'horizontal' | 'vertical' = 'none';
+  @property({ type: String, reflect: true, useDefault: true })
+  resize: 'none' | 'both' | 'horizontal' | 'vertical' = (this.constructor as typeof RCDialog)
+    ._defaults.resize;
 
   /**
    * Origin for resize edge hit-testing or explicit handles.
@@ -218,20 +256,28 @@ export class RCDialog extends LitElement {
   /**
    * Proxied to the inner `<dialog closedby="...">` attribute.
    *
-   * - `'any'`          — Escape OR backdrop click closes the dialog. Where the
-   *   browser lacks native `closedby`, a backdrop click calls `requestClose()`.
-   * - `'closerequest'` — Escape only (browser default for modal dialogs).
-   * - `'none'`         — Only programmatic `close()` / `requestClose()`.
-   * - `''`             — Attribute absent; the browser default applies.
+   * - `'any'`: Escape OR backdrop click closes the dialog. Where the browser
+   *   lacks native `closedby`, a backdrop click calls `requestClose()`.
+   * - `'closerequest'`: Escape only (browser default for modal dialogs).
+   * - `'none'`: Only programmatic `close()` / `requestClose()`.
+   * - `''`: Attribute absent; the browser default applies.
+   *
+   * A non-modal dialog with `'none'` opens without the native `<dialog>` open
+   * state: the component shows the closed `<dialog>` through its `detached`
+   * custom state, so the `<dialog>` has no `[open]` attribute. Firefox for Android otherwise routes the system
+   * back button to any open dialog, even one that cannot close, and the page
+   * can no longer go back. Style the open dialog through the host's `[open]`
+   * or its `:state(detached)`.
    */
-  @property({ type: String, attribute: 'closed-by', reflect: true })
-  closedBy: 'any' | 'closerequest' | 'none' | '' = '';
+  @property({ type: String, attribute: 'closed-by', reflect: true, useDefault: true })
+  closedBy: 'any' | 'closerequest' | 'none' | '' = (this.constructor as typeof RCDialog)._defaults
+    .closedBy;
 
   /**
    * Surface presentation. Fullscreen geometry follows the visual viewport while open; a side
    * sheet docks to the inline end at full block size.
    */
-  @property({ type: String, reflect: true })
+  @property({ type: String, reflect: true, useDefault: true })
   variant: RCDialogVariant = 'standard';
 
   /**
@@ -267,6 +313,21 @@ export class RCDialog extends LitElement {
   protected _$wired: WeakRef<HTMLDialogElement> | null = null;
   protected _suppressNextCloseToggle = false;
 
+  /**
+   * Whether the dialog is open without the native open state, as a non-modal
+   * `closed-by="none"` dialog opens. See `closedBy`.
+   */
+  private _detachedOpen = false;
+
+  /** Skips the `close` event of a native close that only switches open modes. */
+  private _ignoreNextClose = false;
+
+  /**
+   * Whether the pending native `close` event comes from `close()` or a
+   * controlled close, rather than a close request such as Escape or back.
+   */
+  private _closingExplicitly = false;
+
   private _trackingVisualViewport = false;
 
   // Keeps a closing software keyboard's transitional sizes off the fullscreen surface.
@@ -289,7 +350,7 @@ export class RCDialog extends LitElement {
   /** Whether the inner `<dialog>` is currently open. Host writes update silently. */
   @property({ type: Boolean, attribute: 'open', reflect: true })
   get open(): boolean {
-    return this._$dialog?.open ?? false;
+    return this._detachedOpen || (this._$dialog?.open ?? false);
   }
 
   set open(value: boolean | undefined) {
@@ -347,7 +408,18 @@ export class RCDialog extends LitElement {
 
   /** Closes the inner `<dialog>`, optionally setting a return value. */
   close(returnValue?: string): void {
-    this._$dialog?.close(returnValue);
+    if (this._detachedOpen) {
+      this._closeDetached(returnValue);
+
+      return;
+    }
+
+    const $dialog = this._$dialog;
+
+    if ($dialog?.open) {
+      this._closingExplicitly = true;
+      $dialog.close(returnValue);
+    }
   }
 
   /**
@@ -361,7 +433,15 @@ export class RCDialog extends LitElement {
       return;
     }
 
-    if ('requestClose' in $dialog && typeof $dialog.requestClose === 'function') {
+    if (this._detachedOpen) {
+      // No native close request runs on a closed <dialog>; _onCancel still
+      // fires rc-dialog-request-close for the synthesized cancel.
+      const ev = new Event('cancel', { cancelable: true, bubbles: false });
+
+      if ($dialog.dispatchEvent(ev)) {
+        this._closeDetached(returnValue);
+      }
+    } else if ('requestClose' in $dialog && typeof $dialog.requestClose === 'function') {
       $dialog.requestClose(returnValue);
     } else {
       // Synthesize a cancelable cancel event; _onCancel fires rc-dialog-request-close.
@@ -375,8 +455,8 @@ export class RCDialog extends LitElement {
     }
   }
 
-  override render() {
-    return nothing;
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    includeDefaults(this, changed);
   }
 
   override firstUpdated() {
@@ -465,6 +545,10 @@ export class RCDialog extends LitElement {
       if (changed.has('closedBy')) {
         this._syncClosedBy($dialog);
       }
+
+      if (changed.has('closedBy') || changed.has('modal')) {
+        this._syncOpenMode($dialog);
+      }
     }
   }
 
@@ -493,21 +577,45 @@ export class RCDialog extends LitElement {
     $dialog.removeEventListener('click', this._onBackdropClick);
     this._syncGeometry(null, true);
 
+    if (this._detachedOpen) {
+      this._detachedOpen = false;
+      this._setDetachedState(false, $dialog);
+    }
+
+    this._ignoreNextClose = false;
+    this._closingExplicitly = false;
+
     this._$wired = null;
     this._$opener = null;
   }
 
   protected _onClose = () => {
+    if (this._ignoreNextClose) {
+      this._ignoreNextClose = false;
+
+      return;
+    }
+
+    const explicit = this._closingExplicitly;
+
+    this._closingExplicitly = false;
+
+    if (!explicit && this._interceptNativeClose()) {
+      return;
+    }
+
     this._stopVisualViewportTracking();
 
     // Restore focus to the element that triggered the open, per APG focus management.
-    if (this._$opener instanceof HTMLElement) {
-      if (this._$opener.isConnected) {
-        this._$opener.focus();
+    const $opener = this._$opener as HTMLElement | null;
+
+    if ($opener && typeof $opener.focus === 'function') {
+      if ($opener.isConnected) {
+        $opener.focus();
       } else {
         // Opener was removed from the DOM while the dialog was open; fall back
         // to body so focus is not left stranded.
-        document.body.focus();
+        this.ownerDocument.body.focus();
       }
     }
 
@@ -660,29 +768,27 @@ export class RCDialog extends LitElement {
       return false;
     }
 
+    modal = this._resolveModal(modal);
+
     if (open) {
-      if ($dialog.open) {
+      if (this.open) {
         return false;
       }
 
       // Capture focus owner before the dialog steals it, so we can restore on close.
-      this._$opener = document.activeElement;
+      this._$opener = $dialog.ownerDocument.activeElement;
 
       if (modal) {
         $dialog.showModal();
-      } else {
-        $dialog.show();
+      } else if (this._opensDetached(modal)) {
+        this._detachedOpen = true;
+        this._setDetachedState(true);
 
-        // show() always moves focus in; hand it back to where it was.
-        if (!moveFocus && $dialog.contains(document.activeElement)) {
-          const $opener = this._$opener;
-
-          if ($opener instanceof HTMLElement && $opener !== document.body && $opener.isConnected) {
-            $opener.focus({ preventScroll: true });
-          } else if (document.activeElement instanceof HTMLElement) {
-            document.activeElement.blur();
-          }
+        if (moveFocus) {
+          this._focusInto($dialog);
         }
+      } else {
+        this._showNonModal($dialog, moveFocus);
       }
 
       this._syncVisualViewportTracking();
@@ -691,15 +797,188 @@ export class RCDialog extends LitElement {
       return true;
     }
 
-    if (!$dialog.open) {
+    if (!this.open) {
       return false;
     }
 
     this._suppressNextCloseToggle = silent;
-    $dialog.close();
+
+    if (this._detachedOpen) {
+      this._closeDetached();
+    } else {
+      this._closingExplicitly = true;
+      $dialog.close();
+    }
+
     this.requestUpdate('open');
 
     return true;
+  }
+
+  /** Whether a non-modal open skips the native open state. See `closedBy`. */
+  protected _opensDetached(modal: boolean): boolean {
+    return !modal && this.closedBy === 'none';
+  }
+
+  /** Resolves whether an open is modal; a subclass can force one mode. */
+  protected _resolveModal(modal: boolean): boolean {
+    return modal;
+  }
+
+  /**
+   * Runs when the native `<dialog>` closes from a close request (Escape, the
+   * back button, or light dismiss) rather than `close()`. Return `true` to
+   * keep the dialog open, as by calling `_setDetachedOpen()`; no close or
+   * toggle event fires then.
+   */
+  protected _interceptNativeClose(): boolean {
+    return false;
+  }
+
+  /** Marks the dialog open without the native open state, or clears that. */
+  protected _setDetachedOpen(shown: boolean): void {
+    this._detachedOpen = shown;
+    this._setDetachedState(shown);
+  }
+
+  /** Opens the dialog with `show()`, optionally keeping focus where it was. */
+  private _showNonModal($dialog: HTMLDialogElement, moveFocus: boolean): void {
+    const $document = $dialog.ownerDocument;
+    const $previous = $document.activeElement;
+
+    $dialog.show();
+
+    // show() always moves focus in; hand it back to where it was. Focus
+    // that was already inside, as on a sheet's handle while an open mode
+    // switch reopens the dialog, stays put.
+    if (
+      !moveFocus &&
+      $document.activeElement !== $previous &&
+      $dialog.contains($document.activeElement)
+    ) {
+      const $opener = this._$opener;
+      const $restore =
+        $previous !== $document.body &&
+        $previous?.isConnected &&
+        typeof ($previous as HTMLElement).focus === 'function'
+          ? $previous
+          : $opener;
+
+      if (
+        $restore !== $document.body &&
+        $restore?.isConnected &&
+        typeof ($restore as HTMLElement).focus === 'function'
+      ) {
+        ($restore as HTMLElement).focus({ preventScroll: true });
+      } else {
+        ($document.activeElement as HTMLElement | null)?.blur?.();
+      }
+    }
+  }
+
+  /**
+   * Shows or hides a closed `<dialog>` as an open one through the host's
+   * `detached` state, which the base styles key on. The rule sits in the
+   * `rc-base` layer, so the consumer's own `display` for the dialog still
+   * applies. The state changes synchronously, unlike the reflected `[open]`,
+   * so focus can move in right away. Clearing it lets the closed state's exit
+   * transition run.
+   *
+   * Without `:state()` support, inline styles show the dialog instead, and a
+   * consumer `display` no longer applies. Chromium before 125 has a
+   * `CustomStateSet` that rejects names without `--`, so it takes this path
+   * too.
+   */
+  private _setDetachedState(shown: boolean, $dialog = this._$dialog): void {
+    if (setCustomState(this._internals, 'detached', shown)) {
+      return;
+    }
+
+    if (!$dialog) {
+      return;
+    }
+
+    if (shown) {
+      $dialog.style.setProperty('display', 'block');
+      $dialog.style.setProperty('opacity', '1');
+    } else {
+      $dialog.style.removeProperty('display');
+      $dialog.style.removeProperty('opacity');
+    }
+  }
+
+  /**
+   * Moves focus into a detached dialog as `show()` would: its `autofocus`
+   * descendant, else its first focusable one.
+   */
+  private _focusInto($dialog: HTMLDialogElement): void {
+    const $autofocus = $dialog.querySelector<HTMLElement>('[autofocus]');
+    const $target =
+      $autofocus ??
+      [...$dialog.querySelectorAll('*')].find((el): el is HTMLElement => isFocusable(el));
+
+    $target?.focus();
+  }
+
+  /** Closes a detached dialog, running the same steps as a native close. */
+  private _closeDetached(returnValue?: string): void {
+    const $dialog = this._$dialog;
+
+    this._detachedOpen = false;
+
+    this._setDetachedState(false);
+
+    if ($dialog) {
+      if (returnValue !== undefined) {
+        $dialog.returnValue = returnValue;
+      }
+    }
+
+    // Detached closes come from close() or a controlled close, never a
+    // native close request, so no subclass may intercept them.
+    this._closingExplicitly = true;
+    this._onClose();
+  }
+
+  /**
+   * Moves an open dialog to the open mode its settings now call for (modal,
+   * non-modal, or detached) without firing close or toggle events.
+   */
+  protected _syncOpenMode($dialog: HTMLDialogElement): void {
+    if (!this.open) {
+      return;
+    }
+
+    const modal = this._resolveModal(this.modal);
+    const detached = this._opensDetached(modal);
+
+    if (this._detachedOpen) {
+      if (detached) {
+        return;
+      }
+
+      this._setDetachedOpen(false);
+    } else {
+      if (!$dialog.open || (!detached && $dialog.matches(':modal') === modal)) {
+        return;
+      }
+
+      // Leave the current native mode; its queued close event is not a close.
+      this._ignoreNextClose = true;
+      $dialog.close();
+
+      if (detached) {
+        this._setDetachedOpen(true);
+
+        return;
+      }
+    }
+
+    if (modal) {
+      $dialog.showModal();
+    } else {
+      this._showNonModal($dialog, false);
+    }
   }
 
   /** Dispatches `rc-dialog-toggle` with the current open state and return value. */

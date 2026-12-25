@@ -16,6 +16,11 @@ const packages = [
     '/components/rc-carousel',
   ],
   [
+    'rc-page-turner',
+    'One page at a time from a stack of light-DOM pages, turned with a compositor-only page flip',
+    '/components/rc-page-turner',
+  ],
+  [
     'rc-scroller',
     'Native scroll region with optional content and fullbleed layout',
     '/components/rc-scroller',
@@ -83,8 +88,29 @@ const packages = [
     '/components/rc-range-slider',
   ],
   [
+    'rc-breadcrumbs',
+    'Breadcrumb trail enhancer for a native <nav> and ordered list of links',
+    '/components/rc-breadcrumbs',
+  ],
+  ['rc-data-table', 'Sortable-header enhancer for a native <table>', '/components/rc-data-table'],
+  [
+    'rc-bar-chart',
+    'Column chart drawn from a native <table>, with reference lines and a keyboard reading',
+    '/components/rc-bar-chart',
+  ],
+  [
+    'rc-meter',
+    'Native <meter> enhancement with severity colors and threshold marks',
+    '/components/rc-meter',
+  ],
+  [
+    'rc-pagination',
+    'Pagination enhancer for a native <nav> holding page links or buttons',
+    '/components/rc-pagination',
+  ],
+  [
     'rc-progress',
-    'Native <progress> enhancement with formatted and indeterminate states',
+    'Native <progress> enhancer with a formatted value display, a styleable track and fill, and an indeterminate state',
     '/components/rc-progress',
   ],
   [
@@ -150,6 +176,11 @@ const packages = [
     'Lightweight CSS reference theme for app layouts',
     '/guide/theme-previews',
   ],
+  [
+    'rc-theme-tailwind',
+    'Tailwind CSS v4 token bridge and calm SaaS theme',
+    '/guide/theme-previews',
+  ],
   ['rc-theme-win31', 'Windows 3.1 era CSS theme and token bridge', '/guide/theme-previews'],
 ];
 
@@ -167,7 +198,7 @@ export default function Home() {
             where they apply.
           </p>
           <div className={styles.actions}>
-            <Link className="button button--primary" to="/components/rc-select">
+            <Link className="button button--primary" to="/components">
               Browse components
             </Link>
             <Link className="button button--secondary" to="/guide/progressive-enhancement">

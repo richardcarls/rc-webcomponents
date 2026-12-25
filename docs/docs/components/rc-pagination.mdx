@@ -1,0 +1,145 @@
+---
+title: rc-pagination
+description: 'Pagination enhancer for a native <nav> holding page links or buttons, with a server-safe page range helper.'
+---
+
+import { ApiTable } from '@site/src/components/ApiTable';
+import { AtAGlance } from '@site/src/components/AtAGlance';
+import { Install } from '@site/src/components/Install';
+import { CursorPaginationDemo, PaginationDemo } from '@site/src/components/PaginationDemos';
+
+# rc-pagination
+
+Pagination enhancer for a native `<nav>` holding page links or buttons, with a server-safe
+page range helper.
+
+<AtAGlance
+  packageName="@rcarls/rc-pagination"
+  tag="rc-pagination"
+  native="Requires a native nav child with data-rc-page links or buttons"
+  state="Controlled or uncontrolled page"
+  events={['rc-pagination-change']}
+  related={[
+    { label: 'rc-data-table', href: '/components/rc-data-table' },
+    { label: 'rc-breadcrumbs', href: '/components/rc-breadcrumbs' },
+  ]}
+/>
+
+## Installation
+
+<Install tag="rc-pagination" />
+
+## Usage
+
+There is no WAI-ARIA pattern for pagination. The markup follows the
+[GOV.UK](https://design-system.service.gov.uk/components/pagination/) and
+[USWDS](https://designsystem.digital.gov/components/pagination/) models: a `<nav>` landmark
+holding a list, so screen readers announce how many items it has. Tag each control with
+`data-rc-page`, a page number or `previous`, `next`, `first`, or `last`:
+
+```html
+<rc-pagination total="12" page="6">
+  <nav>
+    <ul>
+      <li><a href="?page=5" data-rc-page="previous" rel="prev">Previous</a></li>
+      <li><a href="?page=1" data-rc-page="1">1</a></li>
+      <li aria-hidden="true">…</li>
+      <li><a href="?page=5" data-rc-page="5">5</a></li>
+      <li><a href="?page=6" data-rc-page="6" aria-current="page">6</a></li>
+      <li><a href="?page=7" data-rc-page="7">7</a></li>
+      <li aria-hidden="true">…</li>
+      <li><a href="?page=12" data-rc-page="12">12</a></li>
+      <li><a href="?page=7" data-rc-page="next" rel="next">Next</a></li>
+    </ul>
+  </nav>
+</rc-pagination>
+```
+
+Links make the markup work with no JavaScript at all. Use buttons for paging that only
+happens on the client.
+
+### Building the list
+
+`paginationRange()` returns the page numbers to render, with `'ellipsis'` where a run of
+pages is hidden. It has no DOM dependency, so a server component or route can import it
+from `@rcarls/rc-pagination/range` without loading the element:
+
+```js
+import { paginationRange } from '@rcarls/rc-pagination/range';
+
+paginationRange({ page: 6, total: 12 }); // [1, 'ellipsis', 5, 6, 7, 'ellipsis', 12]
+paginationRange({ page: 6, total: 12, siblings: 2, boundaries: 2 });
+```
+
+## Live demo
+
+<PaginationDemo />
+
+## Cursor paging
+
+Cursor (keyset) paging has no page count: each response says only whether newer or older
+results exist. Set `mode="cursor"` and render only step controls. The element can't tell
+where the ends are, so omit a step at an end, or disable it with `disabled` on a button
+or `aria-disabled="true"` on a link. After upgrade, the element blocks keyboard and
+pointer clicks on disabled links, including middle clicks. Omit the step if the URL
+should also be unavailable from the browser's link menu.
+
+```html
+<rc-pagination mode="cursor">
+  <nav aria-label="Log pages">
+    <ul>
+      <li><a href="?" data-rc-page="first">Newest</a></li>
+      <li><a href="?before=evt_812" data-rc-page="next" rel="next">Older</a></li>
+    </ul>
+  </nav>
+</rc-pagination>
+```
+
+In cursor mode `page`, `total`, numbered controls, and `aria-current` don't apply. The
+element still names the landmark and icon-only steps, and `rc-pagination-change` reports
+`{ mode: 'cursor', step }`. With `announce` set, it announces the step's name, such as
+"Next page".
+
+<CursorPaginationDemo />
+
+## Behavior
+
+- The element keeps `aria-current="page"` on the control for the current page.
+- It names the `<nav>` "Pagination" when it has no name, and gives numbered controls the
+  name "Page 3", which keeps the visible number in the name. Previous, next, first, and last
+  controls keep their visible text; icon-only ones are named "Previous page" and so on. Text
+  inside an `aria-hidden` element or a `[data-rc-icon]` ligature, such as `chevron_right`,
+  doesn't count as visible text. An authored `aria-label` always wins.
+- Steps past either end are disabled: buttons natively, links with `aria-disabled="true"`
+  and a guard that cancels their clicks. An authored disabled state remains when a control
+  leaves the edge, and the same click guard applies to links with an authored
+  `aria-disabled="true"`.
+- Activating a control fires `rc-pagination-change` with
+  `{ mode: 'pages', page, previousPage }`, plus `step` when the control is `previous`,
+  `next`, `first`, or `last`. In cursor mode the detail is `{ mode: 'cursor', step }`, so
+  narrow on `mode` before reading `page`. In uncontrolled use the element moves to the requested page; with `page` set, the host
+  decides by writing `page`. A numbered target beyond `total` requests the last page, and
+  a stale link to that target does not navigate to its out-of-range URL, even from a middle
+  or modified click.
+- Middle and modified clicks on links, downloads, and links targeting another browsing
+  context leave the current page in place and skip `rc-pagination-change`. A modified
+  click on a button still activates it.
+- `rc-pagination-change` is cancelable. Canceling it also cancels the click, so a link does
+  not navigate: use this to hand the change to a client-side router.
+
+## Accessibility
+
+- Give each pagination landmark a distinct name when a page has more than one, such as
+  `aria-label="Search results pages"`.
+- After a client-side page change, move focus to the start of the new results, or set
+  `announce` to have the element announce "Page 6 of 12" through a polite live region.
+- Hide the ellipsis items from assistive technology with `aria-hidden="true"`; the page
+  names already convey the position.
+
+## Theming
+
+Style the current-page control with `[aria-current="page"]`.
+
+## API
+
+<ApiTable tag="rc-pagination" />

@@ -3,6 +3,7 @@ import { expect, test, vi } from 'vitest';
 import { render } from 'vitest-browser-lit';
 
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
+import { expectIconBoxContract } from '../../../test-helpers/icon-slot.js';
 import './define.js';
 import type { RCChip } from './rc-chip.js';
 
@@ -87,15 +88,21 @@ test('warns once and without dumping an unsupported child', async () => {
   await flushChip($host);
 
   expect(warn).toHaveBeenCalledExactlyOnceWith(
-    '[rc-chip] No supported direct child found. Place a native <button>, <a href>, or a <label> containing a direct checkbox/radio inside <rc-chip>, or use readonly with a [data-rc-chip-label] child.',
+    '[rc-chip] No supported direct child found. Place a native <button>, <a href>, or a <label> containing a direct checkbox/radio inside <rc-chip>, or use readonly with a [data-rc-label] child.',
   );
 
   warn.mockRestore();
 });
 
 test('uses its shape-clipped state layer for focus feedback', async () => {
+  // Headless WebKit can leave a finished transition's first sample as the
+  // computed value, so the opacity is checked without motion.
   const screen = render(html`
-    <rc-chip data-testid="host" variant="filter" style="--rc-chip-radius: 999px">
+    <rc-chip
+      data-testid="host"
+      variant="filter"
+      style="--rc-chip-radius: 999px; --rc-chip-state-layer-transition-duration: 0s"
+    >
       <button type="button">Quick</button>
     </rc-chip>
   `);
@@ -244,10 +251,86 @@ test('native-backed filters follow native form reset state when uncontrolled', a
   await flushChip($host);
 
   $form.reset();
+
+  // The chip adopts the native state in the task after the reset.
+  await vi.waitFor(() => expect($host.selected).toBe(true));
+  expect($input.checked).toBe(true);
+});
+
+test('native-backed filters follow interaction and reset after moving between forms', async () => {
+  const screen = render(html`
+    <form>
+      <rc-chip variant="filter">
+        <label><input type="checkbox" checked />Quick</label>
+      </rc-chip>
+    </form>
+    <form></form>
+  `);
+  const $chip = screen.container.querySelector('rc-chip')!;
+  const $input = $chip.querySelector('input')!;
+  const $destination = screen.container.querySelectorAll('form')[1]!;
+  const change = vi.fn();
+
+  await flushChip($chip);
+  $destination.append($chip);
+  $chip.addEventListener('rc-chip-change', change);
+  $input.click();
+
+  expect($chip.selected).toBe(false);
+  expect(change).toHaveBeenCalledTimes(1);
+
+  $destination.reset();
+
+  await vi.waitFor(() => expect($chip.selected).toBe(true));
+  expect($input.checked).toBe(true);
+  expect(change).toHaveBeenCalledTimes(1);
+});
+
+test('a reset button restores the native state after its default action', async () => {
+  const screen = render(html`
+    <form>
+      <rc-chip data-testid="host" variant="filter">
+        <label><input type="checkbox" checked />Quick</label>
+      </rc-chip>
+      <button type="reset">Reset</button>
+    </form>
+  `);
+  const $host = (await screen.getByTestId('host').element()) as RCChip;
+  const $input = $host.querySelector<HTMLInputElement>('input')!;
+
+  await flushChip($host);
+  $input.click();
+  await flushChip($host);
+  expect($host.selected).toBe(false);
+
+  await screen.getByRole('button', { name: 'Reset' }).click();
+  await vi.waitFor(() => expect($host.selected).toBe(true));
+  expect($input.checked).toBe(true);
+});
+
+test('a canceled reset keeps the chip state', async () => {
+  const screen = render(html`
+    <form data-testid="form">
+      <rc-chip data-testid="host" variant="filter">
+        <label><input type="checkbox" checked />Quick</label>
+      </rc-chip>
+    </form>
+  `);
+  const $host = (await screen.getByTestId('host').element()) as RCChip;
+  const $form = (await screen.getByTestId('form').element()) as HTMLFormElement;
+  const $input = $host.querySelector<HTMLInputElement>('input')!;
+
+  await flushChip($host);
+  $input.click();
   await flushChip($host);
 
-  expect($host.selected).toBe(true);
-  expect($input.checked).toBe(true);
+  $form.addEventListener('reset', (event) => event.preventDefault());
+  $form.reset();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await flushChip($host);
+
+  expect($host.selected).toBe(false);
+  expect($input.checked).toBe(false);
 });
 
 test('keeps a 32px visible chip inside a 48px interactive wrapper', async () => {
@@ -337,7 +420,7 @@ test('readonly chips accept non-interactive display content', async () => {
   const listener = vi.fn();
   const screen = render(html`
     <rc-chip data-testid="host" readonly>
-      <span data-rc-chip-label>Dinner</span>
+      <span data-rc-label>Dinner</span>
     </rc-chip>
   `);
   const host = (await screen.getByTestId('host').element()) as RCChip;
@@ -347,7 +430,7 @@ test('readonly chips accept non-interactive display content', async () => {
   await flushChip(host);
   host.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
-  expect(host.querySelector('[data-rc-chip-label]')?.textContent).toBe('Dinner');
+  expect(host.querySelector('[data-rc-label]')?.textContent).toBe('Dinner');
   expect(listener).not.toHaveBeenCalled();
 });
 
@@ -388,9 +471,8 @@ test('removable chip indicator is presentational and adds no button semantics', 
 
   const removeIcon = host.querySelector<HTMLElement>('[slot="remove-icon"]')!;
 
-  expect(parseFloat(getComputedStyle(removeIcon).fontSize)).toBeLessThan(
-    parseFloat(getComputedStyle(host).fontSize),
-  );
+  // The icon box's size wins over the icon's own inline font size.
+  expect(getComputedStyle(removeIcon).fontSize).toBe('18px');
 
   await expectNoA11yViolations(host);
 });
@@ -465,4 +547,53 @@ test('has no automated accessibility violations', async () => {
 
   await flushChip(host);
   await expectNoA11yViolations(host);
+});
+
+test('disabled and readonly chips settle after disabling the native control', async () => {
+  const screen = render(html`
+    <rc-chip data-testid="disabled" disabled><button type="button">Off</button></rc-chip>
+    <rc-chip data-testid="readonly" readonly><button type="button">Tag</button></rc-chip>
+  `);
+
+  for (const id of ['disabled', 'readonly']) {
+    const host = (await screen.getByTestId(id).element()) as RCChip;
+
+    await host.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(host.querySelector('button')?.disabled).toBe(true);
+  }
+});
+
+test('shows a pointer over an interactive chip only', async () => {
+  const screen = render(html`
+    <rc-chip data-testid="button"><button type="button">Quick</button></rc-chip>
+    <rc-chip data-testid="filter"
+      ><label><input type="checkbox" />Vegan</label></rc-chip
+    >
+    <rc-chip data-testid="disabled" disabled><button type="button">Off</button></rc-chip>
+    <rc-chip data-testid="readonly" readonly><span data-rc-label>Tag</span></rc-chip>
+  `);
+
+  const cursor = async (id: string) => {
+    const host = (await screen.getByTestId(id).element()) as RCChip;
+
+    await host.updateComplete;
+
+    return getComputedStyle(host.firstElementChild!).cursor;
+  };
+
+  expect(await cursor('button')).toBe('pointer');
+  expect(await cursor('filter')).toBe('pointer');
+  expect(await cursor('disabled')).toBe('default');
+  expect(await cursor('readonly')).not.toBe('pointer');
+});
+
+test('the remove-icon slot follows the icon box contract', async () => {
+  await expectIconBoxContract({
+    markup: (icon) => `<rc-chip removable>${icon}<button type="button">Chip</button></rc-chip>`,
+    box: (host) => host.shadowRoot!.querySelector('#remove-icon'),
+    slot: 'remove-icon',
+    sizeProperty: '--rc-chip-remove-icon-size',
+  });
 });

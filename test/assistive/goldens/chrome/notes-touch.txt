@@ -1,0 +1,9 @@
+swipe:right~     Off, Link, toggle button, Link (Ctrl+K)
+swipe:right~     Off, Source Mode, toggle button, Toggle Markdown Source (Ctrl+Shift+S)
+swipe:right~     Edit box, Notes
+double-tap       Editing, Edit box, Notes
+keyboard:h       capital H
+keyboard:i       i
+AndroidBack      Editing, Hi, Edit box, Hi, Notes
+swipe:right~     Send, button
+double-tap       Form sent | Send, button

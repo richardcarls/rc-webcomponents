@@ -1,12 +1,17 @@
-import { LitElement, html, nothing, type PropertyValues } from 'lit';
+import { LitElement, html, isServer, nothing, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
 
 import {
   cssZoom,
+  HydrationController,
   RafScheduler,
   ScrollObserverController,
   type ScrollObserverTarget,
+  includeDefaults,
+  MorphRecoveryController,
+  setCustomState,
+  optionalInternals,
 } from '@rcarls/rc-common';
 
 import appBarStyles from './rc-app-bar.styles.js';
@@ -14,6 +19,10 @@ import appBarStyles from './rc-app-bar.styles.js';
 declare global {
   interface HTMLElementTagNameMap {
     'rc-app-bar': RCAppBar;
+  }
+
+  interface HTMLElementEventMap {
+    'rc-app-bar-scroll': CustomEvent<RCAppBarScrollDetail>;
   }
 }
 
@@ -39,11 +48,9 @@ export interface RCAppBarScrollDetail {
  * Controlled: assign `scrolled`; assigning `undefined` releases observation.
  * Host writes are silent.
  *
- * Environment-driven state (scrolled, collapsed, hidden) is exposed as
- * `data-scrolled`, `data-collapsed`, and `data-hidden` attributes with
- * equivalent `:state(scrolled)`, `:state(collapsed)`, and `:state(hidden)`
- * ElementInternals custom states. These are computed outputs, not settable
- * attributes.
+ * Environment-driven state (scrolled, collapsed, hidden) is exposed as the
+ * `:state(scrolled)`, `:state(collapsed)`, and `:state(hidden)` custom
+ * states. These are computed outputs, not settable attributes.
  *
  * A hidden bar reveals itself when focus moves into it and stays visible
  * while it contains focus.
@@ -112,10 +119,21 @@ export interface RCAppBarScrollDetail {
  * @csspart scroll-shadow - Scrolled-state separator
  */
 export class RCAppBar extends LitElement {
+  /** Writes the element's attributes again after a DOM morph removes them. */
+  protected readonly _morphRecovery = new MorphRecoveryController(this, {
+    resync: () => {
+      this._setCollapseProgress(this._collapseProgress);
+      this._syncStateOutputs();
+    },
+  });
+
+  // Re-syncs slot state after hydrating a server-rendered shadow root.
+  protected readonly _hydration = new HydrationController(this);
+
   static styles = [appBarStyles];
 
   /** Structural variant. `expanded` adds a flexible title row. */
-  @property({ type: String, reflect: true })
+  @property({ type: String, reflect: true, useDefault: true })
   variant: RCAppBarVariant = 'compact';
 
   /**
@@ -130,7 +148,7 @@ export class RCAppBar extends LitElement {
   centerSymmetric = false;
 
   /** Visual response to observed scrolling. */
-  @property({ type: String, attribute: 'scroll-behavior', reflect: true })
+  @property({ type: String, attribute: 'scroll-behavior', reflect: true, useDefault: true })
   scrollBehavior: RCAppBarScrollBehavior = 'pinned';
 
   /**
@@ -183,7 +201,7 @@ export class RCAppBar extends LitElement {
   private readonly _reducedMotion =
     typeof window !== 'undefined' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
-  private _internals = this.attachInternals();
+  private _internals = optionalInternals(this);
 
   private _resizeObserver: ResizeObserver | null = null;
 
@@ -258,6 +276,8 @@ export class RCAppBar extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
+    includeDefaults(this, changed);
+
     if (
       changed.has('scrollTarget') ||
       changed.has('scrollThreshold') ||
@@ -450,6 +470,12 @@ export class RCAppBar extends LitElement {
   }
 
   private _syncVisualState(): void {
+    // Collapse and hide state live in inline styles and custom states, which a
+    // server render has neither; the first client update applies them.
+    if (isServer) {
+      return;
+    }
+
     if (this._scrolled === undefined) {
       if (this.scrollBehavior !== 'collapse' || this.variant !== 'expanded') {
         this._setCollapseProgress(0);
@@ -480,7 +506,6 @@ export class RCAppBar extends LitElement {
     }
 
     this._collapsed = collapsed;
-    this.toggleAttribute('data-collapsed', collapsed);
     this._setCustomState('collapsed', collapsed);
     this._queueLayoutMeasure();
   }
@@ -490,7 +515,15 @@ export class RCAppBar extends LitElement {
     const remainingRow = this._collapseDistanceHostCssPx * (1 - this._collapseProgress);
 
     this._setGeometryProperty('--_rc-app-bar-collapse-offset', `${-offset}px`);
-    this._setGeometryProperty('--_rc-app-bar-expanded-size', `${remainingRow}px`);
+
+    // Fully expanded, the title row takes its own height: a measured size is
+    // only needed to animate the collapse, and one measured while the bar was
+    // hidden (0) would paint the expanded bar compact for a frame.
+    this._setGeometryProperty(
+      '--_rc-app-bar-expanded-size',
+      this._collapseProgress > 0 ? `${remainingRow}px` : 'auto',
+    );
+
     this._setGeometryProperty('--_rc-app-bar-expanded-opacity', `${1 - this._collapseProgress}`);
   }
 
@@ -514,7 +547,6 @@ export class RCAppBar extends LitElement {
     }
 
     this._hidden = hidden;
-    this.toggleAttribute('data-hidden', hidden);
     this._setCustomState('hidden', hidden);
     this._writeGeometryOutputs();
   }
@@ -575,22 +607,13 @@ export class RCAppBar extends LitElement {
   }
 
   private _syncStateOutputs(): void {
-    this.toggleAttribute('data-scrolled', this.scrolled);
     this._setCustomState('scrolled', this.scrolled);
-    this.toggleAttribute('data-collapsed', this._collapsed);
-    this.toggleAttribute('data-hidden', this._hidden);
+    this._setCustomState('collapsed', this._collapsed);
+    this._setCustomState('hidden', this._hidden);
   }
 
   private _setCustomState(name: string, active: boolean): void {
-    if (!this._internals.states) {
-      return;
-    }
-
-    if (active) {
-      this._internals.states.add(name);
-    } else {
-      this._internals.states.delete(name);
-    }
+    setCustomState(this._internals, name, active);
   }
 
   private _onSlotChange(e: Event): void {

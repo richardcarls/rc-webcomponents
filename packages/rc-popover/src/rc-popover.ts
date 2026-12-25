@@ -6,6 +6,10 @@ import {
   type AnchorPlacement,
   cssText,
   PopoverController,
+  defineLightDomBaseStyles,
+  MorphRecoveryController,
+  rcToken,
+  refocusForReader,
 } from '@rcarls/rc-common';
 
 import popoverStyles from './rc-popover.styles.js';
@@ -55,26 +59,23 @@ const LIGHT_DOM_CSS = cssText`
     padding-inline: var(--rc-popover-padding-inline, 0.75rem);
     border: var(
       --rc-popover-border,
-      var(--rc-popup-border, var(--rc-border, 1px solid ButtonBorder))
+      ${rcToken('--rc-popup-border')}
     );
     border-radius: var(
       --rc-popover-radius,
-      var(--rc-popup-radius, var(--rc-radius-sm, 0.25rem))
+      ${rcToken('--rc-popup-radius')}
     );
     background: var(
       --rc-popover-background,
-      var(--rc-popup-background, var(--rc-surface, Canvas))
+      ${rcToken('--rc-popup-background')}
     );
     color: var(
       --rc-popover-color,
-      var(--rc-popup-color, var(--rc-field-text, CanvasText))
+      ${rcToken('--rc-popup-color')}
     );
     box-shadow: var(
       --rc-popover-shadow,
-      var(
-        --rc-popup-shadow,
-        var(--rc-shadow, 0 2px 8px color-mix(in srgb, CanvasText 15%, transparent))
-      )
+      ${rcToken('--rc-popup-shadow')}
     );
     font: inherit;
     overflow: auto;
@@ -88,8 +89,18 @@ const LIGHT_DOM_CSS = cssText`
   rc-popover > [slot='content'][hidden] {
     display: none !important;
   }
+
+  @supports not (height: 100dvh) {
+    rc-popover > [slot='content'] {
+      /* No logical viewport units either: assume horizontal writing. */
+      max-inline-size: var(--rc-popover-max-inline-size, min(20rem, calc(100vw - 1rem)));
+      max-block-size: var(--rc-popover-max-block-size, calc(100vh - 1rem));
+    }
+  }
 }
 `;
+
+const ensureLightDomBaseStyles = defineLightDomBaseStyles('rc-popover', LIGHT_DOM_CSS);
 
 /**
  * Anchored non-modal surface around a native trigger and consumer-owned content.
@@ -123,9 +134,12 @@ const LIGHT_DOM_CSS = cssText`
  * @cssprop [--rc-popover-z-index=1] - Fallback stacking order.
  */
 export class RCPopover extends LitElement {
-  static override styles = popoverStyles;
+  /** Writes the element's attributes again after a DOM morph removes them. */
+  protected readonly _morphRecovery = new MorphRecoveryController(this, {
+    attributes: ['popover', 'popovertarget'],
+  });
 
-  private static readonly _styledRoots = new WeakSet<Document | ShadowRoot>();
+  static override styles = popoverStyles;
 
   /** Preferred logical placement. */
   @property({ type: String })
@@ -197,6 +211,7 @@ export class RCPopover extends LitElement {
   private _focusWithin = false;
   private _pinnedByClick = false;
   private _dismissedUntilLeave = false;
+  private _refocusingTrigger = false;
 
   private readonly _anchor = new AnchorController(this, {
     anchor: () => this._$trigger,
@@ -206,7 +221,10 @@ export class RCPopover extends LitElement {
     disabled: () => !this.open,
   });
 
-  private readonly _popover = new PopoverController(this, { element: () => this._$content });
+  private readonly _popover = new PopoverController(this, {
+    element: () => this._$content,
+    onCloseRequest: () => this._handleCloseRequest(),
+  });
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -272,22 +290,7 @@ export class RCPopover extends LitElement {
   }
 
   private static _ensureBaseStyles(root: Document | ShadowRoot): void {
-    if (RCPopover._styledRoots.has(root)) {
-      return;
-    }
-
-    RCPopover._styledRoots.add(root);
-
-    const style = (root instanceof Document ? root : root.ownerDocument).createElement('style');
-
-    style.setAttribute('data-rc-light-dom-base', 'rc-popover');
-    style.textContent = LIGHT_DOM_CSS;
-
-    if (root instanceof Document) {
-      root.head.append(style);
-    } else {
-      root.append(style);
-    }
+    ensureLightDomBaseStyles(root);
   }
 
   private _onSlotChange = (): void => this._queueSlotSync();
@@ -520,7 +523,7 @@ export class RCPopover extends LitElement {
   };
 
   private _onFocusIn = (event: FocusEvent): void => {
-    if (!this.openOnFocus || !this._inside(event)) {
+    if (this._refocusingTrigger || !this.openOnFocus || !this._inside(event)) {
       return;
     }
 
@@ -529,7 +532,7 @@ export class RCPopover extends LitElement {
   };
 
   private _onFocusOut = (event: FocusEvent): void => {
-    if (!this.openOnFocus || !this._inside(event)) {
+    if (this._refocusingTrigger || !this.openOnFocus || !this._inside(event)) {
       return;
     }
 
@@ -568,10 +571,48 @@ export class RCPopover extends LitElement {
   };
 
   private _onDocumentKeyDown = (event: KeyboardEvent): void => {
-    if (!this.open || event.key !== 'Escape') {
+    if (this.open && event.key === 'Escape') {
+      this._dismiss();
+    }
+  };
+
+  /**
+   * Closes for Android Back. A screen reader user can press it while reading the panel, which
+   * either leaves focus on the trigger or, once TalkBack reaches plain text, clears it. Focus
+   * moves to the trigger so the reader follows, instead of losing its place.
+   */
+  private _handleCloseRequest(): void {
+    const $trigger = this._$trigger;
+    const { activeElement, body } = this.ownerDocument;
+    const nothingFocused = !activeElement || activeElement === body;
+    const triggerFocused = $trigger?.matches(':focus');
+
+    this._dismiss();
+
+    if (!$trigger || this.open || !(nothingFocused || triggerFocused)) {
       return;
     }
 
+    // The focus events must not open a panel that opens on focus.
+    this._refocusingTrigger = true;
+
+    if (nothingFocused) {
+      $trigger.focus({ preventScroll: true });
+      this._refocusingTrigger = false;
+
+      return;
+    }
+
+    refocusForReader($trigger, {
+      allowed: () => this.isConnected && !this.open,
+      settled: () => {
+        this._refocusingTrigger = false;
+      },
+    });
+  }
+
+  /** Closes for Escape or a close request, and returns focus from the panel to the trigger. */
+  private _dismiss(): void {
     this._pinnedByClick = false;
     this._dismissedUntilLeave = true;
     this._requestOpen(false);
@@ -579,7 +620,7 @@ export class RCPopover extends LitElement {
     if (this._$content?.contains(this.ownerDocument.activeElement)) {
       this._$trigger?.focus();
     }
-  };
+  }
 }
 
 export default RCPopover;

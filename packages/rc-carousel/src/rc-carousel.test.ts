@@ -6,6 +6,7 @@ import { logicalRect, registerMessages, resolveFlow, setScrollOffset } from '@rc
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
 import { FLOW_FIXTURES, flowLabel, inFlow } from '../../../test-helpers/flow.js';
 import { unexpectedOverflow } from '../../../test-helpers/rendered-ui.js';
+import { expectIconBoxContract } from '../../../test-helpers/icon-slot.js';
 import './define.js';
 import type { RCCarousel } from './rc-carousel.js';
 import type { RCCarouselChangeDetail } from './rc-carousel.js';
@@ -62,6 +63,56 @@ function threeItems({ mouseDragging = false } = {}) {
       <rc-carousel-item data-testid="item-2">Three</rc-carousel-item>
     </rc-carousel>
   `;
+}
+
+for (const flow of FLOW_FIXTURES) {
+  test(`wraps pagination dots with separate 24px targets in ${flowLabel(flow)}`, async () => {
+    const screen = render(
+      inFlow(
+        html`
+          <rc-carousel
+            data-testid="carousel"
+            aria-label="Slides"
+            pagination
+            style="inline-size: 320px; block-size: 120px"
+          >
+            ${Array.from(
+              { length: 15 },
+              (_, index) => html`<rc-carousel-item>${index + 1}</rc-carousel-item>`,
+            )}
+          </rc-carousel>
+        `,
+        flow,
+      ),
+    );
+    const $carousel = screen.getByTestId('carousel').element() as RCCarousel;
+
+    await settle($carousel);
+
+    const $root = $carousel.shadowRoot!;
+    const $dots = $root.querySelectorAll<HTMLButtonElement>('[data-pagination-item]');
+    const rows = new Set<number>();
+
+    expect($dots).toHaveLength(15);
+
+    for (const $dot of $dots) {
+      const rect = $dot.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+
+      rows.add(flow.writingMode === 'horizontal-tb' ? y : x);
+      expect(rect.width).toBe(8);
+      expect(rect.height).toBe(8);
+
+      for (const dx of [-11, 11]) {
+        for (const dy of [-11, 11]) {
+          expect($root.elementFromPoint(x + dx, y + dy)).toBe($dot);
+        }
+      }
+    }
+
+    expect(rows.size).toBe(2);
+  });
 }
 
 test('renders with APG carousel roles and preserves the authored label', async () => {
@@ -200,11 +251,11 @@ test('a controlled activeIndex overrides uncontrolled state and does not self-ad
   const items = Array.from(carousel.querySelectorAll('rc-carousel-item'));
 
   expect(items[0]?.hasAttribute('aria-hidden')).toBe(false);
-  expect(items[1]?.hasAttribute('aria-hidden')).toBe(true);
+  expect(items[1]?.getAttribute('aria-hidden')).toBe('true');
 
   carousel.activeIndex = 2;
   await settle(carousel);
-  expect(items[0]?.hasAttribute('aria-hidden')).toBe(true);
+  expect(items[0]?.getAttribute('aria-hidden')).toBe('true');
   expect(items[2]?.hasAttribute('aria-hidden')).toBe(false);
 
   carousel.activeIndex = 0;
@@ -305,6 +356,35 @@ test('navigation buttons step with a button trigger and use aria-disabled (not d
   expect(changed.mock.calls[1]?.[0]?.detail).toEqual({ index: 0, trigger: 'button' });
 });
 
+test('navigation icons sit at the center of their buttons', async () => {
+  // WebKit snaps the translated button to half pixels, so allow 0.5px.
+  const screen = render(html`
+    <rc-carousel data-testid="carousel" aria-label="Test carousel" navigation>
+      <rc-carousel-item>One</rc-carousel-item>
+      <rc-carousel-item>Two</rc-carousel-item>
+    </rc-carousel>
+  `);
+  const carousel = (await screen.getByTestId('carousel').element()) as RCCarousel;
+
+  await settle(carousel);
+
+  for (const part of ['previous', 'next']) {
+    const button = carousel.renderRoot.querySelector<HTMLButtonElement>(
+      `[part~="navigation-button-${part}"]`,
+    )!;
+    const buttonBox = button.getBoundingClientRect();
+    const iconBox = button.querySelector('svg')!.getBoundingClientRect();
+
+    expect(
+      Math.abs(iconBox.top + iconBox.height / 2 - (buttonBox.top + buttonBox.height / 2)),
+    ).toBeLessThanOrEqual(0.5);
+
+    expect(
+      Math.abs(iconBox.left + iconBox.width / 2 - (buttonBox.left + buttonBox.width / 2)),
+    ).toBeLessThanOrEqual(0.5);
+  }
+});
+
 test('loop wraps navigation seamlessly instead of clamping at the ends', async () => {
   const screen = render(html`
     <rc-carousel data-testid="carousel" aria-label="Test carousel" navigation loop>
@@ -347,7 +427,7 @@ test('loop clones the lead/trail slides but excludes them from the real item cou
 
   await settle(carousel);
 
-  const clones = carousel.querySelectorAll('[data-clone]');
+  const clones = carousel.querySelectorAll('[data-rc-clone]');
 
   expect(clones).toHaveLength(2);
 
@@ -359,7 +439,7 @@ test('loop clones the lead/trail slides but excludes them from the real item cou
   // real item and its clone share one — query the light DOM directly
   // (excluding clones) rather than through the ambiguous testid locator.
   const [first, second] = Array.from(
-    carousel.querySelectorAll<HTMLElement>('rc-carousel-item:not([data-clone])'),
+    carousel.querySelectorAll<HTMLElement>('rc-carousel-item:not([data-rc-clone])'),
   );
 
   expect(first?.getAttribute('aria-label')).toBe('1 of 2');
@@ -635,7 +715,7 @@ test('consumer slide sizing composes with loop clones', async () => {
     throw new Error('Expected the carousel track to render.');
   }
 
-  expect(carousel.querySelectorAll('[data-clone]')).toHaveLength(2);
+  expect(carousel.querySelectorAll('[data-rc-clone]')).toHaveLength(2);
   expect(getComputedStyle(track).gridAutoColumns).toBe('min(75%, 300px)');
 });
 
@@ -675,6 +755,192 @@ test('inherits slide sizing from a consumer container query', async () => {
   }
 
   expect(getComputedStyle(track).gridAutoColumns).toBe('100%');
+});
+
+test('derives the default slide size from one slide per view and a 4rem peek', async () => {
+  const screen = render(html`
+    <rc-carousel
+      data-testid="carousel"
+      aria-label="Test carousel"
+      style="inline-size: 20rem; block-size: 10rem"
+    >
+      <rc-carousel-item>One</rc-carousel-item>
+      <rc-carousel-item>Two</rc-carousel-item>
+    </rc-carousel>
+  `);
+  const carousel = (await screen.getByTestId('carousel').element()) as RCCarousel;
+
+  await settle(carousel);
+
+  const first = carousel.querySelector<HTMLElement>('rc-carousel-item');
+
+  expect(first?.getBoundingClientRect().width).toBeCloseTo(320 - 64, 0);
+  expect(carousel.matches(':state(static)')).toBe(false);
+});
+
+test('sizes whole slides and the peek from a consumer container query', async () => {
+  const screen = render(html`
+    <style>
+      .carousel-region {
+        container-type: inline-size;
+        inline-size: 30rem;
+      }
+
+      @container (min-width: 28rem) {
+        .carousel-region rc-carousel {
+          --rc-carousel-slides-per-view: 3;
+          --rc-carousel-peek: 0px;
+        }
+      }
+    </style>
+    <div class="carousel-region">
+      <rc-carousel
+        data-testid="carousel"
+        aria-label="Test carousel"
+        style="block-size: 10rem; --rc-carousel-gap: 12px"
+      >
+        <rc-carousel-item>One</rc-carousel-item>
+        <rc-carousel-item>Two</rc-carousel-item>
+        <rc-carousel-item>Three</rc-carousel-item>
+        <rc-carousel-item>Four</rc-carousel-item>
+      </rc-carousel>
+    </div>
+  `);
+  const carousel = (await screen.getByTestId('carousel').element()) as RCCarousel;
+
+  await settle(carousel);
+
+  const first = carousel.querySelector<HTMLElement>('rc-carousel-item');
+
+  // Three whole slides and two gaps fill the 480px track exactly.
+  expect(first?.getBoundingClientRect().width).toBeCloseTo((480 - 2 * 12) / 3, 0);
+  expect(carousel.matches(':state(static)')).toBe(false);
+
+  carousel.lastElementChild?.remove();
+
+  await vi.waitFor(() => {
+    expect(carousel.matches(':state(static)')).toBe(true);
+  });
+});
+
+test('fits one or two slides statically and enables the carousel on overflow', async () => {
+  const screen = render(html`
+    <rc-carousel
+      data-testid="carousel"
+      aria-label="Highlights"
+      navigation
+      pagination
+      loop
+      style="inline-size: 20rem; block-size: 10rem; --rc-carousel-slides-per-view: 2; --rc-carousel-peek: calc(48px + 8px)"
+    >
+      <rc-carousel-item>One</rc-carousel-item>
+    </rc-carousel>
+  `);
+  const carousel = (await screen.getByTestId('carousel').element()) as RCCarousel;
+  const track = carousel.renderRoot.querySelector<HTMLElement>('#track');
+
+  if (!track) {
+    throw new Error('Expected the carousel track to render.');
+  }
+
+  const changed = vi.fn<(event: CustomEvent<RCCarouselChangeDetail>) => void>();
+  const staticChanges: boolean[] = [];
+
+  carousel.addEventListener('rc-carousel-change', changed);
+
+  carousel.addEventListener('rc-carousel-static-change', (event) => {
+    staticChanges.push(event.detail.static);
+  });
+
+  await vi.waitFor(() => {
+    expect(track.classList.contains('static')).toBe(true);
+    expect(track.getAttribute('tabindex')).toBe('-1');
+    expect(carousel.matches(':state(static)')).toBe(true);
+  });
+
+  const first = carousel.querySelector<HTMLElement>('rc-carousel-item:not([data-rc-clone])');
+
+  if (!first) {
+    throw new Error('Expected the first real slide.');
+  }
+
+  expect(first.getBoundingClientRect().width).toBeCloseTo(track.getBoundingClientRect().width, 0);
+  expect(carousel.renderRoot.querySelector('#navigation')).toBeNull();
+  expect(carousel.renderRoot.querySelector('#pagination')).toBeNull();
+  expect(carousel.querySelector('[data-rc-clone]')).toBeNull();
+  expect(first.hasAttribute('inert')).toBe(false);
+
+  carousel.next();
+  carousel.goToIndex(1);
+  expect(changed).not.toHaveBeenCalled();
+
+  const second = document.createElement('rc-carousel-item');
+
+  second.textContent = 'Two';
+  carousel.append(second);
+
+  await vi.waitFor(() => {
+    expect(carousel.querySelectorAll('rc-carousel-item:not([data-rc-clone])')).toHaveLength(2);
+    expect(track.classList.contains('static')).toBe(true);
+
+    expect(second.getBoundingClientRect().width).toBeCloseTo(
+      first.getBoundingClientRect().width,
+      0,
+    );
+
+    expect(second.getBoundingClientRect().right).toBeCloseTo(
+      track.getBoundingClientRect().right,
+      0,
+    );
+  });
+
+  expect(first.hasAttribute('inert')).toBe(false);
+  expect(second.hasAttribute('inert')).toBe(false);
+  expect(carousel.querySelector('[data-rc-clone]')).toBeNull();
+
+  const third = document.createElement('rc-carousel-item');
+
+  third.textContent = 'Three';
+  carousel.append(third);
+
+  await vi.waitFor(() => {
+    expect(track.classList.contains('static')).toBe(false);
+    expect(carousel.matches(':state(static)')).toBe(false);
+    expect(track.getAttribute('tabindex')).toBe('0');
+    expect(carousel.renderRoot.querySelector('#navigation')).not.toBeNull();
+    expect(carousel.renderRoot.querySelectorAll('[data-pagination-item]')).toHaveLength(3);
+    expect(carousel.querySelectorAll('[data-rc-clone]')).toHaveLength(2);
+  });
+
+  expect(first.getBoundingClientRect().width).toBeCloseTo(128, 0);
+
+  const nextButton = carousel.renderRoot.querySelector<HTMLButtonElement>(
+    '[part~="navigation-button-next"]',
+  );
+
+  nextButton?.focus();
+  expect(carousel.shadowRoot?.activeElement).toBe(nextButton);
+
+  third.remove();
+
+  await vi.waitFor(() => {
+    expect(track.classList.contains('static')).toBe(true);
+    expect(carousel.querySelector('[data-rc-clone]')).toBeNull();
+    expect(carousel.renderRoot.querySelector('#pagination')).toBeNull();
+    expect(carousel.shadowRoot?.activeElement).toBe(track);
+  });
+
+  // An explicit slide size replaces the count-led size, and the fit follows it.
+  carousel.style.setProperty('--rc-carousel-slide-size', '100%');
+
+  await vi.waitFor(() => {
+    expect(track.classList.contains('static')).toBe(false);
+    expect(carousel.renderRoot.querySelectorAll('[data-pagination-item]')).toHaveLength(2);
+  });
+
+  // The listener attaches after the first measurement, which may already
+  // have entered static mode; every later transition is reported in order.
+  expect(staticChanges.slice(-3)).toEqual([false, true, false]);
 });
 
 test('has no unexpected overflow at rest or with navigation/pagination interactive', async () => {
@@ -959,5 +1225,15 @@ describe('localization', () => {
     expect(carousel.getAttribute('aria-roledescription')).toBe('gallery');
 
     wrapper.remove();
+  });
+});
+
+test('the previous-icon slot follows the icon box contract', async () => {
+  await expectIconBoxContract({
+    markup: (icon) =>
+      `<rc-carousel navigation aria-label="Slides" style="inline-size: 20rem; block-size: 8rem">${icon}<rc-carousel-item>One</rc-carousel-item><rc-carousel-item>Two</rc-carousel-item></rc-carousel>`,
+    box: (host) => host.shadowRoot!.querySelector("[part~='navigation-button-previous'] > span"),
+    slot: 'previous-icon',
+    sizeProperty: '--rc-carousel-navigation-icon-size',
   });
 });

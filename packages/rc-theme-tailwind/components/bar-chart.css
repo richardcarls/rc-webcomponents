@@ -1,0 +1,6 @@
+@layer rc-theme-tailwind.components {
+  /* The bridge maps the chart's neutral colors; bars keep the accent. */
+  :where(.rc-theme-tailwind, :host(.rc-theme-tailwind)) rc-bar-chart {
+    --rc-bar-chart-baseline-color: var(--tailwind-on-surface-muted, CanvasText);
+  }
+}

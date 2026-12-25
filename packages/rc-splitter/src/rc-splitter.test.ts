@@ -513,36 +513,6 @@ describe('RCSplitter', () => {
     });
   });
 
-  describe('interaction mode', () => {
-    test('switches from keyboard to pointer interaction mode', async () => {
-      const screen = render(html`
-        <rc-splitter data-testid="host" style="width: 400px; height: 300px;">
-          <div>Primary</div>
-          <div slot="secondary">Secondary</div>
-        </rc-splitter>
-      `);
-
-      const host = screen.getByTestId('host').element() as RCSplitter;
-
-      await host.updateComplete;
-
-      const separator = await waitForInit(host);
-
-      await focusSeparator(separator);
-      // Dispatch keyboard event directly on the separator
-      separator.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-
-      expect(separator.getAttribute('data-interaction-mode')).toBe('keyboard');
-
-      // Pointer interaction should clear it (keyInteraction listens for pointerdown)
-      separator.dispatchEvent(
-        new PointerEvent('pointerdown', { bubbles: true, cancelable: true, composed: true }),
-      );
-
-      expect(separator.hasAttribute('data-interaction-mode')).toBe(false);
-    });
-  });
-
   describe('pointer drag resizing - horizontal', () => {
     test('pointer drag changes value', async () => {
       const screen = render(html`
@@ -1510,8 +1480,23 @@ describe('localization', () => {
 
 type ChevronSide = 'left' | 'right' | 'up' | 'down';
 
-function chevronSide(host: RCSplitter): string | null | undefined {
-  return host.shadowRoot!.querySelector('#collapse-button svg')?.getAttribute('data-points');
+/** The side the collapse chevron's apex points to, read from its path geometry. */
+function chevronSide(host: RCSplitter): ChevronSide | undefined {
+  const d = host.shadowRoot!.querySelector('#collapse-button svg path')?.getAttribute('d');
+  const [x1, y1, apexX, apexY, x2, y2] = (d?.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+
+  if ([x1, y1, apexX, apexY, x2, y2].some((value) => value === undefined)) {
+    return undefined;
+  }
+
+  const midX = (x1! + x2!) / 2;
+  const midY = (y1! + y2!) / 2;
+
+  if (apexX !== midX) {
+    return apexX! < midX ? 'left' : 'right';
+  }
+
+  return apexY! < midY ? 'up' : 'down';
 }
 
 /** The physical side the primary pane is on, measured against the secondary pane. */
@@ -1599,4 +1584,23 @@ test('turns the collapse chevron when the direction changes at runtime', async (
 
   await vi.waitFor(() => expect(chevronSide(host)).toBe('right'));
   expect(primarySide(host)).toBe('right');
+});
+
+test('separator borders follow the shared keyline unless a side overrides it', async () => {
+  const screen = render(html`
+    <rc-splitter
+      style="--rc-splitter-keyline: 3px solid rgb(20, 30, 40); --rc-splitter-separator-border-inline-end: 1px solid"
+    >
+      <div>Primary</div>
+      <div slot="secondary">Secondary</div>
+    </rc-splitter>
+  `);
+  const $splitter = screen.container.querySelector('rc-splitter')!;
+
+  await $splitter.updateComplete;
+
+  const $separator = $splitter.shadowRoot!.querySelector('[part="separator"]')!;
+
+  expect(getComputedStyle($separator).borderInlineStartWidth).toBe('3px');
+  expect(getComputedStyle($separator).borderInlineEndWidth).toBe('1px');
 });

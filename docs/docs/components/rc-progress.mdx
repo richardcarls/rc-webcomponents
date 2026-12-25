@@ -1,17 +1,17 @@
 ---
 title: rc-progress
+description: 'Native <progress> enhancer with a formatted value display, a styleable track and fill, and an indeterminate state.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { ProgressDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-progress
 
-Native `<progress>` enhancer with a formatted value display, a restylable track/fill, and a
-built-in fix for the indeterminate/undefined-binding footgun.
+Native `<progress>` enhancer with a formatted value display, a styleable track and fill, and
+an indeterminate state.
 
 <AtAGlance
   packageName="@rcarls/rc-progress"
@@ -27,48 +27,39 @@ built-in fix for the indeterminate/undefined-binding footgun.
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
+<Install tag="rc-progress" />
 
-```sh
-npm install @rcarls/rc-webcomponents
-```
+## Usage
 
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
+Wrap a native `<progress>`, and name it with a `<label for>` or `aria-label`; the component
+renders no label of its own. Both forms work before JavaScript loads.
 
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-progress/define';
+```html
+<label for="sync">Sync</label>
+<rc-progress>
+  <progress id="sync" max="100" value="40"></progress>
+</rc-progress>
 ```
 
 ## Live demo
 
 <ProgressDemo />
 
-## Determinate vs. indeterminate
+## Accessibility
 
-Binding `undefined` to a live `<progress>.value` throws. Toggle the `indeterminate`
-attribute instead: the component removes and restores the native element's `value`
-attribute for you, so you never have to reach for that binding yourself.
+The native `<progress>` keeps its `progressbar` role and value, so assistive technology reads the
+same progress before and after upgrade. The component forwards `value-text` to `aria-valuetext`
+and `orientation="vertical"` to `aria-orientation`. Its track, fill, and formatted value display
+are decorative. The bar takes no focus and has no keyboard interaction.
 
-## Doing one job
+## Indeterminate progress
 
-`rc-progress` does not render a dialog, own any phase state, or assume anything about
-where it's placed. It composes cleanly with `rc-dialog`, a card, or an inline status
-row: bring your own chrome, and let `rc-progress` handle the bar.
+Set `indeterminate` to remove the native element's `value` attribute. Removing
+`indeterminate` restores the determinate value.
 
 ## Theming
 
-The default demo mode shows the component without a package theme. Use the shared
-preview controls on this page to compare inherited, light, and dark color schemes or
-to apply the optional Material theme only inside the demo frames.
+Style the filled portion with `::part(fill)`.
 
 ## API
 

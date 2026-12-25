@@ -31,6 +31,29 @@ test('keeps consumer-authored links and slot content connected', async () => {
   expect((await screen.getByTestId('footer').element()).isConnected).toBe(true);
 });
 
+test('keeps its stacked links below a page header at the same z-index', async () => {
+  const screen = render(html`
+    <header
+      data-testid="header"
+      style="position: relative; z-index: 1; block-size: 3rem; background: Canvas"
+    ></header>
+    <rc-navigation-rail data-testid="host" style="margin-block-start: -3rem">
+      <a href="/recipes" data-testid="recipes">Recipes</a>
+    </rc-navigation-rail>
+  `);
+  const host = (await screen.getByTestId('host').element()) as RCNavigationRail;
+  const header = await screen.getByTestId('header').element();
+  const recipes = await screen.getByTestId('recipes').element();
+
+  await host.updateComplete;
+
+  const rect = recipes.getBoundingClientRect();
+  const x = rect.left + rect.width / 2;
+  const y = Math.min(rect.top + rect.height / 2, header.getBoundingClientRect().bottom - 1);
+
+  expect(document.elementFromPoint(x, y)).toBe(header);
+});
+
 test('hides empty optional regions', async () => {
   const screen = render(html`
     <rc-navigation-rail data-testid="host">
@@ -111,7 +134,7 @@ test('positions the indicator on the aria-current link target', async () => {
     <rc-navigation-rail data-testid="host">
       <a href="/recipes" aria-current="page">
         <span
-          data-rc-navigation-icon
+          data-rc-icon
           style="display: inline-block; inline-size: 56px; block-size: 32px;"
           >R</span
         >
@@ -164,7 +187,7 @@ test('updates the indicator when active target geometry changes', async () => {
     <rc-navigation-rail data-testid="host">
       <a href="/recipes" aria-current="page">
         <span
-          data-rc-navigation-icon
+          data-rc-icon
           data-testid="target"
           style="display: inline-block; inline-size: 56px; block-size: 32px;"
           >R</span
@@ -232,8 +255,8 @@ test('slotted native toggle stays connected and reflects expanded state', async 
   const screen = render(html`
     <rc-navigation-rail data-testid="host" @rc-navigation-rail-toggle=${toggleSpy}>
       <button slot="toggle" data-testid="toggle" type="button" aria-label="Toggle navigation">
-        <span data-rc-navigation-expand-icon>Menu</span>
-        <span data-rc-navigation-collapse-icon>Close</span>
+        <span data-rc-icon>Menu</span>
+        <span data-rc-icon="selected">Close</span>
       </button>
       <a href="/recipes">Recipes</a>
     </rc-navigation-rail>
@@ -246,11 +269,11 @@ test('slotted native toggle stays connected and reflects expanded state', async 
   expect($button.isConnected).toBe(true);
   expect($button.getAttribute('aria-expanded')).toBe('false');
 
-  expect($button.querySelector<HTMLElement>('[data-rc-navigation-expand-icon]')?.hidden).toBe(
+  expect($button.querySelector<HTMLElement>('[data-rc-icon]:not([data-rc-icon="selected"])')?.hidden).toBe(
     false,
   );
 
-  expect($button.querySelector<HTMLElement>('[data-rc-navigation-collapse-icon]')?.hidden).toBe(
+  expect($button.querySelector<HTMLElement>('[data-rc-icon="selected"]')?.hidden).toBe(
     true,
   );
 
@@ -260,9 +283,9 @@ test('slotted native toggle stays connected and reflects expanded state', async 
 
   expect(host.expanded).toBe(true);
   expect($button.getAttribute('aria-expanded')).toBe('true');
-  expect($button.querySelector<HTMLElement>('[data-rc-navigation-expand-icon]')?.hidden).toBe(true);
+  expect($button.querySelector<HTMLElement>('[data-rc-icon]:not([data-rc-icon="selected"])')?.hidden).toBe(true);
 
-  expect($button.querySelector<HTMLElement>('[data-rc-navigation-collapse-icon]')?.hidden).toBe(
+  expect($button.querySelector<HTMLElement>('[data-rc-icon="selected"]')?.hidden).toBe(
     false,
   );
 

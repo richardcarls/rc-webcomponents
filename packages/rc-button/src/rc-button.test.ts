@@ -159,8 +159,8 @@ test('warns instead of moving misplaced icon and label markers', async () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const screen = render(html`
     <rc-button data-testid="host">
-      <span data-rc-button-icon aria-hidden="true">+</span>
-      <span data-rc-button-label>Save</span>
+      <span data-rc-icon aria-hidden="true">+</span>
+      <span data-rc-label>Save</span>
     </rc-button>
   `);
   const host = (await screen.getByTestId('host').element()) as RCButton;
@@ -373,9 +373,9 @@ test('reflects icon and label presence from immediate button children', async ()
   const screen = render(html`
     <rc-button data-testid="host">
       <button type="button">
-        <span data-rc-button-icon aria-hidden="true">+</span>
-        <span data-rc-button-selected-icon aria-hidden="true">✓</span>
-        <span data-rc-button-label>Save</span>
+        <span data-rc-icon aria-hidden="true">+</span>
+        <span data-rc-icon="selected" aria-hidden="true">✓</span>
+        <span data-rc-label>Save</span>
       </button>
     </rc-button>
   `);
@@ -446,7 +446,7 @@ test('excludes data-rc-button-progress content from label detection', async () =
   const screen = render(html`
     <rc-button data-testid="host">
       <button type="button">
-        <span data-rc-button-icon aria-hidden="true">+</span>
+        <span data-rc-icon aria-hidden="true">+</span>
         <span data-rc-button-progress aria-hidden="true">Saving…</span>
       </button>
     </rc-button>
@@ -466,7 +466,7 @@ test('keeps a 32px visible icon-only button inside a clickable 48px target', asy
       style="--rc-button-block-size: 32px; --rc-button-icon-size: 32px;"
     >
       <button type="button">
-        <span data-rc-button-icon aria-hidden="true">+</span>
+        <span data-rc-icon aria-hidden="true">+</span>
       </button>
     </rc-button>
   `);
@@ -499,7 +499,7 @@ test('does not grow a visible icon-only button that already meets the touch targ
       style="--rc-button-block-size: 56px; --rc-button-icon-size: 56px;"
     >
       <button type="button">
-        <span data-rc-button-icon aria-hidden="true">+</span>
+        <span data-rc-icon aria-hidden="true">+</span>
       </button>
     </rc-button>
   `);
@@ -518,7 +518,7 @@ test('touch-target-overlap-inline-* defaults to 0px: no margin added', async () 
       style="--rc-button-block-size: 32px; --rc-button-icon-size: 32px;"
     >
       <button type="button">
-        <span data-rc-button-icon aria-hidden="true">+</span>
+        <span data-rc-icon aria-hidden="true">+</span>
       </button>
     </rc-button>
   `);
@@ -544,7 +544,7 @@ test('--rc-button-touch-target-overlap-inline-end shifts a 32px icon-only button
         "
       >
         <button type="button">
-          <span data-rc-button-icon aria-hidden="true">+</span>
+          <span data-rc-icon aria-hidden="true">+</span>
         </button>
       </rc-button>
     </div>
@@ -590,7 +590,7 @@ test('--rc-button-touch-target-overlap-inline-start mirrors the same behavior on
         "
       >
         <button type="button">
-          <span data-rc-button-icon aria-hidden="true">+</span>
+          <span data-rc-icon aria-hidden="true">+</span>
         </button>
       </rc-button>
     </div>
@@ -621,7 +621,7 @@ test('both touch-target-overlap-inline-* properties apply independently', async 
       "
     >
       <button type="button">
-        <span data-rc-button-icon aria-hidden="true">+</span>
+        <span data-rc-icon aria-hidden="true">+</span>
       </button>
     </rc-button>
   `);
@@ -645,7 +645,7 @@ test('touch-target-overlap-inline-end has no automated accessibility violations'
         "
       >
         <button type="button" aria-label="More actions">
-          <span data-rc-button-icon aria-hidden="true">+</span>
+          <span data-rc-icon aria-hidden="true">+</span>
         </button>
       </rc-button>
     </div>
@@ -665,9 +665,9 @@ test('selected icon switching follows controlled state and native button clicks'
     </style>
     <rc-button data-testid="host">
       <button type="button">
-        <span class="icon-font" data-rc-button-icon aria-hidden="true">♡</span>
-        <span class="icon-font" data-rc-button-selected-icon aria-hidden="true">♥</span>
-        <span data-rc-button-label>Save</span>
+        <span class="icon-font" data-rc-icon aria-hidden="true">♡</span>
+        <span class="icon-font" data-rc-icon="selected" aria-hidden="true">♥</span>
+        <span data-rc-label>Save</span>
       </button>
     </rc-button>
   `);
@@ -675,8 +675,8 @@ test('selected icon switching follows controlled state and native button clicks'
 
   await flushButton(host);
 
-  const icon = host.querySelector<HTMLElement>('[data-rc-button-icon]')!;
-  const selectedIcon = host.querySelector<HTMLElement>('[data-rc-button-selected-icon]')!;
+  const icon = host.querySelector<HTMLElement>('[data-rc-icon]')!;
+  const selectedIcon = host.querySelector<HTMLElement>('[data-rc-icon="selected"]')!;
 
   expect(getComputedStyle(icon).display).not.toBe('none');
   expect(getComputedStyle(selectedIcon).display).toBe('none');
@@ -707,9 +707,9 @@ test('toggle buttons manage aria-pressed and uncontrolled selected state', async
   const screen = render(html`
     <rc-button data-testid="host" toggle>
       <button type="button">
-        <span data-rc-button-icon aria-hidden="true">♡</span>
-        <span data-rc-button-selected-icon aria-hidden="true">♥</span>
-        <span data-rc-button-label>Save recipe</span>
+        <span data-rc-icon aria-hidden="true">♡</span>
+        <span data-rc-icon="selected" aria-hidden="true">♥</span>
+        <span data-rc-label>Save recipe</span>
       </button>
     </rc-button>
   `);
@@ -875,7 +875,7 @@ test('updates child classification after mutations', async () => {
   const screen = render(html`
     <rc-button data-testid="host">
       <button type="button" aria-label="Create">
-        <span data-rc-button-icon aria-hidden="true">+</span>
+        <span data-rc-icon aria-hidden="true">+</span>
       </button>
     </rc-button>
   `);
@@ -886,7 +886,7 @@ test('updates child classification after mutations', async () => {
 
   const label = document.createElement('span');
 
-  label.setAttribute('data-rc-button-label', '');
+  label.setAttribute('data-rc-label', '');
   label.textContent = 'Create';
   host.querySelector('button')!.append(label);
 
@@ -1028,8 +1028,8 @@ test('has no automated accessibility violations', async () => {
   const screen = render(html`
     <rc-button data-testid="host">
       <button type="button">
-        <span data-rc-button-icon aria-hidden="true">+</span>
-        <span data-rc-button-label>Save</span>
+        <span data-rc-icon aria-hidden="true">+</span>
+        <span data-rc-label>Save</span>
       </button>
     </rc-button>
   `);
@@ -1043,9 +1043,9 @@ test('selected toggle state has no automated accessibility violations', async ()
   const screen = render(html`
     <rc-button data-testid="host" toggle default-selected>
       <button type="button">
-        <span data-rc-button-icon aria-hidden="true">♡</span>
-        <span data-rc-button-selected-icon aria-hidden="true">♥</span>
-        <span data-rc-button-label>Save recipe</span>
+        <span data-rc-icon aria-hidden="true">♡</span>
+        <span data-rc-icon="selected" aria-hidden="true">♥</span>
+        <span data-rc-label>Save recipe</span>
       </button>
     </rc-button>
   `);
@@ -1054,4 +1054,73 @@ test('selected toggle state has no automated accessibility violations', async ()
   await flushButton(host);
   expect(host.querySelector('button')?.getAttribute('aria-pressed')).toBe('true');
   await expectNoA11yViolations(host);
+});
+
+test('shows a pointer over an enabled button and the default cursor when disabled', async () => {
+  const screen = render(html`
+    <rc-button data-testid="enabled"><button type="button">Save</button></rc-button>
+    <rc-button data-testid="disabled" disabled><button type="button">Save</button></rc-button>
+    <rc-button data-testid="pending" pending><button type="button">Save</button></rc-button>
+  `);
+
+  const cursor = async (id: string) => {
+    const host = (await screen.getByTestId(id).element()) as RCButton;
+
+    await flushButton(host);
+
+    return getComputedStyle(host.querySelector('button')!).cursor;
+  };
+
+  expect(await cursor('enabled')).toBe('pointer');
+  expect(await cursor('disabled')).toBe('default');
+  expect(await cursor('pending')).toBe('default');
+});
+
+test('warns once when an unmarked icon-font ligature reads as a label', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const screen = render(html`
+    <rc-button data-testid="ligature">
+      <button type="button" aria-label="Back">
+        <span class="material-symbols-outlined">arrow_back</span>
+      </button>
+    </rc-button>
+    <rc-button data-testid="emoji">
+      <button type="button" aria-label="Back"><span>⬅️</span></button>
+    </rc-button>
+    <rc-button data-testid="marked">
+      <button type="button" aria-label="Back"><span data-rc-icon>arrow_back</span></button>
+    </rc-button>
+    <rc-button data-testid="text">
+      <button type="button" aria-label="Save the draft">Save</button>
+    </rc-button>
+    <rc-button data-testid="lowercase-text">
+      <button type="button" aria-label="Save the draft"><span>save</span></button>
+    </rc-button>
+    <span id="confirmation-label">Confirm</span>
+    <rc-button data-testid="short-text">
+      <button type="button" aria-labelledby="confirmation-label"><span>OK</span></button>
+    </rc-button>
+  `);
+  const ligature = (await screen.getByTestId('ligature').element()) as RCButton;
+  const emoji = (await screen.getByTestId('emoji').element()) as RCButton;
+
+  await flushButton(ligature);
+  await flushButton(emoji);
+  await flushButton((await screen.getByTestId('marked').element()) as RCButton);
+  await flushButton((await screen.getByTestId('text').element()) as RCButton);
+  await flushButton((await screen.getByTestId('lowercase-text').element()) as RCButton);
+  await flushButton((await screen.getByTestId('short-text').element()) as RCButton);
+
+  const message = (text: string) =>
+    `[rc-button] "${text}" looks like a text-backed icon (an icon font or emoji). Mark its element with data-rc-icon so the button sizes it as an icon instead of a label.`;
+
+  expect(warn).toHaveBeenCalledWith(message('arrow_back'), ligature);
+  expect(warn).toHaveBeenCalledWith(message('⬅️'), emoji);
+  expect(warn).toHaveBeenCalledTimes(2);
+
+  ligature.querySelector('span')!.textContent = 'arrow_forward';
+  await flushButton(ligature);
+  expect(warn).toHaveBeenCalledTimes(2);
+
+  warn.mockRestore();
 });

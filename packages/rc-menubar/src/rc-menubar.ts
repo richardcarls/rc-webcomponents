@@ -1,4 +1,4 @@
-import { LitElement, html } from 'lit';
+import { LitElement, html, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 
 import {
@@ -8,6 +8,8 @@ import {
   renderedOrientation,
   resolveFlow,
   type KeyboardNavigationAction,
+  includeDefaults,
+  MorphRecoveryController,
 } from '@rcarls/rc-common';
 import type { RCMenuButton, RCMenuButtonToggleEvent } from '@rcarls/rc-menu-button';
 
@@ -37,7 +39,7 @@ export const DEFAULT_MENUBAR_MESSAGES: Readonly<RCMenubarMessages> = Object.free
 });
 
 declare module '@rcarls/rc-common' {
-  interface RcMessageCatalog {
+  interface RCMessageCatalog {
     'rc-menubar': RCMenubarMessages;
   }
 }
@@ -90,6 +92,11 @@ declare module '@rcarls/rc-common' {
  * @cssprop [--rc-menubar-item-open-border-color=transparent] - Child trigger border color when its menu is open
  */
 export class RCMenubar extends LitElement {
+  /** Writes the element's attributes again after a DOM morph removes them. */
+  protected readonly _morphRecovery = new MorphRecoveryController(this, {
+    attributes: ['orientation'],
+  });
+
   static styles = [menubarStyles];
 
   /** Built-in text overrides; unset keys fall back to registered text, then English. */
@@ -110,7 +117,7 @@ export class RCMenubar extends LitElement {
   label: string | undefined;
 
   /** Orientation of the menubar, controls which arrow keys move between items. */
-  @property({ type: String, reflect: true })
+  @property({ type: String, reflect: true, useDefault: true })
   orientation: 'horizontal' | 'vertical' = 'horizontal';
 
   /** Weak reference to the currently open child `rc-menu-button`. */
@@ -127,25 +134,20 @@ export class RCMenubar extends LitElement {
   /** Bound keydown handler, held for `removeEventListener` pairing. */
   protected _boundHandleKeydown = this._handleKeydown.bind(this);
 
-  /** Bound click handler, held for `removeEventListener` pairing. */
-  protected _boundHandleClick = this._handleClick.bind(this);
-
-  /** Syncs host ARIA attributes and registers keyboard and click handlers. */
+  /** Syncs host ARIA attributes and registers the keyboard handler. */
   override connectedCallback() {
     super.connectedCallback();
 
     this._syncHostAria();
 
     this.addEventListener('keydown', this._boundHandleKeydown);
-    this.addEventListener('click', this._boundHandleClick);
   }
 
-  /** Removes keyboard and click handlers. */
+  /** Removes the keyboard handler. */
   override disconnectedCallback() {
     super.disconnectedCallback();
 
     this.removeEventListener('keydown', this._boundHandleKeydown);
-    this.removeEventListener('click', this._boundHandleClick);
   }
 
   /** Keeps the exposed aria-orientation on the orientation actually rendered. */
@@ -156,6 +158,10 @@ export class RCMenubar extends LitElement {
    * through the flow controller rather than a property, and child orientation
    * when `orientation` changes.
    */
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    includeDefaults(this, changed);
+  }
+
   protected override updated(changedProperties: Map<PropertyKey, unknown>) {
     super.updated(changedProperties);
 
@@ -442,8 +448,6 @@ export class RCMenubar extends LitElement {
       action = 'end';
     } else if (key === 'Escape') {
       action = 'escape';
-    } else if (key === 'Tab') {
-      this.setAttribute('data-interaction-mode', 'keyboard');
     }
 
     if (!action) {
@@ -451,15 +455,9 @@ export class RCMenubar extends LitElement {
     }
 
     this._handleNavigate(action);
-    this.setAttribute('data-interaction-mode', 'keyboard');
 
     e.stopPropagation();
     e.preventDefault();
-  }
-
-  /** Clears keyboard interaction mode on pointer click. */
-  protected _handleClick(): void {
-    this.removeAttribute('data-interaction-mode');
   }
 
   protected override render() {

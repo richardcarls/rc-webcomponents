@@ -12,11 +12,11 @@ export const appBarStyles = css`
     --rc-app-bar-collapse-progress: 0;
     --_rc-app-bar-edge-size: 0px;
     --_rc-app-bar-expanded-opacity: 1;
-    --_rc-app-bar-expanded-size: 0px;
+    --_rc-app-bar-expanded-size: auto;
     transition: translate var(--rc-app-bar-transition-duration, 200ms) ease;
   }
 
-  :host([data-hidden]) {
+  :host(:state(hidden)) {
     translate: 0 -100%;
   }
 
@@ -58,6 +58,20 @@ export const appBarStyles = css`
     min-inline-size: 0;
   }
 
+  /*
+   * The expanded title row comes later in the tree and slides up into the
+   * compact row while it collapses; it must pass under the actions, not paint
+   * over them and take their taps. Grid items stack with z-index without being
+   * positioned, and the isolated root keeps that order inside the bar.
+   */
+  :host([variant='expanded']) [part='root'] {
+    isolation: isolate;
+  }
+
+  :host([variant='expanded']) :is([part='leading'], [part='center'], [part='trailing']) {
+    z-index: 1;
+  }
+
   #leading {
     grid-column: 1;
     grid-row: 1;
@@ -81,12 +95,12 @@ export const appBarStyles = css`
 
   /* Compact-row title: all non-expanded states and the collapsed endpoint. */
   :host(:not([variant='expanded'])) #title ::slotted(*),
-  :host([variant='expanded'][data-collapsed]) #title ::slotted(*) {
+  :host([variant='expanded']:state(collapsed)) #title ::slotted(*) {
     font-size: var(--rc-app-bar-title-font-size, inherit);
   }
 
   /* Expanded-row title: only while uncollapsed. */
-  :host([variant='expanded']:not([data-collapsed])) #title ::slotted(*) {
+  :host([variant='expanded']:not(:state(collapsed))) #title ::slotted(*) {
     font-size: var(--rc-app-bar-expanded-title-font-size, inherit);
   }
 
@@ -126,13 +140,13 @@ export const appBarStyles = css`
     pointer-events: none;
   }
 
-  :host([variant='expanded']:not([data-collapsed])) #root {
+  :host([variant='expanded']:not(:state(collapsed))) #root {
     grid-template-rows:
       minmax(var(--rc-app-bar-compact-min-height, 3rem), auto)
       var(--_rc-app-bar-expanded-size);
   }
 
-  :host([variant='expanded']:not([data-collapsed])) #title {
+  :host([variant='expanded']:not(:state(collapsed))) #title {
     grid-column: 1 / -1;
     grid-row: 2;
     align-self: start;
@@ -141,7 +155,7 @@ export const appBarStyles = css`
     opacity: var(--_rc-app-bar-expanded-opacity);
   }
 
-  :host([variant='expanded'][data-collapsed]) #title {
+  :host([variant='expanded']:state(collapsed)) #title {
     animation: rc-app-bar-title-in var(--rc-app-bar-transition-duration, 200ms) ease;
   }
 
@@ -154,7 +168,7 @@ export const appBarStyles = css`
     border-block-end: 1px solid transparent;
   }
 
-  :host([data-scrolled]) #scroll-shadow {
+  :host(:state(scrolled)) #scroll-shadow {
     border-block-end: var(--rc-app-bar-scroll-divider, 1px solid GrayText);
   }
 
@@ -176,7 +190,7 @@ export const appBarStyles = css`
       transition-duration: 0s;
     }
 
-    :host([variant='expanded'][data-collapsed]) #title {
+    :host([variant='expanded']:state(collapsed)) #title {
       animation-duration: 70ms;
     }
   }

@@ -1,14 +1,14 @@
 ---
 title: rc-carousel
+description: 'WAI-ARIA APG carousel pattern built on native CSS scroll-snap and consumer-controlled slide sizing.'
 ---
 
 <!-- markdownlint-disable MD033 -->
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { CarouselDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-carousel
 
@@ -34,28 +34,9 @@ remains directly available to assistive technology.
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
+<Install tag="rc-carousel" />
 
-```sh
-npm install @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
-
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-carousel/define';
-```
-
-## Markup
+## Usage
 
 ```html
 <rc-carousel navigation pagination loop aria-label="Recipe photos">
@@ -75,12 +56,13 @@ line height, too short for them not to overhang.
 
 ## Active slide
 
-`active-index`/`default-active-index` follow this monorepo's controlled/
-uncontrolled property convention. Host writes and calls to `next()`,
-`previous()`, and `goToIndex(index, instant?)` are silent in controlled
-usage. Settling reports the new index back through `rc-carousel-change`
-(`detail: { index, trigger }`, `trigger` one of `'api' | 'button' |
-'keyboard' | 'swipe'`) and the consumer feeds it back in.
+Set `default-active-index` to choose the starting slide and let the carousel manage
+the active index. Assigning `activeIndex` is silent. A navigation command that requests
+a different slide emits `rc-carousel-change` with `{ index, trigger }`. In controlled
+mode, assign the reported index to accept the request. A command at a boundary with
+looping disabled leaves the index unchanged and emits no event.
+
+The trigger is `'api'`, `'button'`, `'keyboard'`, or `'swipe'`.
 
 ```html
 <rc-carousel id="photos" active-index="0">
@@ -105,8 +87,9 @@ its own active slide from there.
 `navigation` renders previous/next buttons; `pagination` renders an APG
 "grouped" slide-picker (a `role="group"` of plain buttons with
 `aria-current`, not `role="tablist"`; see [Accessibility](#accessibility)).
-Both step through `next()`/`previous()`/`goToIndex()` under the hood and
-report `trigger: 'button'`.
+Both report `trigger: 'button'`.
+Pagination dots wrap onto centered rows when space is limited. Each dot has a
+24px hit area by default, adjustable with `--rc-carousel-pagination-target-size`.
 
 Arrow keys move focus-independent of a rendered picker: with focus on the
 track, ArrowLeft/ArrowRight (RTL-aware) step one slide and Home/End jump to
@@ -114,18 +97,33 @@ the first/last, reporting `trigger: 'keyboard'`.
 
 ## Loop
 
-`loop` wraps past the first/last slide back to the other end, seamlessly; it is
-not a discontinuous index jump. It clones the lead and trail slides
-(Shoelace's proven technique) and instantly re-anchors to the real slide
-once a clone settles into view, so the wrap is invisible. Without `loop`,
+`loop` lets people move directly from the last slide to the first and back. Without `loop`,
 navigation buttons show `aria-disabled="true"` at the boundary instead of
 being removed from the tab sequence; see [Accessibility](#accessibility).
 
 ## Slide sizing
 
-The default `--rc-carousel-slide-size: calc(100% - 4rem)` shows one large
-slide with a peek of the next. Set the token directly for a multi-browse or
-full-width layout:
+Slides are sized by count by default. `--rc-carousel-slides-per-view` whole
+slides (default `1`) share the track after `--rc-carousel-peek` (default
+`4rem`), the room left for the next slide including its gap:
+
+```text
+slide size = (100% - (slides-per-view - 1) * gap - peek) / slides-per-view
+```
+
+The defaults show one large slide with a peek of the next. Two whole slides
+and a 48px peek of the third:
+
+```css
+.promo-carousel {
+  --rc-carousel-slides-per-view: 2;
+  --rc-carousel-peek: calc(48px + var(--rc-carousel-gap));
+}
+```
+
+Set `--rc-carousel-peek: 0px` to show whole slides only. For a layout led by
+card width rather than count, set `--rc-carousel-slide-size` instead; it
+replaces the derived size:
 
 ```css
 .recipe-carousel {
@@ -133,8 +131,19 @@ full-width layout:
 }
 ```
 
-Because the token is pure track geometry, a consumer container query can adapt
-it without changing carousel state, keyboard behavior, or accessibility:
+The component measures the resolved slide size against the track width. If
+all real slides fit, it stretches them evenly across the track. One slide fills
+the width; two slides split it. This static layout has no navigation,
+pagination, loop clones, or slide advancement, even when those features are
+requested. The host matches `:state(static)` and fires
+`rc-carousel-static-change` (`detail: { static }`) on each change, so a
+consumer can stop its own auto-rotation. Once another slide overflows, the
+configured size again controls the scrollable carousel and any partial
+next-slide peek. Slide content, surface, shape, and padding remain
+consumer-owned.
+
+A consumer container query can adapt any of these tokens; the carousel updates
+its layout and interaction mode when the resulting slide size changes:
 
 ```css
 .carousel-region {
@@ -142,12 +151,13 @@ it without changing carousel state, keyboard behavior, or accessibility:
 }
 
 .carousel-region rc-carousel {
-  --rc-carousel-slide-size: 100%;
+  --rc-carousel-peek: 0px;
 }
 
 @container (min-width: 40rem) {
   .carousel-region rc-carousel {
-    --rc-carousel-slide-size: min(40%, 300px);
+    --rc-carousel-slides-per-view: 2;
+    --rc-carousel-peek: 4rem;
   }
 }
 ```
@@ -208,4 +218,4 @@ Built-in text follows the element's own `lang`, else `<html lang>`. Override it 
 ## API
 
 <ApiTable tag="rc-carousel" />
-<ApiTable tag="rc-carousel-item" />
+<ApiTable tag="rc-carousel-item" companion />

@@ -1,4 +1,4 @@
-import { LitElement, html } from 'lit';
+import { LitElement, html, type PropertyValues } from 'lit';
 import type { CSSResultGroup } from 'lit';
 import { property, query } from 'lit/decorators.js';
 
@@ -11,6 +11,11 @@ import {
   numberFormat,
   resolveFlow,
   warnMissingDirectChild,
+  includeDefaults,
+  MorphRecoveryController,
+  nativeLabelText,
+  setCustomState,
+  optionalInternals,
 } from '@rcarls/rc-common';
 import { RCDocument, getText } from './document.js';
 import {
@@ -35,9 +40,30 @@ import { generateId } from './types.js';
 
 import { styles } from './rc-textarea.styles.js';
 
+/** Detail of `rc-textarea-change`. */
+export interface RCTextareaChangeEvent {
+  /** The editor's new plain-text value. */
+  value: string;
+}
+
+/** Detail of `rc-textarea-select`. */
+export interface RCTextareaSelectEvent {
+  /** Selection anchor offset. */
+  selectionStart: number;
+  /** Selection focus offset. */
+  selectionEnd: number;
+}
+
 declare global {
   interface HTMLElementTagNameMap {
     'rc-textarea': RCTextarea;
+  }
+
+  interface HTMLElementEventMap {
+    'rc-textarea-focus': CustomEvent<null>;
+    'rc-textarea-blur': CustomEvent<null>;
+    'rc-textarea-change': CustomEvent<RCTextareaChangeEvent>;
+    'rc-textarea-select': CustomEvent<RCTextareaSelectEvent>;
   }
 }
 
@@ -52,6 +78,11 @@ interface FoldBounds {
   to: number;
   anchorEnd: number;
   reveal: () => void;
+}
+
+/** Converts CRLF and lone CR to LF, as a native textarea's value does. */
+function normalizeLineEndings(text: string): string {
+  return text.replace(/\r\n?/g, '\n');
 }
 
 function getFoldBounds(value: string, folds: readonly FoldDecoration[]): FoldBounds[] {
@@ -240,8 +271,8 @@ function parseDecorationsFromHtml(html: string): Omit<MarkDecoration, 'id'>[] {
 /**
  * Textarea wrapper with line decorations, gutter rendering, folding actions, and plugin hooks.
  *
- * Provide a native `<textarea>` as the direct child when the component is
- * editable. Read-only displays may be driven from `value` or `defaultValue`.
+ * Place a native `<textarea>` directly inside the wrapper. Set `readonly` on
+ * the native control to display text without allowing edits.
  *
  * @see {@link https://richardcarls.github.io/rc-webcomponents/components/rc-textarea rc-textarea docs}
  *
@@ -288,16 +319,18 @@ function parseDecorationsFromHtml(html: string): Omit<MarkDecoration, 'id'>[] {
  * @attr auto-grow - Allow the field to grow vertically with content to prevent vertical overflow.
  * @attr line-direction - `base` (default) gives every line the editor's base direction; `auto` gives
  *   each line the direction of its first strong character, holding lines without one to the base.
- * @attr [data-readonly] - Reflected while the slotted `<textarea>` is `readonly`. The editor stays
- *   focusable and selectable, announces `aria-readonly`, and blocks edits.
+ * @cssstate readonly - While the slotted `<textarea>` is `readonly`. The editor stays focusable
+ *   and selectable, announces `aria-readonly`, and blocks edits.
  * @attr value - Current field value.
  * @attr default-value - Initial uncontrolled value.
  *
  * @cssprop [--rc-textarea-border=1px solid ButtonBorder] - Border around the field
  * @cssprop [--rc-textarea-border-radius=2px] - Border radius of the field
  * @cssprop [--rc-textarea-background=Field] - Background color of the field
- * @cssprop [--rc-textarea-color=var(--rc-field-text, FieldText)] - Text color
- * @cssprop [--rc-textarea-font-family=monospace] - Font family
+ * @cssprop [--rc-textarea-color=var(--rc-field-text)] - Text color
+ * @cssprop [--rc-textarea-font-family=monospace] - Font family. While it is unset on the host, the
+ *   editor copies the native `<textarea>`'s font, line height, and spacing as inline styles, so
+ *   the enhanced editor matches the native control's typography.
  * @cssprop [--rc-textarea-font-size=1em] - Font size
  * @cssprop [--rc-textarea-line-height=1.5] - Line height
  * @cssprop [--rc-textarea-padding-block=0.5em] - Block padding of the editor and gutter; any `padding-block` value
@@ -305,7 +338,7 @@ function parseDecorationsFromHtml(html: string): Omit<MarkDecoration, 'id'>[] {
  * @cssprop [--rc-textarea-gutter-min-inline-size=24px] - Minimum width of the gutter, including its padding
  * @cssprop [--rc-textarea-trailing-size=2.5em] - Reserved inline space and minimum block size for trailing controls
  * @cssprop [--rc-textarea-focus-outline=2px solid Highlight] - Focus ring outline
- * @cssprop [--rc-textarea-caret-color=FieldText] - Caret color
+ * @cssprop {<color> | auto} [--rc-textarea-caret-color=var(--rc-textarea-color, FieldText)] - Caret color
  * @cssprop [--rc-textarea-active-line-bg=transparent] - Active line highlight color, including editor and gutter padding
  * @cssprop [--rc-textarea-gutter-bg=Canvas] - Gutter background color
  * @cssprop [--rc-textarea-gutter-color=GrayText] - Gutter text color
@@ -328,6 +361,20 @@ function parseDecorationsFromHtml(html: string): Omit<MarkDecoration, 'id'>[] {
  * @cssprop [--rc-line-action-shadow=0 2px 8px color-mix(in srgb, CanvasText 15%, transparent)] - Line-action popover shadow
  */
 export class RCTextarea extends LitElement {
+  private readonly _internals = optionalInternals(this);
+
+  /** Writes the element's attributes again after a DOM morph removes them. */
+  protected readonly _morphRecovery = new MorphRecoveryController(this, {
+    attributes: ['style'],
+    resync: () => {
+      const $textarea = this._$textareaRef?.deref();
+
+      if ($textarea) {
+        this._hideTextarea($textarea);
+      }
+    },
+  });
+
   static override styles: CSSResultGroup = styles;
   static override shadowRootOptions = {
     ...LitElement.shadowRootOptions,
@@ -361,7 +408,7 @@ export class RCTextarea extends LitElement {
    * direction of its first strong character, for prose that mixes scripts, and
    * holds lines without one (empty, digits, punctuation) to the base direction.
    */
-  @property({ attribute: 'line-direction', reflect: true })
+  @property({ attribute: 'line-direction', reflect: true, useDefault: true })
   lineDirection: 'auto' | 'base' = 'base';
 
   /**
@@ -374,6 +421,8 @@ export class RCTextarea extends LitElement {
 
   private _readOnly = false;
   private _textareaAttributeObserver: MutationObserver | null = null;
+  /** Whether the native textarea passed its focus to the editor, which still has it. */
+  private _passedFocus = false;
 
   /** Declarative plugin hook for framework integrations. */
   @property({ attribute: false })
@@ -438,6 +487,7 @@ export class RCTextarea extends LitElement {
   protected _$slot!: HTMLSlotElement;
 
   private _value = '';
+  private _renderedValue: string | null = null;
   private _defaultValue: string | undefined;
   private _initialValueResolved = false;
   private _valueSetByHost = false;
@@ -487,10 +537,12 @@ export class RCTextarea extends LitElement {
 
   /** Stylesheets adopted into the shadow root by the active plugin. */
   protected _pluginSheets = new Set<CSSStyleSheet>();
+  protected _pluginStyleElements = new Map<CSSStyleSheet, HTMLStyleElement>();
 
   protected _savedSelection: SavedSelection | null = null;
   protected _rafHandle: number | null = null;
   protected _composing = false;
+  private _composingAfterInvalid = false;
   private _contentAttributesPendingRender = false;
   /** Set by Escape: the next Tab moves focus instead of inserting `\t`. */
   private _tabMovesFocus = false;
@@ -542,14 +594,20 @@ export class RCTextarea extends LitElement {
    * Setting this property puts the component into
    * controlled mode (host owns the value, changes are reflected
    * immediately, no change events dispatched)
+   *
+   * Line endings normalize to LF, as in a native textarea, so a value set
+   * with CRLF or CR line breaks reads back with LF.
    */
   @property({ type: String })
   get value(): string {
     return this._value;
   }
 
-  set value(val: string) {
+  // Lit passes null when the value attribute is removed; read it as empty,
+  // as a native textarea does.
+  set value(raw: string | null | undefined) {
     const oldValue = this._value;
+    const val = normalizeLineEndings(raw ?? '');
 
     if (val === this._value) {
       return;
@@ -570,8 +628,10 @@ export class RCTextarea extends LitElement {
     return this._defaultValue;
   }
 
-  set defaultValue(val: string | undefined) {
+  // Lit passes null when default-value is removed, which clears the default.
+  set defaultValue(raw: string | null | undefined) {
     const oldValue = this._defaultValue;
+    const val = raw == null ? undefined : normalizeLineEndings(raw);
 
     this._defaultValue = val;
 
@@ -623,6 +683,7 @@ export class RCTextarea extends LitElement {
     this._resizeObserver?.disconnect();
     this._textareaAttributeObserver?.disconnect();
     this._$textareaRef?.deref()?.removeEventListener('invalid', this._onTextareaInvalid);
+    this._$textareaRef?.deref()?.removeEventListener('focus', this._onTextareaFocus);
 
     if (this._rafHandle !== null) {
       cancelAnimationFrame(this._rafHandle);
@@ -631,11 +692,22 @@ export class RCTextarea extends LitElement {
     }
   }
 
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    includeDefaults(this, changed);
+  }
+
   override firstUpdated(): void {
     if (this._$editor) {
       this._document = new RCDocument(this._$editor as HTMLDivElement);
       this._bindEditorEvents(this._$editor);
       this._syncLabel();
+
+      const $textarea = this._$textareaRef?.deref();
+
+      if ($textarea) {
+        this._syncPlaceholder($textarea);
+        this._syncTypography($textarea);
+      }
     }
 
     this._resizeObserver = new ResizeObserver(() => {
@@ -664,9 +736,14 @@ export class RCTextarea extends LitElement {
   }
 
   private _observeTextarea($textarea: HTMLTextAreaElement): void {
+    // Disconnecting removes these, so a reconnect adds them again.
+    $textarea.addEventListener('invalid', this._onTextareaInvalid);
+    $textarea.addEventListener('focus', this._onTextareaFocus);
+
     this._textareaAttributeObserver ??= new MutationObserver((records) => {
       this._syncReadOnly();
       this._syncContentAttributes();
+      this._clearInvalid();
 
       if (
         records.some((record) => record.attributeName === 'lang' || record.attributeName === 'dir')
@@ -683,7 +760,7 @@ export class RCTextarea extends LitElement {
 
     this._textareaAttributeObserver.observe($textarea, {
       attributes: true,
-      attributeFilter: ['readonly', 'lang', 'dir', 'spellcheck'],
+      attributeFilter: ['readonly', 'required', 'lang', 'dir', 'spellcheck'],
     });
   }
 
@@ -691,7 +768,7 @@ export class RCTextarea extends LitElement {
    * Mirror the native textarea's content attributes onto the editor. `lang`
    * picks glyphs, the spelling dictionary and word boundaries; `spellcheck`
    * stays off unless the textarea sets it. The host's own `lang` is the
-   * interface language and is never copied.
+   * interface language and is never copied. `required` becomes `aria-required`.
    */
   protected _syncContentAttributes(): void {
     if (!this._$editor) {
@@ -700,6 +777,12 @@ export class RCTextarea extends LitElement {
 
     const $textarea = this._$textareaRef?.deref();
     const lang = $textarea?.getAttribute('lang') ?? null;
+
+    if ($textarea?.required) {
+      this._$editor.setAttribute('aria-required', 'true');
+    } else {
+      this._$editor.removeAttribute('aria-required');
+    }
 
     if (lang === null) {
       this._$editor.removeAttribute('lang');
@@ -782,7 +865,7 @@ export class RCTextarea extends LitElement {
     const changed = readOnly !== this._readOnly;
 
     this._readOnly = readOnly;
-    this.toggleAttribute('data-readonly', readOnly);
+    setCustomState(this._internals, 'readonly', readOnly);
 
     if (this._$editor) {
       this._$editor.contentEditable = readOnly ? 'false' : 'true';
@@ -841,6 +924,7 @@ export class RCTextarea extends LitElement {
   ): void {
     if ($previousTextarea && $previousTextarea !== $textarea) {
       $previousTextarea.removeEventListener('invalid', this._onTextareaInvalid);
+      $previousTextarea.removeEventListener('focus', this._onTextareaFocus);
     }
 
     this._textareaAttributeObserver?.disconnect();
@@ -856,6 +940,40 @@ export class RCTextarea extends LitElement {
 
     this._$textareaRef = new WeakRef($textarea);
 
+    this._hideTextarea($textarea);
+
+    // Sync attributes from textarea → editor ARIA / state. Before the first
+    // update, firstUpdated() does this once the editor is rendered; a
+    // server-rendered editor already exists then, but must not differ from a
+    // client render.
+    if (this.hasUpdated) {
+      this._syncLabel();
+      this._syncPlaceholder($textarea);
+    }
+
+    // Adopt initial value from textarea after value/defaultValue precedence.
+    if (!this._initialValueResolved) {
+      this._value = $textarea.value;
+      this._initialValueResolved = true;
+    } else {
+      $textarea.value = this._value;
+    }
+
+    this._observeTextarea($textarea);
+    this._syncReadOnly();
+    this._syncContentAttributes();
+
+    // Sync typography from a textarea that replaces the first one;
+    // firstUpdated() syncs the first.
+    if (this.hasUpdated) {
+      this._syncTypography($textarea);
+    }
+
+    this._scheduleRender();
+  }
+
+  /** Keeps the native textarea in the form while the editor stands in for it. */
+  private _hideTextarea($textarea: HTMLTextAreaElement): void {
     // Visually hide — keep in DOM for form submission
     Object.assign($textarea.style, {
       position: 'absolute',
@@ -873,38 +991,16 @@ export class RCTextarea extends LitElement {
 
     $textarea.setAttribute('aria-hidden', 'true');
     $textarea.tabIndex = -1;
-
-    // Sync attributes from textarea → editor ARIA / state
-    if (this._$editor) {
-      this._syncLabel();
-
-      const placeholder = $textarea.getAttribute('placeholder');
-
-      if (placeholder) {
-        this._$editor.setAttribute('aria-placeholder', placeholder);
-      }
-    }
-
-    // Adopt initial value from textarea after value/defaultValue precedence.
-    if (!this._initialValueResolved) {
-      this._value = $textarea.value;
-      this._initialValueResolved = true;
-    } else {
-      $textarea.value = this._value;
-    }
-
-    // Wire up form validation feedback
-    $textarea.addEventListener('invalid', this._onTextareaInvalid);
-
-    this._observeTextarea($textarea);
-    this._syncReadOnly();
-    this._syncContentAttributes();
-
-    // Sync typography from textarea's computed style to editor
-    this._syncTypography($textarea);
-
-    this._scheduleRender();
   }
+
+  /**
+   * Passes on focus the native textarea gets from a failed submit, a label or a script. It is
+   * hidden, so text typed there would be lost.
+   */
+  protected _onTextareaFocus = (): void => {
+    this._$editor?.focus();
+    this._passedFocus = true;
+  };
 
   protected _onTextareaInvalid = (): void => {
     if (this._$editor) {
@@ -915,11 +1011,20 @@ export class RCTextarea extends LitElement {
   protected _bindEditorEvents($editor: HTMLElement): void {
     $editor.addEventListener('compositionstart', () => {
       this._composing = true;
+      this._composingAfterInvalid = false;
     });
 
     $editor.addEventListener('compositionend', () => {
       this._composing = false;
+      this._syncComposedValidity();
       this._onInput();
+
+      // An input listener may have set a custom error on the committed text.
+      if (this._composingAfterInvalid && this._$textareaRef?.deref()?.validity.valid === false) {
+        this._onTextareaInvalid();
+      }
+
+      this._composingAfterInvalid = false;
 
       if (this._contentAttributesPendingRender) {
         this._contentAttributesPendingRender = false;
@@ -947,6 +1052,13 @@ export class RCTextarea extends LitElement {
     $editor.addEventListener('blur', () => {
       this._tabMovesFocus = false;
 
+      // Firefox keeps its validation message open, and doesn't focus the textarea for another
+      // failed submit, until it sees a blur. The real one came before it was watching.
+      if (this._passedFocus) {
+        this._passedFocus = false;
+        this._$textareaRef?.deref()?.dispatchEvent(new FocusEvent('blur'));
+      }
+
       this.dispatchEvent(
         new CustomEvent('rc-textarea-blur', {
           bubbles: true,
@@ -963,7 +1075,9 @@ export class RCTextarea extends LitElement {
   }
 
   protected _onInputEvent = (): void => {
-    if (!this._composing) {
+    if (this._composing) {
+      this._syncComposedValidity();
+    } else {
       this._onInput();
     }
   };
@@ -977,6 +1091,12 @@ export class RCTextarea extends LitElement {
       event.preventDefault();
 
       return;
+    }
+
+    // Text composed into an empty editor renders only once composition ends, so expose the
+    // line before the first character arrives.
+    if (event.inputType.startsWith('insert')) {
+      this._$editor?.querySelector('.line[aria-hidden]')?.removeAttribute('aria-hidden');
     }
 
     // Virtual keyboards may emit no keydown. Keep their browser-generated
@@ -1099,6 +1219,12 @@ export class RCTextarea extends LitElement {
       return;
     }
 
+    // A model-owned edit can queue selectionchange before its DOM rebuild.
+    // Offsets from the old DOM would replace the caret saved for the new value.
+    if (!this.readOnly && this._renderedValue !== this._value) {
+      return;
+    }
+
     const selection = saveSelection(this._$editor);
 
     if (selection) {
@@ -1112,7 +1238,7 @@ export class RCTextarea extends LitElement {
       }
 
       this.dispatchEvent(
-        new CustomEvent('rc-textarea-select', {
+        new CustomEvent<RCTextareaSelectEvent>('rc-textarea-select', {
           bubbles: true,
           composed: true,
           detail: {
@@ -1264,10 +1390,12 @@ export class RCTextarea extends LitElement {
       .some(($node) => $node instanceof HTMLElement && $node.classList.contains('widget'));
   }
 
-  protected _insertText(text: string): void {
+  protected _insertText(raw: string): void {
     if (!this._$editor) {
       return;
     }
+
+    const text = normalizeLineEndings(raw);
 
     // Native multiline insertion and empty replacement can leave browser-owned
     // blocks or placeholder breaks. Apply these edits directly to the text model.
@@ -1331,10 +1459,13 @@ export class RCTextarea extends LitElement {
    * clears the DOM selection. `_savedSelection` retains the last model-level
    * anchor/focus offsets.
    */
-  wrapSelection(prefix: string, suffix: string): void {
+  wrapSelection(rawPrefix: string, rawSuffix: string): void {
     if (!this._$editor) {
       return;
     }
+
+    const prefix = normalizeLineEndings(rawPrefix);
+    const suffix = normalizeLineEndings(rawSuffix);
 
     const selection = saveSelection(this._$editor) ?? this._savedSelection;
 
@@ -1425,10 +1556,7 @@ export class RCTextarea extends LitElement {
       return;
     }
 
-    // Normalize line endings
-    const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-
-    this._insertText(normalized);
+    this._insertText(text);
   };
 
   /** Reset the undo/redo history. Call when the field receives entirely new content. */
@@ -1639,16 +1767,31 @@ export class RCTextarea extends LitElement {
       adoptStyleSheet(sheetOrCssText: CSSStyleSheet | string): CSSStyleSheet {
         let sheet: CSSStyleSheet;
 
+        const $shadowRoot = component.shadowRoot;
+
         if (typeof sheetOrCssText === 'string') {
-          sheet = new CSSStyleSheet();
-          sheet.replaceSync(sheetOrCssText);
+          if (typeof CSSStyleSheet !== 'function' || !CSSStyleSheet.prototype.replaceSync) {
+            const $style = component.ownerDocument.createElement('style');
+
+            $style.textContent = sheetOrCssText;
+            $shadowRoot?.appendChild($style);
+            // A <style> element's sheet is null while disconnected and is
+            // replaced when it reconnects, so key it on an opaque handle.
+            sheet = {} as CSSStyleSheet;
+            component._pluginStyleElements.set(sheet, $style);
+          } else {
+            sheet = new CSSStyleSheet();
+            sheet.replaceSync(sheetOrCssText);
+          }
         } else {
           sheet = sheetOrCssText;
         }
 
-        const $shadowRoot = component.shadowRoot;
-
-        if ($shadowRoot && !$shadowRoot.adoptedStyleSheets.includes(sheet)) {
+        if (
+          $shadowRoot &&
+          !component._pluginStyleElements.has(sheet) &&
+          !$shadowRoot.adoptedStyleSheets.includes(sheet)
+        ) {
           $shadowRoot.adoptedStyleSheets = [...$shadowRoot.adoptedStyleSheets, sheet];
         }
 
@@ -1658,8 +1801,14 @@ export class RCTextarea extends LitElement {
       },
       removeStyleSheet(sheet: CSSStyleSheet): void {
         const $shadowRoot = component.shadowRoot;
+        const $style = component._pluginStyleElements.get(sheet);
 
-        if ($shadowRoot) {
+        if ($style) {
+          $style.remove();
+          component._pluginStyleElements.delete(sheet);
+        }
+
+        if ($shadowRoot && !$style) {
           $shadowRoot.adoptedStyleSheets = $shadowRoot.adoptedStyleSheets.filter(
             (s) => s !== sheet,
           );
@@ -1710,7 +1859,13 @@ export class RCTextarea extends LitElement {
 
     const $shadowRoot = this.shadowRoot;
 
-    if ($shadowRoot) {
+    for (const $style of this._pluginStyleElements.values()) {
+      $style.remove();
+    }
+
+    this._pluginStyleElements.clear();
+
+    if ($shadowRoot && 'adoptedStyleSheets' in $shadowRoot) {
       $shadowRoot.adoptedStyleSheets = $shadowRoot.adoptedStyleSheets.filter(
         (s) => !this._pluginSheets.has(s),
       );
@@ -1876,6 +2031,7 @@ export class RCTextarea extends LitElement {
 
       this._syncContentDirection();
       this._document.build(renderValue, allDecorations);
+      this._renderedValue = renderValue;
       this._syncLineDirections(renderValue);
 
       if (
@@ -2153,30 +2309,24 @@ export class RCTextarea extends LitElement {
       return;
     }
 
-    const $textarea = this._$textareaRef?.deref();
+    const label = nativeLabelText(this._$textareaRef?.deref());
 
-    const ariaLabel = $textarea?.getAttribute('aria-label');
-
-    if (ariaLabel) {
-      this._$editor.setAttribute('aria-label', ariaLabel);
-
-      return;
+    if (label) {
+      this._$editor.setAttribute('aria-label', label);
+    } else {
+      this._$editor.removeAttribute('aria-label');
     }
+  }
 
-    if ($textarea) {
-      const labelText = Array.from($textarea.labels ?? [])
-        .map(($l) => $l.textContent?.trim())
-        .filter(Boolean)
-        .join(' ');
+  /** Mirrors the native placeholder as the editor's `aria-placeholder`. */
+  protected _syncPlaceholder($textarea: HTMLTextAreaElement): void {
+    const placeholder = $textarea.getAttribute('placeholder');
 
-      if (labelText) {
-        this._$editor.setAttribute('aria-label', labelText);
-
-        return;
-      }
+    if (placeholder) {
+      this._$editor?.setAttribute('aria-placeholder', placeholder);
+    } else {
+      this._$editor?.removeAttribute('aria-placeholder');
     }
-
-    this._$editor.removeAttribute('aria-label');
   }
 
   protected _syncTypography($textarea: HTMLTextAreaElement): void {
@@ -2221,12 +2371,42 @@ export class RCTextarea extends LitElement {
       if (fromUser) {
         $textarea.dispatchEvent(new InputEvent('input', { bubbles: true }));
       }
+
+      // After the event, whose listeners can call setCustomValidity().
+      this._clearInvalid();
+    }
+  }
+
+  /**
+   * After a failed submit, passes text to the native textarea while it is still being composed.
+   * An on-screen keyboard can compose a whole word, and until then the browser would keep its
+   * validation message open. The value and its events still wait for the composition to end.
+   */
+  private _syncComposedValidity(): void {
+    const $textarea = this._$textareaRef?.deref();
+
+    if (!$textarea || !this._$editor) {
+      return;
+    }
+
+    // Text passed on earlier has to follow later changes, such as a canceled composition.
+    if (this._$editor.hasAttribute('aria-invalid') || this._composingAfterInvalid) {
+      this._composingAfterInvalid = true;
+      $textarea.value = getText(this._$editor);
+      this._clearInvalid();
+    }
+  }
+
+  /** Drops the mark left by a failed submit once the native textarea is valid again. */
+  private _clearInvalid(): void {
+    if (this._$textareaRef?.deref()?.validity.valid ?? true) {
+      this._$editor?.removeAttribute('aria-invalid');
     }
   }
 
   protected _dispatchChange(value: string): void {
     this.dispatchEvent(
-      new CustomEvent('rc-textarea-change', {
+      new CustomEvent<RCTextareaChangeEvent>('rc-textarea-change', {
         bubbles: true,
         composed: true,
         detail: { value },

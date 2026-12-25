@@ -878,6 +878,174 @@ test('modal = false with controlled open = true opens as non-modal', async () =>
   host.close();
 });
 
+test('a non-modal closed-by="none" dialog opens without the native open state', async () => {
+  const toggleSpy = vi.fn();
+  const closeSpy = vi.fn();
+  const screen = render(html`
+    <rc-dialog
+      data-testid="host"
+      closed-by="none"
+      @rc-dialog-toggle=${toggleSpy}
+      @rc-dialog-close=${closeSpy}
+    >
+      <dialog aria-label="Peek sheet"><button>Inside</button></dialog>
+    </rc-dialog>
+  `);
+  const host = (await screen.getByTestId('host').element()) as RCDialog;
+
+  await host.updateComplete;
+
+  const $dialog = host.querySelector('dialog') as HTMLDialogElement;
+
+  host.modal = false;
+  host.open = true;
+  await host.updateComplete;
+
+  // An open native <dialog> would take the Android back button in Firefox.
+  expect(host.open).toBe(true);
+  expect(host.hasAttribute('open')).toBe(true);
+  expect($dialog.open).toBe(false);
+  expect(host.matches(':state(detached)')).toBe(true);
+  expect(getComputedStyle($dialog).display).toBe('block');
+  expect($dialog.getBoundingClientRect().height).toBeGreaterThan(0);
+  await expect.element(screen.getByRole('dialog', { name: 'Peek sheet' })).toBeVisible();
+
+  host.close('done');
+  await host.updateComplete;
+
+  expect(host.open).toBe(false);
+  expect(host.hasAttribute('open')).toBe(false);
+  expect(host.returnValue).toBe('done');
+  // The closed state's exit transition then hides it.
+  expect(host.matches(':state(detached)')).toBe(false);
+  expect(closeSpy).toHaveBeenCalledTimes(1);
+  expect(toggleSpy.mock.calls.at(-1)?.[0].detail).toMatchObject({ open: false });
+});
+
+test('a detached dialog keeps the display its consumer sets', async () => {
+  const screen = render(html`
+    <style>
+      .grid-dialog {
+        display: grid;
+      }
+    </style>
+    <rc-dialog data-testid="host" closed-by="none">
+      <dialog class="grid-dialog" aria-label="Grid sheet"><p>Row</p></dialog>
+    </rc-dialog>
+  `);
+  const host = (await screen.getByTestId('host').element()) as RCDialog;
+  const $dialog = host.querySelector('dialog') as HTMLDialogElement;
+
+  host.modal = false;
+  host.show();
+
+  expect($dialog.open).toBe(false);
+  expect(getComputedStyle($dialog).display).toBe('grid');
+  // The consumer's display renders the closed dialog too, so it fades in.
+  await vi.waitFor(() => expect(getComputedStyle($dialog).opacity).toBe('1'));
+});
+
+test('a detached dialog falls back to inline styles without :state() support', async () => {
+  const supports = CSS.supports.bind(CSS);
+  const spy = vi
+    .spyOn(CSS, 'supports')
+    .mockImplementation((...args: [string, string?]) =>
+      args[0].includes(':state(') ? false : supports(...(args as [string])),
+    );
+
+  try {
+    const screen = render(html`
+      <rc-dialog data-testid="host" closed-by="none">
+        <dialog aria-label="Fallback sheet"><button>Inside</button></dialog>
+      </rc-dialog>
+    `);
+    const host = (await screen.getByTestId('host').element()) as RCDialog;
+    const $dialog = host.querySelector('dialog') as HTMLDialogElement;
+
+    host.modal = false;
+    host.show();
+
+    expect($dialog.open).toBe(false);
+    expect(host.matches(':state(detached)')).toBe(false);
+    expect($dialog.style.display).toBe('block');
+    expect(document.activeElement).toBe($dialog.querySelector('button'));
+
+    host.close();
+
+    expect($dialog.style.display).toBe('');
+    expect($dialog.style.opacity).toBe('');
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test('show() on a closed-by="none" dialog moves focus in, and requestClose() can be prevented', async () => {
+  const screen = render(html`
+    <button data-testid="opener">Open</button>
+    <rc-dialog data-testid="host" closed-by="none">
+      <dialog aria-label="Sheet"><button data-testid="inside">Inside</button></dialog>
+    </rc-dialog>
+  `);
+  const host = (await screen.getByTestId('host').element()) as RCDialog;
+  const opener = (await screen.getByTestId('opener').element()) as HTMLButtonElement;
+  const inside = await screen.getByTestId('inside').element();
+
+  await host.updateComplete;
+  opener.focus();
+  host.show();
+
+  expect(host.open).toBe(true);
+  expect(host.querySelector('dialog')?.open).toBe(false);
+  expect(document.activeElement).toBe(inside);
+
+  const keepOpen = (event: Event) => event.preventDefault();
+
+  host.addEventListener('rc-dialog-request-close', keepOpen);
+  host.requestClose();
+  expect(host.open).toBe(true);
+
+  host.removeEventListener('rc-dialog-request-close', keepOpen);
+  host.requestClose();
+  expect(host.open).toBe(false);
+  expect(document.activeElement).toBe(opener);
+});
+
+test('changing closed-by on an open non-modal dialog switches open modes without events', async () => {
+  const toggleSpy = vi.fn();
+  const screen = render(html`
+    <rc-dialog data-testid="host" closed-by="any" @rc-dialog-toggle=${toggleSpy}>
+      <dialog aria-label="Sheet"><button>Inside</button></dialog>
+    </rc-dialog>
+  `);
+  const host = (await screen.getByTestId('host').element()) as RCDialog;
+
+  await host.updateComplete;
+
+  const $dialog = host.querySelector('dialog') as HTMLDialogElement;
+
+  host.modal = false;
+  host.open = true;
+  expect($dialog.open).toBe(true);
+
+  host.closedBy = 'none';
+  await host.updateComplete;
+  expect(host.open).toBe(true);
+  expect($dialog.open).toBe(false);
+  expect(getComputedStyle($dialog).display).toBe('block');
+
+  host.closedBy = 'closerequest';
+  await host.updateComplete;
+  expect(host.open).toBe(true);
+  expect($dialog.open).toBe(true);
+  expect(host.matches(':state(detached)')).toBe(false);
+
+  // Let a queued native close event run; it must not report a close.
+  await nextFrame();
+  expect(toggleSpy).not.toHaveBeenCalled();
+
+  host.open = false;
+});
+
 test('default-open attribute opens dialog on connect as modal', async () => {
   const screen = render(html`
     <rc-dialog data-testid="host" default-open>
@@ -958,6 +1126,50 @@ test('a non-modal dialog already open when it connects leaves focus in place', a
 
   host.open = false;
 });
+
+// Gecko doesn't keep a custom element upgraded in one window working after
+// it moves into another window's document (its connectedCallback can't
+// reach the class's methods), so the cross-document setup only runs in
+// Chromium and WebKit.
+const isGecko = navigator.userAgent.includes('Firefox');
+
+test.skipIf(isGecko)(
+  'a dialog in an iframe preserves and restores focus in its own document',
+  async () => {
+    const $frame = document.createElement('iframe');
+
+    document.body.append($frame);
+
+    try {
+      const $document = $frame.contentDocument!;
+      const $opener = $document.createElement('button');
+      // Upgrade in the parent registry before adopting into the iframe document.
+      const host = document.createElement('rc-dialog') as RCDialog;
+
+      $opener.textContent = 'Open';
+      host.modal = false;
+      host.open = true;
+      host.innerHTML = '<dialog aria-label="In-frame dialog"><button>Inside</button></dialog>';
+      $document.body.append($opener);
+      $opener.focus();
+      $document.body.append(host);
+      await host.updateComplete;
+
+      expect(host.querySelector('dialog')?.open).toBe(true);
+      expect($document.activeElement).toBe($opener);
+
+      host.open = false;
+      await vi.waitFor(() => expect($document.activeElement).toBe($opener));
+
+      host.show();
+      expect(host.querySelector('dialog')?.contains($document.activeElement)).toBe(true);
+      host.close();
+      await vi.waitFor(() => expect($document.activeElement).toBe($opener));
+    } finally {
+      $frame.remove();
+    }
+  },
+);
 
 // Group D — focus fallback when opener is removed from DOM
 
@@ -1444,4 +1656,128 @@ test('side variant never exceeds the viewport and stays modal', async () => {
   expect($dialog.matches(':modal')).toBe(true);
 
   await expectNoA11yViolations(host);
+});
+
+test('move-bounds="parent" keeps moves inside the element that contains the dialog', async () => {
+  const screen = render(html`
+    <div data-testid="box" style="position: relative; width: 320px; height: 240px; margin: 40px;">
+      <div style="block-size: 50px"></div>
+      <rc-dialog data-testid="host" movable move-bounds="parent">
+        <dialog
+          aria-labelledby="t"
+          style="position: fixed; left: 60px; top: 60px; width: 160px; height: 100px; margin: 0;"
+        >
+          <span id="t">Title</span>
+        </dialog>
+      </rc-dialog>
+    </div>
+  `);
+  const host = (await screen.getByTestId('host').element()) as RCDialog;
+  const box = (await screen.getByTestId('box').element()).getBoundingClientRect();
+
+  await host.updateComplete;
+  host.show();
+
+  const dialog = host.querySelector('dialog') as HTMLDialogElement;
+
+  await vi.waitFor(() => expect(dialog.getAttribute('tabindex')).toBe('0'));
+
+  const press = (key: string, times: number) => {
+    for (let index = 0; index < times; index += 1) {
+      dialog.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    }
+  };
+
+  press('ArrowLeft', 40);
+  press('ArrowUp', 40);
+
+  let rect = dialog.getBoundingClientRect();
+
+  expect(Math.round(rect.left)).toBe(Math.round(box.left));
+  expect(Math.round(rect.top)).toBe(Math.round(box.top));
+
+  press('ArrowRight', 80);
+  press('ArrowDown', 80);
+  rect = dialog.getBoundingClientRect();
+
+  expect(Math.round(rect.right)).toBe(Math.round(box.right));
+  expect(Math.round(rect.bottom)).toBe(Math.round(box.bottom));
+
+  host.close();
+});
+
+test('move-bounds="parent" also limits resizing to the containing element', async () => {
+  const screen = render(html`
+    <div data-testid="box" style="position: relative; width: 320px; height: 240px; margin: 40px;">
+      <div style="block-size: 50px"></div>
+      <rc-dialog
+        data-testid="host"
+        move-bounds="parent"
+        resize="vertical"
+        resize-origin="top"
+        resize-handle="#resize-handle"
+      >
+        <dialog
+          aria-labelledby="t"
+          style="position: fixed; left: 60px; top: 100px; width: 160px; height: 100px; margin: 0;"
+        >
+          <span id="t">Title</span>
+          <button
+            id="resize-handle"
+            type="button"
+            data-rc-dialog-resize-axis="y"
+            data-rc-dialog-resize-origin="top"
+          >
+            Resize
+          </button>
+        </dialog>
+      </rc-dialog>
+    </div>
+  `);
+  const host = (await screen.getByTestId('host').element()) as RCDialog;
+  const box = (await screen.getByTestId('box').element()).getBoundingClientRect();
+
+  await host.updateComplete;
+  host.show();
+
+  const dialog = host.querySelector('dialog') as HTMLDialogElement;
+  const handle = host.querySelector('#resize-handle') as HTMLButtonElement;
+  const start = dialog.getBoundingClientRect();
+
+  firePointerEvent(handle, 'pointerdown', { clientX: start.left + 20, clientY: start.top });
+  firePointerEvent(handle, 'pointermove', { clientX: start.left + 20, clientY: start.top - 400 });
+  firePointerEvent(handle, 'pointerup', { clientX: start.left + 20, clientY: start.top - 400 });
+
+  const resized = dialog.getBoundingClientRect();
+
+  expect(Math.round(resized.top)).toBe(Math.round(box.top));
+  expect(Math.round(resized.bottom)).toBe(Math.round(start.bottom));
+
+  host.close();
+});
+
+test('rc-dialog takes no flex slot, so a closed dialog adds no gap beside its trigger', async () => {
+  const screen = render(html`
+    <div data-testid="column" style="display: flex; flex-direction: column; gap: 20px">
+      <button>First</button>
+      <rc-dialog data-testid="host">
+        <dialog aria-label="Layout test"><button>Close</button></dialog>
+      </rc-dialog>
+      <button>Second</button>
+    </div>
+  `);
+  const host = (await screen.getByTestId('host').element()) as RCDialog;
+
+  await host.updateComplete;
+
+  const [first, second] = screen.container.querySelectorAll<HTMLButtonElement>(
+    '[data-testid="column"] > button',
+  );
+
+  expect(getComputedStyle(host).display).toBe('contents');
+
+  expect(second.getBoundingClientRect().top - first.getBoundingClientRect().bottom).toBeCloseTo(
+    20,
+    0,
+  );
 });

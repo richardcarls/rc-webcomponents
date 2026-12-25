@@ -1,6 +1,9 @@
 import { fileURLToPath } from 'node:url';
 import { playwright } from '@vitest/browser-playwright';
+import type { UserConfig } from 'vite';
 import type { BrowserConfigOptions, InlineConfig } from 'vitest/node';
+
+import { renderOnServer } from './test-helpers/ssr-command';
 
 const BROWSER_SETUP_FILE = fileURLToPath(
   new URL('./test-helpers/browser-setup.ts', import.meta.url),
@@ -60,9 +63,28 @@ export function createBrowserTestConfig(
       provider: playwright({ launchOptions: { headless: true } }),
       headless: true,
       screenshotFailures: false,
+      commands: { renderOnServer },
       instances: getBrowserInstances(groupOrder),
     },
   };
 }
 
 export const browserTestConfig = createBrowserTestConfig();
+
+/**
+ * Dependency pre-bundling options for browser projects rooted at the repository.
+ *
+ * Vite's dependency scan reads decorator settings only from a `tsconfig.json` at
+ * the Vite root. The repository root has none, so without this the scan rejects
+ * decorated `declare` fields, skips pre-bundling, and re-optimizes mid-run.
+ *
+ * The SSR hydration test imports Lit's hydrate support from a generated page
+ * script, which the scan can't see. Discovering it mid-run reloads the browser
+ * and fails whichever test file is loading at that moment.
+ */
+export const browserOptimizeDeps: UserConfig['optimizeDeps'] = {
+  include: ['@lit-labs/ssr-client/lit-element-hydrate-support.js'],
+  esbuildOptions: {
+    tsconfig: fileURLToPath(new URL('./tsconfig.base.json', import.meta.url)),
+  },
+};

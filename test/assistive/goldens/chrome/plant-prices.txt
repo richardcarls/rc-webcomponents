@@ -1,0 +1,8 @@
+swipe:right~     Name, button, Row 1
+swipe:right~     Price, button
+swipe:right~     Fern, row header, Column 1
+swipe:right~     $12, Column 2
+swipe:right~     Ivy, row header, Column 1
+swipe:right~     $8, Column 2
+swipe:right~     Done, button, Out of table Plants
+double-tap       Done, button | read

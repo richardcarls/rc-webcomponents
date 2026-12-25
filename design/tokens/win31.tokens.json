@@ -20,6 +20,64 @@
       "description": "Semantic color roles for Windows 3.1.",
       "variables": [
         {
+          "name": "color/computed/core-meter-poor-fill-background",
+          "type": "COLOR",
+          "scopes": [
+            "FRAME_FILL",
+            "SHAPE_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-poor-fill-background)"
+          },
+          "cssVar": "--rc-meter-poor-fill-background",
+          "description": "Resolved from --rc-meter-poor-fill-background, which composes a color at use time.",
+          "values": {
+            "Light": {
+              "r": 0.501961,
+              "g": 0,
+              "b": 0,
+              "a": 1,
+              "hex": "#800000"
+            },
+            "Dark": {
+              "r": 0.501961,
+              "g": 0,
+              "b": 0,
+              "a": 1,
+              "hex": "#800000"
+            }
+          }
+        },
+        {
+          "name": "color/computed/core-meter-suboptimal-fill-background",
+          "type": "COLOR",
+          "scopes": [
+            "FRAME_FILL",
+            "SHAPE_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-suboptimal-fill-background)"
+          },
+          "cssVar": "--rc-meter-suboptimal-fill-background",
+          "description": "Resolved from --rc-meter-suboptimal-fill-background, which composes a color at use time.",
+          "values": {
+            "Light": {
+              "r": 0.501961,
+              "g": 0.501961,
+              "b": 0,
+              "a": 1,
+              "hex": "#808000"
+            },
+            "Dark": {
+              "r": 0.501961,
+              "g": 0.501961,
+              "b": 0,
+              "a": 1,
+              "hex": "#808000"
+            }
+          }
+        },
+        {
           "name": "color/desktop",
           "type": "COLOR",
           "scopes": [
@@ -855,23 +913,6 @@
           }
         },
         {
-          "name": "adaptive-menu/icon-size",
-          "type": "FLOAT",
-          "scopes": [
-            "WIDTH_HEIGHT"
-          ],
-          "codeSyntax": {
-            "WEB": "var(--rc-adaptive-menu-icon-size)"
-          },
-          "cssVar": "--rc-adaptive-menu-icon-size",
-          "values": {
-            "Value": {
-              "alias": "size/check-size",
-              "collection": "Size"
-            }
-          }
-        },
-        {
           "name": "adaptive-menu/item-gap",
           "type": "FLOAT",
           "scopes": [
@@ -936,6 +977,23 @@
           "cssVar": "--rc-adaptive-menu-item-padding-inline",
           "values": {
             "Value": 8
+          }
+        },
+        {
+          "name": "adaptive-menu/overflow-icon-size",
+          "type": "FLOAT",
+          "scopes": [
+            "WIDTH_HEIGHT"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-adaptive-menu-overflow-icon-size)"
+          },
+          "cssVar": "--rc-adaptive-menu-overflow-icon-size",
+          "values": {
+            "Value": {
+              "alias": "size/check-size",
+              "collection": "Size"
+            }
           }
         },
         {
@@ -2114,6 +2172,201 @@
           }
         },
         {
+          "name": "core/bar-chart-active-bar-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-active-bar-color)"
+          },
+          "cssVar": "--rc-bar-chart-active-bar-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/title-active",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-bar-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-bar-color)"
+          },
+          "cssVar": "--rc-bar-chart-bar-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/selection",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-baseline-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-baseline-color)"
+          },
+          "cssVar": "--rc-bar-chart-baseline-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/frame",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-crosshair-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-crosshair-color)"
+          },
+          "cssVar": "--rc-bar-chart-crosshair-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/frame",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-grid-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-grid-color)"
+          },
+          "cssVar": "--rc-bar-chart-grid-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/shadow",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-label-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-label-color)"
+          },
+          "cssVar": "--rc-bar-chart-label-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/frame",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-partial-opacity",
+          "type": "FLOAT",
+          "scopes": [
+            "OPACITY"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-partial-opacity)"
+          },
+          "cssVar": "--rc-bar-chart-partial-opacity",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": 0.4
+          }
+        },
+        {
+          "name": "core/bar-chart-reference-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-reference-color)"
+          },
+          "cssVar": "--rc-bar-chart-reference-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/frame",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-reference-label-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-reference-label-color)"
+          },
+          "cssVar": "--rc-bar-chart-reference-label-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/frame",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-tooltip-detail-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-tooltip-detail-color)"
+          },
+          "cssVar": "--rc-bar-chart-tooltip-detail-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/frame",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-tooltip-radius",
+          "type": "FLOAT",
+          "scopes": [
+            "CORNER_RADIUS"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-tooltip-radius)"
+          },
+          "cssVar": "--rc-bar-chart-tooltip-radius",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "radius/radius",
+              "collection": "Radius"
+            }
+          }
+        },
+        {
           "name": "core/border-color",
           "type": "COLOR",
           "scopes": [
@@ -2144,6 +2397,60 @@
             "Value": {
               "alias": "size/hairline",
               "collection": "Size"
+            }
+          }
+        },
+        {
+          "name": "core/breadcrumbs-current-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-breadcrumbs-current-color)"
+          },
+          "cssVar": "--rc-breadcrumbs-current-color",
+          "description": "Applied where rc-breadcrumbs is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/frame",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/breadcrumbs-gap",
+          "type": "FLOAT",
+          "scopes": [
+            "GAP"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-breadcrumbs-gap)"
+          },
+          "cssVar": "--rc-breadcrumbs-gap",
+          "description": "Applied where rc-breadcrumbs is themed.",
+          "values": {
+            "Value": {
+              "alias": "size/gap-tight",
+              "collection": "Size"
+            }
+          }
+        },
+        {
+          "name": "core/breadcrumbs-separator-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-breadcrumbs-separator-color)"
+          },
+          "cssVar": "--rc-breadcrumbs-separator-color",
+          "description": "Applied where rc-breadcrumbs is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/frame",
+              "collection": "Color"
             }
           }
         },
@@ -2231,6 +2538,41 @@
             "Value": {
               "alias": "radius/radius",
               "collection": "Radius"
+            }
+          }
+        },
+        {
+          "name": "core/data-table-cell-padding-block",
+          "type": "FLOAT",
+          "scopes": [
+            "GAP",
+            "WIDTH_HEIGHT"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-data-table-cell-padding-block)"
+          },
+          "cssVar": "--rc-data-table-cell-padding-block",
+          "description": "Applied where rc-data-table is themed.",
+          "values": {
+            "Value": 1
+          }
+        },
+        {
+          "name": "core/data-table-cell-padding-inline",
+          "type": "FLOAT",
+          "scopes": [
+            "GAP",
+            "WIDTH_HEIGHT"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-data-table-cell-padding-inline)"
+          },
+          "cssVar": "--rc-data-table-cell-padding-inline",
+          "description": "Applied where rc-data-table is themed.",
+          "values": {
+            "Value": {
+              "alias": "size/padding-inline",
+              "collection": "Size"
             }
           }
         },
@@ -2429,6 +2771,205 @@
           }
         },
         {
+          "name": "core/meter-control-size",
+          "type": "FLOAT",
+          "scopes": [
+            "WIDTH_HEIGHT"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-control-size)"
+          },
+          "cssVar": "--rc-meter-control-size",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "size/check-size",
+              "collection": "Size"
+            }
+          }
+        },
+        {
+          "name": "core/meter-fill-background",
+          "type": "COLOR",
+          "scopes": [
+            "FRAME_FILL",
+            "SHAPE_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-fill-background)"
+          },
+          "cssVar": "--rc-meter-fill-background",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/selection",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/meter-gap",
+          "type": "FLOAT",
+          "scopes": [
+            "GAP"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-gap)"
+          },
+          "cssVar": "--rc-meter-gap",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "size/gap",
+              "collection": "Size"
+            }
+          }
+        },
+        {
+          "name": "core/meter-mark-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-mark-color)"
+          },
+          "cssVar": "--rc-meter-mark-color",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/frame",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/meter-mark-label-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-mark-label-color)"
+          },
+          "cssVar": "--rc-meter-mark-label-color",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/frame",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/meter-poor-fill-background",
+          "type": "COLOR",
+          "scopes": [
+            "FRAME_FILL",
+            "SHAPE_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-poor-fill-background)"
+          },
+          "cssVar": "--rc-meter-poor-fill-background",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/computed/core-meter-poor-fill-background",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/meter-suboptimal-fill-background",
+          "type": "COLOR",
+          "scopes": [
+            "FRAME_FILL",
+            "SHAPE_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-suboptimal-fill-background)"
+          },
+          "cssVar": "--rc-meter-suboptimal-fill-background",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/computed/core-meter-suboptimal-fill-background",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/meter-track-background",
+          "type": "COLOR",
+          "scopes": [
+            "FRAME_FILL",
+            "SHAPE_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-track-background)"
+          },
+          "cssVar": "--rc-meter-track-background",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/field",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/meter-track-opacity",
+          "type": "FLOAT",
+          "scopes": [
+            "OPACITY"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-track-opacity)"
+          },
+          "cssVar": "--rc-meter-track-opacity",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": 1
+          }
+        },
+        {
+          "name": "core/meter-track-radius",
+          "type": "FLOAT",
+          "scopes": [
+            "CORNER_RADIUS"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-track-radius)"
+          },
+          "cssVar": "--rc-meter-track-radius",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "radius/radius",
+              "collection": "Radius"
+            }
+          }
+        },
+        {
+          "name": "core/meter-value-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-value-color)"
+          },
+          "cssVar": "--rc-meter-value-color",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/frame",
+              "collection": "Color"
+            }
+          }
+        },
+        {
           "name": "core/motion-duration",
           "type": "FLOAT",
           "scopes": [],
@@ -2513,6 +3054,42 @@
           "cssVar": "--rc-motion-spatial-duration-slow",
           "values": {
             "Value": 0
+          }
+        },
+        {
+          "name": "core/pagination-gap",
+          "type": "FLOAT",
+          "scopes": [
+            "GAP"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-pagination-gap)"
+          },
+          "cssVar": "--rc-pagination-gap",
+          "description": "Applied where rc-pagination is themed.",
+          "values": {
+            "Value": {
+              "alias": "size/gap-tight",
+              "collection": "Size"
+            }
+          }
+        },
+        {
+          "name": "core/pagination-item-min-inline-size",
+          "type": "FLOAT",
+          "scopes": [
+            "WIDTH_HEIGHT"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-pagination-item-min-inline-size)"
+          },
+          "cssVar": "--rc-pagination-item-min-inline-size",
+          "description": "Applied where rc-pagination is themed.",
+          "values": {
+            "Value": {
+              "alias": "size/control-height",
+              "collection": "Size"
+            }
           }
         },
         {
@@ -8209,6 +8786,31 @@
         "name": "app-bar/shadow"
       },
       {
+        "property": "--rc-bar-chart-font-size",
+        "raw": "1em",
+        "name": "core/bar-chart-font-size"
+      },
+      {
+        "property": "--rc-bar-chart-reference-dasharray",
+        "raw": "2 2",
+        "name": "core/bar-chart-reference-dasharray"
+      },
+      {
+        "property": "--rc-bar-chart-tooltip-border",
+        "raw": "var(--win31-hairline) solid var(--win31-color-frame)",
+        "name": "core/bar-chart-tooltip-border"
+      },
+      {
+        "property": "--rc-bar-chart-tooltip-font-size",
+        "raw": "1em",
+        "name": "core/bar-chart-tooltip-font-size"
+      },
+      {
+        "property": "--rc-bar-chart-tooltip-shadow",
+        "raw": "none",
+        "name": "core/bar-chart-tooltip-shadow"
+      },
+      {
         "property": "--rc-border",
         "raw": "var(--rc-border-width) var(--rc-border-style) var(--rc-border-color)",
         "name": "core/border"
@@ -8227,6 +8829,11 @@
         "property": "--rc-bottom-sheet-shadow",
         "raw": "none",
         "name": "bottom-sheet/shadow"
+      },
+      {
+        "property": "--rc-breadcrumbs-separator",
+        "raw": "'\\\\'",
+        "name": "core/breadcrumbs-separator"
       },
       {
         "property": "--rc-button-border",

@@ -1,5 +1,7 @@
 import { css } from 'lit';
 
+import { rcToken } from '@rcarls/rc-common';
+
 export const snackbarStyles = css`
   :host {
     position: fixed;
@@ -39,20 +41,20 @@ export const snackbarStyles = css`
       opacity: 1;
       translate: none;
       transition:
-        opacity var(--rc-motion-effects-duration-default, 200ms)
-          var(--rc-motion-effects-easing-enter, ease-out),
-        translate var(--rc-motion-spatial-duration-default, 400ms)
-          var(--rc-motion-spatial-easing-enter, ease-out),
-        display var(--rc-motion-effects-duration-default, 200ms) allow-discrete;
+        opacity ${rcToken('--rc-motion-effects-duration-default')}
+          ${rcToken('--rc-motion-effects-easing-enter')},
+        translate ${rcToken('--rc-motion-spatial-duration-default')}
+          ${rcToken('--rc-motion-spatial-easing-enter')},
+        display ${rcToken('--rc-motion-effects-duration-default')} allow-discrete;
     }
 
     :host(:not([open])) {
       transition:
-        opacity var(--rc-motion-effects-duration-default, 200ms)
-          var(--rc-motion-effects-easing-exit, ease-in),
-        translate var(--rc-motion-spatial-duration-default, 400ms)
-          var(--rc-motion-spatial-easing-exit, ease-in),
-        display var(--rc-motion-effects-duration-default, 200ms) allow-discrete;
+        opacity ${rcToken('--rc-motion-effects-duration-default')}
+          ${rcToken('--rc-motion-effects-easing-exit')},
+        translate ${rcToken('--rc-motion-spatial-duration-default')}
+          ${rcToken('--rc-motion-spatial-easing-exit')},
+        display ${rcToken('--rc-motion-effects-duration-default')} allow-discrete;
     }
 
     @starting-style {
@@ -80,13 +82,53 @@ export const snackbarStyles = css`
     box-shadow: var(--rc-snackbar-shadow, none);
   }
 
+  [part='status'] {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    gap: inherit;
+    min-inline-size: 0;
+  }
+
   [part='message'] {
     flex: 1 1 auto;
   }
 
+  /* The negative margins keep the button from growing a one-line surface or its end padding. */
+  [part='dismiss'] {
+    position: relative;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    margin-block: -0.5rem;
+    margin-inline-end: -0.375rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  /* Extends the pointer target to 44px. */
+  [part='dismiss']::before {
+    content: '';
+    position: absolute;
+    inset: -0.375rem;
+  }
+
+  [part='dismiss-icon'] {
+    inline-size: var(--rc-snackbar-dismiss-icon-size, 1.25rem);
+    block-size: var(--rc-snackbar-dismiss-icon-size, 1.25rem);
+    fill: currentColor;
+  }
+
   [part='action'] {
     flex: 0 0 auto;
-    display: none;
+    display: inline-flex;
     border: var(--rc-snackbar-action-border, revert);
     border-radius: var(--rc-snackbar-action-radius, revert);
     padding-block: var(--rc-snackbar-action-padding-block, revert);
@@ -96,11 +138,8 @@ export const snackbarStyles = css`
     font: var(--rc-snackbar-action-font, revert);
   }
 
-  :host([action-label]) [part='action'] {
-    display: inline-flex;
-  }
-
-  [part='action']:focus-visible {
+  [part='action']:focus-visible,
+  [part='dismiss']:focus-visible {
     outline: var(--rc-snackbar-focus-ring, revert);
     outline-offset: var(--rc-snackbar-focus-ring-offset, revert);
   }

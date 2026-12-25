@@ -60,13 +60,13 @@ export interface ResizeOptions {
   onResizeStart?: (detail: ResizeLifecycleDetail) => void;
   onResize?: (detail: ResizeLifecycleDetail) => void;
   onResizeEnd?: (detail: ResizeLifecycleDetail) => void;
-  /** Text overrides for the injected corner grip. */
+  /** Text overrides for the injected resize grip. */
   messages?: Partial<ResizeMessages>;
 }
 
-/** Text of the corner grip injected when no `handle` is given. */
+/** Text of the resize grip injected when no `handle` is given. */
 export interface ResizeMessages {
-  /** Accessible name of the corner grip. */
+  /** Accessible name of the resize grip. */
   grip: string;
 }
 
@@ -195,6 +195,7 @@ export class ResizeController implements ReactiveController {
   private _effectiveMaxH = Infinity;
 
   private _cornerBtn: HTMLButtonElement | null = null;
+  private _cornerObserver: MutationObserver | null = null;
   private readonly _handleEffects = new Map<Element, ControllerEffects>();
   private _targetEffects: ControllerEffects | null = null;
   private _positionEffects: ControllerEffects | null = null;
@@ -384,7 +385,7 @@ export class ResizeController implements ReactiveController {
     this._flowEffects = null;
   }
 
-  /** Re-places the corner grip and re-derives handle cursors from the current flow. */
+  /** Re-places the resize grip and re-derives handle cursors from the current flow. */
   private _syncFlowStyles(): void {
     // Mid-gesture the edge is fixed; the next gesture picks the new flow up.
     if (this._resizing) {
@@ -433,11 +434,11 @@ export class ResizeController implements ReactiveController {
 
     Object.assign(btn.style, {
       position: 'absolute',
-      width: '12px',
-      height: '12px',
       padding: '0',
       border: 'none',
       background: 'transparent',
+      // Drawn inside, so a target that clips its overflow still shows the focus ring.
+      outlineOffset: '-2px',
       zIndex: '1',
     });
 
@@ -448,20 +449,46 @@ export class ResizeController implements ReactiveController {
     btn.addEventListener('focus', this._onFlowInteraction);
     this._targetEffects?.append(target, btn);
     this._cornerBtn = btn;
+
+    // A DOM morph against the author's markup removes the injected grip, and content added
+    // later would follow it. Keep it last in the tab order, but never move it while focused.
+    this._cornerObserver ??= new MutationObserver(() => {
+      const grip = this._cornerBtn;
+
+      if (!grip || !this._connected) {
+        return;
+      }
+
+      const $target = this._target();
+
+      if (!grip.isConnected || ($target.lastElementChild !== grip && !grip.matches(':focus'))) {
+        $target.append(grip);
+      }
+    });
+
+    this._cornerObserver.observe(target, { childList: true });
   }
 
   /**
-   * Puts the grip at the end corner, where browsers put the native resize
-   * grip: bottom-left in RTL and in vertical-rl.
+   * Puts the grip on the edge or corner that `origin` resizes from. Without an origin it goes
+   * to the end corner, where browsers put the native resize grip: bottom-left in RTL and in
+   * vertical-rl.
    */
   private _placeCornerButton(btn: HTMLButtonElement): void {
     const { x, y } = this._endEdges();
+    const edge = this._edgeForOrigin(this._opts.origin) ?? `${y}${x}`;
+    const onBlockEdge = edge === 'n' || edge === 's';
+    const onInlineEdge = edge === 'e' || edge === 'w';
 
+    // Along a single edge, zero insets on both sides and auto margins center it.
     Object.assign(btn.style, {
-      top: y === 'n' ? '0' : '',
-      bottom: y === 's' ? '0' : '',
-      left: x === 'w' ? '0' : '',
-      right: x === 'e' ? '0' : '',
+      width: onBlockEdge ? '48px' : '12px',
+      height: onInlineEdge ? '48px' : '12px',
+      top: edge.includes('n') || onInlineEdge ? '0' : '',
+      bottom: edge.includes('s') || onInlineEdge ? '0' : '',
+      left: edge.includes('w') || onBlockEdge ? '0' : '',
+      right: edge.includes('e') || onBlockEdge ? '0' : '',
+      margin: onBlockEdge ? '0 auto' : onInlineEdge ? 'auto 0' : '0',
       cursor: this._cornerCursor(),
     });
   }
@@ -481,6 +508,8 @@ export class ResizeController implements ReactiveController {
   }
 
   private _removeCornerButton(): void {
+    this._cornerObserver?.disconnect();
+
     if (!this._cornerBtn) {
       return;
     }
@@ -494,7 +523,7 @@ export class ResizeController implements ReactiveController {
   private _cornerCursor(): string {
     switch (this._opts.direction) {
       case 'both':
-        return `${this._defaultHandleEdge()}-resize`;
+        return this._edgeCursor(this._handleEdge());
       case 'horizontal':
         return 'ew-resize';
       case 'vertical':

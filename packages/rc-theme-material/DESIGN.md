@@ -344,9 +344,9 @@ when their presentation belongs to a themed menu, toolbar, or other component
 context. Add `data-rc-native="off"` to opt an element and its descendants out of
 the native layer. `css-components.css` provides
 appearance and CSS-visible states for `.rc-button`, `.rc-chip`,
-`.rc-chip-group`, `.rc-select`, `.rc-textarea`, `.rc-card`, `.rc-list`, and
-`details.rc-disclosure`; each recipe is also exported selectively. These
-recipes do not add behavior, events, popup replacement, or measured overflow.
+`.rc-chip-group`, `.rc-select`, `.rc-textarea`, `.rc-card`, `.rc-list`,
+`.rc-description-list`, and `details.rc-disclosure`; each recipe is also
+exported selectively. These recipes do not add behavior, events, popup replacement, or measured overflow.
 
 To bring a brand scheme, generate one with Material Theme Builder and declare
 its `--md-sys-color-*` values on the theme scope, after the import. Keep the
@@ -385,29 +385,15 @@ Neither ships with the theme. Load Roboto (or your brand face, set through
 give every icon marker the font in one rule:
 
 ```css
-:is(
-  [data-rc-icon],
-  [data-rc-button-icon],
-  [data-rc-button-selected-icon],
-  [data-rc-chip-icon],
-  [data-rc-list-leading],
-  [data-rc-menu-icon],
-  [data-rc-menu-leading],
-  [data-rc-navigation-icon],
-  [data-rc-navigation-collapse-icon],
-  [data-rc-navigation-expand-icon],
-  [data-rc-segmented-button-selected-icon]
-) {
+[data-rc-icon] {
   font-family: 'Material Symbols Outlined';
 }
 ```
 
-Without it, markers render their ligature text (`menu`, `close`). The rule
-includes the list and menu leading markers, which hold icons in list rows and
-in actions that `rc-adaptive-menu` promotes or overflows. Three
-markers get no sizing from the theme, so give them a `font-size` as well:
-`data-rc-navigation-collapse-icon`, `data-rc-navigation-expand-icon` and
-`data-rc-segmented-button-selected-icon`. The rest follow
+Without it, markers render their ligature text (`menu`, `close`). One marker
+covers icons in buttons, chips, list rows, menu items, navigation, and actions
+that `rc-adaptive-menu` promotes or overflows, including the
+`data-rc-icon="selected"`, `"expand"`, and `"collapse"` variants. All follow
 `--rc-icon-font-size` and `--rc-icon-font-line-height`.
 
 Mark decorative icons `aria-hidden="true"` and put the accessible name on the
@@ -435,7 +421,7 @@ control.
   Content inside a container uses a step **below** it, so a card on a dialog
   is `surface-container-low`, never the dialog's own step (it would vanish).
 
-- **Error is a tone, not a component.** Add `data-tone="danger"` to a button
+- **Error is a tone, not a component.** Add `data-rc-tone="error"` to a button
   variant for destructive actions; `rc-field` shows error state from native
   validity or `invalid`.
 - **Color never carries meaning alone.** Pair it with text, an icon or shape.
@@ -619,7 +605,9 @@ script gate of its own.
 
 From narrowest to broadest:
 
-1. One geometry token, such as `--rc-carousel-slide-size`.
+1. One geometry token, or a small set such as `--rc-carousel-slides-per-view`
+   and `--rc-carousel-peek`; `rc-carousel` handles the static layout when all
+   slides fit and reports it as `:state(static)`.
 1. A coordinated token set for tracks or placement, as with `rc-card` and
    `rc-list-item` region tokens, often inside a container query.
 1. An attribute or property written from app state when the mode changes
@@ -733,7 +721,7 @@ for safe areas, so do not add the same inset a second time.
 | Segmented list or accordion group            | extra-large outer ends, extra-small inner corners, 2px gaps |
 
 Do not round a single element inside a group; the theme assigns group
-corners from position (`data-rc-list-position` on list items,
+corners from position (`:state(first)`, `:state(last)`, and `:state(only)` on list items,
 `:first-child`/`:last-child` in accordions).
 
 ## Motion
@@ -775,14 +763,14 @@ navigation component chosen by size class, and at most one FAB.
   <rc-app-bar scroll-target="#content">
     <h1 class="app-title">Library</h1>
     <rc-adaptive-menu slot="trailing" label="Library actions" max-shown="1">
-      <rc-button icon-only class="rc-icon-button--standard" data-priority="20">
+      <rc-button icon-only class="rc-icon-button--standard" data-rc-action-priority="20">
         <button type="button" aria-label="Search">
-          <span data-rc-menu-leading aria-hidden="true">search</span>
-          <span data-rc-menu-label>Search</span>
+          <span data-rc-icon aria-hidden="true">search</span>
+          <span data-rc-label>Search</span>
         </button>
       </rc-button>
       <rc-button class="rc-button--text" slot="overflow">
-        <button type="button"><span data-rc-menu-label>Settings</span></button>
+        <button type="button"><span data-rc-label>Settings</span></button>
       </rc-button>
     </rc-adaptive-menu>
   </rc-app-bar>
@@ -836,7 +824,11 @@ var(--rc-app-bar-block-size))`; both values are published on the bar's
   the rest in `rc-adaptive-menu` overflow. Author each action as an
   `rc-button`: icon-only with `.rc-icon-button--standard` when promoted, and
   `.rc-button--text` with `slot="overflow"` when it should always stay in the
-  menu. Larger `data-priority` values are promoted first, up to `max-shown`.
+  menu. Larger `data-rc-action-priority` values are promoted first, up to `max-shown`.
+  Promoted actions with an icon show icon-only; mark a pane's one primary
+  action `data-rc-action-show-label` on wide screens to keep its label, and
+  style it as a labeled button (`.rc-button--tonal`) rather than an icon
+  button.
   The component never measures space, so write `max-shown` from size-class
   state. Utilities like Settings and Help belong in overflow, not in
   navigation.
@@ -858,6 +850,18 @@ var(--rc-app-bar-block-size))`; both values are published on the bar's
 - **Floating layer.** The FAB and other floating controls clear whatever is
   docked at the bottom: the navigation bar, and a persistent sheet's peek by
   16px plus the safe-area inset.
+- **Pagination.** Prefer infinite scroll or "Load more" for feeds; use
+  `rc-pagination` for bounded result sets where position matters, such as
+  tables and search results. The theme draws 40dp page items with a 48dp
+  target, the current page on `secondary-container`, and icon-button steps
+  whose chevrons mirror in RTL. After a client-side page change, move focus to
+  the start of the new results.
+- **Breadcrumbs.** Material 3 has no breadcrumb, so use `rc-breadcrumbs` only
+  where the hierarchy is deeper than the navigation suite shows, such as
+  settings or file trees, and only on medium and wider windows. On compact
+  windows, the app bar's back action replaces the trail. The theme draws Body
+  Medium links in `on-surface-variant` with a 48px target and the current page
+  in `on-surface`; the chevron separator follows the reading direction.
 
 ### Actions and emphasis
 
@@ -875,11 +879,11 @@ var(--rc-app-bar-block-size))`; both values are published on the bar's
 
 <rc-button icon-only class="rc-icon-button--standard">
   <button type="button" aria-label="Edit">
-    <span data-rc-button-icon aria-hidden="true">edit</span>
+    <span data-rc-icon aria-hidden="true">edit</span>
   </button>
 </rc-button>
 
-<rc-button class="rc-button--outlined" data-tone="danger">
+<rc-button class="rc-button--outlined" data-rc-tone="error">
   <button type="button">Delete account</button>
 </rc-button>
 ```
@@ -889,8 +893,8 @@ var(--rc-app-bar-block-size))`; both values are published on the bar's
   `.rc-button--extra-small` to `.rc-button--extra-large`, plus `.rc-button--narrow`
   or `.rc-button--wide`, for expressive sizes. Every size keeps a 48px
   activation area.
-- Toggle buttons use `rc-button toggle` with `data-rc-button-icon` and
-  `data-rc-button-selected-icon`; selection shows by shape and color, and is
+- Toggle buttons use `rc-button toggle` with `data-rc-icon` and
+  `data-rc-icon="selected"`; selection shows by shape and color, and is
   announced through `aria-pressed`.
 - Menus open from `rc-menu-button`; give an icon-only trigger an accessible
   name. `.rc-menu-button--narrow` is for tight app-bar trailing groups.
@@ -920,7 +924,7 @@ dimensions, and write the choice from app state:
       <rc-button class="rc-button--text">
         <button value="cancel">Keep editing</button>
       </rc-button>
-      <rc-button class="rc-button--text" data-tone="danger">
+      <rc-button class="rc-button--text" data-rc-tone="error">
         <button value="discard">Discard</button>
       </rc-button>
     </form>
@@ -974,7 +978,7 @@ dimensions, and write the choice from app state:
   `rc-list selection="single"` and commit on confirm, or immediately on
   selection when there is no confirm button.
 - **Confirmations** state the consequence in the headline, put the
-  destructive action last with `data-tone="danger"`, and label buttons with
+  destructive action last with `data-rc-tone="error"`, and label buttons with
   verbs rather than OK.
 - Use `default-open` for an initially open uncontrolled dialog; `open` makes
   the dialog controlled (see [Framework notes](#framework-notes)).
@@ -991,8 +995,6 @@ coexists with the page.
     <button
       type="button"
       data-rc-bottom-sheet-handle
-      data-rc-dialog-resize-axis="y"
-      data-rc-dialog-resize-origin="top"
       aria-label="Resize sheet"
     ></button>
     …
@@ -1071,22 +1073,22 @@ scrim. It fades rather than sliding, like every other surface here.
 ### Lists and settings
 
 `rc-list` and `rc-list-item` are Material lists. Slots map to the M3 list
-anatomy: `leading` (icon, avatar or native control, with `data-rc-list-leading`
-for icon geometry), the default headline and supporting text, `trailing`
+anatomy: `leading` (icon, avatar or native control; an `<svg>` or `data-rc-icon`
+takes icon geometry), the default headline and supporting `<small>` text, `trailing`
 (metadata or an action), and `details` for expandable content.
 
 ```html
 <h2 class="section-heading" id="display">Display</h2>
 <rc-list variant="segmented" aria-labelledby="display">
   <rc-list-item>
-    <span slot="leading" data-rc-list-leading aria-hidden="true">dark_mode</span>
+    <span slot="leading" data-rc-icon aria-hidden="true">dark_mode</span>
     <label for="dark">Dark theme</label>
     <rc-switch slot="trailing"><input id="dark" type="checkbox" /></rc-switch>
   </rc-list-item>
   <rc-list-item interactive action-target="text-size">
-    <span slot="leading" data-rc-list-leading aria-hidden="true">text_fields</span>
+    <span slot="leading" data-rc-icon aria-hidden="true">text_fields</span>
     <a id="text-size" href="/settings/text-size">Text size</a>
-    <small data-rc-list-supporting>Medium</small>
+    <small>Medium</small>
   </rc-list-item>
 </rc-list>
 ```
@@ -1097,7 +1099,13 @@ for icon geometry), the default headline and supporting text, `trailing`
   is `rc-segmented-button`; longer enums open a single-choice dialog from a
   row showing the current value as supporting text. Navigation and
   dialog-opening rows use `interactive` with `action-target`, so the whole row
-  forwards to one real link or button.
+  forwards to one real link or button. They carry no chevron.
+- A row can pair that whole-row action with one supplemental trailing icon
+  button, such as Sync now beside a sync account or Ignore beside an
+  ingredient. The theme draws a short vertical `outline-variant` divider
+  before an icon-only `rc-button` in an `interactive` row's trailing slot, as
+  in Android settings. Keep the row's action target on the headline, not on
+  the trailing button, and use at most one trailing action per row.
 - The theme does not restyle the action target itself, so reset a link used
   as a row headline:
 
@@ -1126,6 +1134,32 @@ for icon geometry), the default headline and supporting text, `trailing`
   permanent action row on every item or a hidden long-press menu.
 - Keep one primary target per row. A trailing icon button is a second target
   only when the row itself does something else.
+
+### Data tables
+
+Material 3 has no data table, so `rc-data-table` keeps the Material 2 data
+table metrics in M3 roles: a 56px header and 52px rows, 16px cell padding,
+`outline-variant` dividers, Title Small headers in `on-surface-variant` and
+Body Medium cells. Hovered rows take the on-surface hover state layer, and the
+sort buttons in sortable headers take the full state layers with a 48px
+target. Use a table when people compare values across rows; use `rc-list` for
+items they act on one at a time. On compact windows, show fewer columns or
+switch to a list rather than scrolling a wide table sideways. Pair it with
+`rc-pagination` for long result sets, and say in the table's `<caption>` that
+the column header buttons sort it.
+
+### Description lists
+
+Show a record's facts, or a log entry's fields, as a native
+`<dl class="rc-description-list">` from `css-components.css`. Terms take Body
+Medium in `on-surface-variant` above their values, and items grouped in a
+`<div>` tile into columns at least 12rem wide; set
+`--rc-description-list-item-min-inline-size` to change that. Add
+`.rc-description-list--inline` for key and value pairs read side by side, such
+as structured log fields, and `.rc-description-list--dense` inside table cells
+and other tight spaces. Long terms and values wrap within their columns. Use a
+description list for a few facts about one thing, and a data table when people
+compare the same facts across many.
 
 ### Disclosures and accordions
 
@@ -1196,6 +1230,12 @@ rc-card.card-outlined {
 - `selected` shows a selection outline for multi-select collections.
 - Use `rc-carousel` for a scrollable row of media, not for primary content
   the user must see.
+- Use `rc-page-turner` for content read one page at a time, such as recipe
+  steps. Pages sit on `surface-container`, and turns use the theme's default
+  spatial motion. Keep pages opaque: a turning page has to hide the page
+  beneath it. The blank `page-back` layer uses
+  `--rc-page-turner-page-back-background`, mapped to `surface-container`;
+  override that token when a page needs a different back color.
 - Media needs a failure state. A missing or broken image renders a
   placeholder surface, never the browser's broken-image icon or the alt text
   as the visual. Card media is decorative (`alt=""`) when the title names the
@@ -1276,6 +1316,19 @@ rc-card.card-outlined {
   Determinate when you know the amount; `indeterminate` otherwise. Label it,
   and use `value-text` for a readable status. The theme has no circular
   indicator yet.
+- **Meter.** `rc-meter` wraps `<meter>` for a level within a known range,
+  such as quota used or disk health, not for task progress. Set `low`, `high`,
+  and `optimum` on the `<meter>`: the theme colors the optimum region primary,
+  suboptimal tertiary, and poor error, each over its own container track. Mark
+  thresholds with a `<datalist>` and pair region color with visible status text.
+  Associate that text using `aria-describedby`, or include the meaning in the
+  meter's accessible value text.
+- **Bar chart.** `rc-bar-chart` draws a `<table>` with one row per bar, so
+  write the data as a table with a `<caption>`, row headers, and values in
+  `<data>` elements. Bars take primary 40 in light and primary 60 in dark, a
+  mark that holds contrast on both surfaces. Mark a running total with
+  `data-rc-partial` on its row, and draw limits as `<datalist>` reference
+  lines labeled with their meaning.
 - **Live regions.** Announce outcomes, such as Saved or 3 items imported, not
   every tick of progress.
 - **Empty states** use body text and one action, not an illustration alone.
@@ -1284,7 +1337,7 @@ rc-card.card-outlined {
   focused or hovered trigger. Keep the content non-interactive, and use it for
   supplemental context rather than required instructions. The theme maps its
   surface to `inverse-surface` and its text to `inverse-on-surface`.
-- **Rich tooltips.** Use `rc-popover data-rc-material-rich-tooltip` for an
+- **Rich tooltips.** Use `rc-popover class="rc-popover--rich"` for an
   explanatory panel with an optional action. Author a named non-modal dialog
   surface in the `content` slot with direct `h2`, `p`, and optional `footer`
   children. Set `open-on-hover` and `open-on-focus` only when users can move
@@ -1312,11 +1365,13 @@ widths; route between panes instead.
 
 ## Accessibility and interaction states
 
-- **State layers.** Interactive surfaces show hover (8%), focus (12%) and
-  pressed (12%) layers of their foreground color. Components draw their
+- **State layers.** Interactive surfaces show hover (8%), focus (10%) and
+  pressed (10%) layers of their foreground color (dragged surfaces use 16%). Components draw their
   own; add `.rc-state-layer` to custom interactive elements that already set a
   border radius.
-- **Focus.** Keep the visible focus ring. When a surface closes or a control
+- **Focus.** Keep the visible focus ring: a 3px `secondary` outline drawn
+  2px outside the control (`--md-sys-state-focus-indicator-thickness` and
+  `--md-sys-state-focus-indicator-outer-offset`). When a surface closes or a control
   moves, put focus somewhere sensible: the trigger, or the same action in its
   new position.
 - **Targets.** 48px minimum activation area for everything a finger can hit;

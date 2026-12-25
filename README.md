@@ -13,8 +13,10 @@ Components are fully typed and developed primarily with [Lit](https://lit.dev).
 > `npm install @rcarls/rc-webcomponents@next` and use the preview documentation, which may cover
 > APIs that are not available in the latest stable release.
 
-Runtime support covers the current and previous stable Chromium, Firefox, and Safari releases,
-plus current Chrome on Android and Safari on iOS. Packages are browser modules: render native
+Target runtime support covers the current and previous stable Chromium, Firefox, and Safari releases,
+plus current Chrome on Android and Safari on iOS. The core packages are being validated for a
+minimum of Chrome 100, Firefox 100, and Safari/iPadOS 15.4; optional themes and plugins can
+declare higher requirements. Packages are browser modules: render native
 fallback markup on the server and register components from a client-only entry point. See the
 [compatibility](https://richardcarls.github.io/rc-webcomponents/guide/compatibility),
 [accessibility testing](https://richardcarls.github.io/rc-webcomponents/guide/accessibility-testing),
@@ -146,11 +148,15 @@ so they behave well with React, Vue, Solid, Angular, or no framework at all.
 | [`rc-toolbar`](packages/rc-toolbar/)                                   | Toolbar that groups consumer-supplied controls into one tab stop with arrow-key navigation                                                                                                                      | rc-common                                       |
 | [`rc-adaptive-menu`](packages/rc-adaptive-menu/)                       | Priority-aware action toolbar that preserves authored controls while moving lower-priority actions into an overflow menu                                                                                        | rc-common                                       |
 | [`rc-app-bar`](packages/rc-app-bar/)                                   | App bar modeled after Material 3 Top app bar, with slots and optional scroll behavior                                                                                                                           | rc-common                                       |
+| [`rc-breadcrumbs`](packages/rc-breadcrumbs/)                           | Breadcrumb trail enhancer for a native `<nav>` and ordered list of links, following the WAI-ARIA Breadcrumb pattern                                                                                             | rc-common                                       |
+| [`rc-pagination`](packages/rc-pagination/)                             | Pagination enhancer for a native `<nav>` holding page links or buttons, with a server-safe page range helper                                                                                                    | rc-common                                       |
+| [`rc-data-table`](packages/rc-data-table/)                             | Sortable-header enhancer for a native `<table>`, following the WAI-ARIA sortable table example                                                                                                                  | rc-common                                       |
 | [`rc-button`](packages/rc-button/)                                     | Progressive-enhancement action wrapper for a direct native `<button>` or `<a href>`, with structural state affordances for buttons                                                                              | None                                            |
 | [`rc-card`](packages/rc-card/)                                         | Design-system-neutral vertical and horizontal card shell with slots, parts, grid coordination, and optional action-target click forwarding                                                                      | rc-common                                       |
 | [`rc-scroller`](packages/rc-scroller/)                                 | Native scroll region with optional centered content and fullbleed layout tracks                                                                                                                                 | rc-common                                       |
 | [`rc-virtual-scroller`](packages/rc-virtual-scroller/)                 | Headless virtualization wrapper reporting the visible index range for a consumer-owned list or grid                                                                                                             | rc-common                                       |
 | [`rc-carousel`](packages/rc-carousel/)                                 | WAI-ARIA APG carousel pattern built on native CSS scroll-snap and consumer-controlled slide sizing                                                                                                              | rc-common                                       |
+| [`rc-page-turner`](packages/rc-page-turner/)                           | One page at a time from a stack of light-DOM pages, turned with a compositor-only page flip (WAI-ARIA APG carousel pattern)                                                                                     | rc-common                                       |
 | [`rc-list`](packages/rc-list/)                                         | Shared-column list rows with standard/segmented appearances and native-backed selection                                                                                                                         | None                                            |
 | [`rc-chip`](packages/rc-chip/)                                         | Chip wrapper for native actions, links, filters, and inputs                                                                                                                                                     | None                                            |
 | [`rc-chip-group`](packages/rc-chip-group/)                             | Adaptive wrapping and scrolling layout for native-backed chips and arbitrary elements                                                                                                                           | rc-chip, rc-common                              |
@@ -174,14 +180,18 @@ so they behave well with React, Vue, Solid, Angular, or no framework at all.
 | [`rc-tooltip`](packages/rc-tooltip/)                                   | Tooltip wrapper for a consumer-owned trigger and descriptive content                                                                                                                                            | rc-common                                       |
 | [`rc-switch`](packages/rc-switch/)                                     | Switch wrapper that enhances a native `<input type="checkbox">`                                                                                                                                                 | None                                            |
 | [`rc-slider`](packages/rc-slider/)                                     | Single-thumb slider backed by a native `<input type="range">`                                                                                                                                                   | rc-common                                       |
-| [`rc-progress`](packages/rc-progress/)                                 | Native `<progress>` enhancer with a formatted value display and indeterminate handling                                                                                                                          | rc-common                                       |
+| [`rc-progress`](packages/rc-progress/)                                 | Native `<progress>` enhancer with a formatted value display, a styleable track and fill, and an indeterminate state                                                                                             | rc-common                                       |
+| [`rc-meter`](packages/rc-meter/)                                       | Native `<meter>` enhancer with severity colors from `low`, `high`, and `optimum`, and labeled threshold marks                                                                                                   | rc-common                                       |
+| [`rc-bar-chart`](packages/rc-bar-chart/)                               | Column chart drawn from a native `<table>`, with reference lines, partial values, and a keyboard reading                                                                                                        | rc-common                                       |
 | [`rc-range-slider`](packages/rc-range-slider/)                         | Two-thumb range slider backed by native range inputs for min/max values                                                                                                                                         | rc-common                                       |
 | [`rc-transfer-list`](packages/rc-transfer-list/)                       | Transfer list that enhances a native `<select multiple>` into available and selected panes                                                                                                                      | rc-common, rc-listbox, rc-toolbar               |
 | [`rc-virtual-canvas`](packages/rc-virtual-canvas/)                     | Scrollable virtual canvas for rendering large coordinate-space content                                                                                                                                          | None                                            |
 | [`rc-theme-material`](packages/rc-theme-material/)                     | Material 3 CSS theme and token bridge for rc-webcomponents                                                                                                                                                      | None                                            |
 | [`rc-theme-substrate`](packages/rc-theme-substrate/)                   | Lightweight CSS reference theme for app-oriented rc-webcomponents layouts                                                                                                                                       | None                                            |
+| [`rc-theme-tailwind`](packages/rc-theme-tailwind/)                     | Tailwind CSS v4 token bridge and calm SaaS CSS theme for rc-webcomponents                                                                                                                                       | None                                            |
 | [`rc-theme-win31`](packages/rc-theme-win31/)                           | Windows 3.1 era CSS theme and token bridge for rc-webcomponents                                                                                                                                                 | None                                            |
 | [`rc-webcomponents`](packages/rc-webcomponents/)                       | Aggregate package that re-exports and defines the rc-webcomponents collection                                                                                                                                   | all component packages                          |
+| [`rc-react`](packages/rc-react/)                                       | React wrappers for every rc-webcomponents element, with typed props, events, and refs, plus `RCRegister` for server-rendered tags                                                                               | rc-webcomponents                                |
 | [`rc-search-bar`](packages/rc-search-bar/)                             | Search field/view wrapper for a native `<input type="search">` with clear, suggestions, and debounced events                                                                                                    | rc-common                                       |
 
 ## Development
@@ -195,15 +205,49 @@ local suite uses Chromium; `yarn test:full` runs Chromium, Firefox, and WebKit s
 bound browser-session resource use. CI always runs the full browser matrix.
 The documentation site uses Docusaurus.
 
+The [screen-reader checks](test/assistive/README.md) map every public element to an automated
+scenario or a manual evaluation. Run `yarn at:coverage` for the inventory and `yarn test:assistive`
+for the fixture checks in Docker. Run TalkBack separately on the Android emulator.
+
 After `yarn build`, `yarn audit:performance` checks package and theme size budgets and
-`yarn benchmark:browser` checks representative Chromium runtime budgets. Reports are written to
-the ignored `.performance/` directory.
+`yarn benchmark:browser` checks frame-count budgets for theme and component motion.
+`yarn benchmark:compare` times the runtime scenarios against a base commit with
+[Tachometer](https://github.com/google/tachometer): the merge base with `origin/develop`, or
+`HEAD^` on `develop` (export another base with `node scripts/benchmark-compare.mjs prepare <ref>`).
+It fails only when a scenario's 95% interval is entirely above +10%. The Benchmarks workflow runs
+it for pushes to `develop` and for pull requests. Reports are written to the ignored
+`.performance/` directory.
 
 Maintainers should follow the [tag-driven npm release guide](RELEASING.md) when versioning or
 publishing the synchronized workspace packages.
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for component architecture, API updates,
+documentation, and browser testing.
+
 > **Note:** Use the root `build` script to build all workspace packages in topological order.
 > Rebuild package dependencies before running tests.
+
+### Host setup
+
+Docker is the supported test environment, and `yarn test`, `yarn test:full`, `yarn ci`, and the
+screenshot and benchmark scripts always run in it. The host needs only:
+
+- Node.js 24, the version in `.nvmrc` that CI and the Playwright image use. A version manager
+  such as `fnm`, `nvm`, or `mise` picks it up from that file.
+- Yarn through Corepack: `corepack enable`. Without write access to Node's install directory, pass
+  `--install-directory` a directory on your `PATH`, such as `~/.local/bin`.
+- Docker, running and reachable from your shell. On WSL 2, enable Docker Desktop's WSL
+  integration for the distro.
+
+Then run `yarn install` and `yarn build`.
+
+The `:host` script variants (`yarn test:host`, `yarn test:full:host`, ...) and per-package
+`test:browser` scripts run on host browsers for quick single-file iteration. They are not
+authoritative: screenshot comparisons fail on the host by design. Install the browsers that match
+the locked Playwright version once with `yarn test:host:install`, or pass names to install only some,
+as in `yarn test:host:install chromium`. On Debian or Ubuntu, `sudo yarn playwright install-deps`
+adds the system libraries the browsers need; on other distributions, install them through the
+system package manager.
 
 ### AI Agents
 

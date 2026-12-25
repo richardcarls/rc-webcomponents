@@ -1,12 +1,12 @@
 ---
 title: rc-field
+description: 'Accessible field wrapper for a native input or textarea with labels and supporting text.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { FieldDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-field
 
@@ -23,35 +23,9 @@ Accessible field wrapper for a native input or textarea with labels and supporti
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
+<Install tag="rc-field" />
 
-```sh
-npm install @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
-
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-field/define';
-```
-
-## Live demo
-
-Filled is the Material theme's default treatment. Add `rc-field--outlined` for the outlined
-variant. The unthemed component retains a compact, system-color presentation.
-
-<FieldDemo />
-
-## Native-first composition
+## Usage
 
 Place exactly one native `<input>` or `<textarea>` directly inside the field. The control stays in
 light DOM and remains the source of truth for its value, form submission, autofill, browser
@@ -80,6 +54,13 @@ a native label is also valid:
 </label>
 ```
 
+## Live demo
+
+Filled is the Material theme's default treatment. Add `rc-field--outlined` for the outlined
+variant. The unthemed component retains a compact, system-color presentation.
+
+<FieldDemo />
+
 ## Grouped controls
 
 A `<fieldset>` placed directly inside the field groups several native controls into one field, such
@@ -102,10 +83,10 @@ control. Supporting text describes the fieldset.
 ```
 
 The first text-like input or textarea is the primary control: `control` returns it, `focus()`
-moves to it, and `data-populated` follows its value. The field stays focused while focus moves
-between its controls. `data-disabled` follows the fieldset's `disabled`, `data-required` any
-required control, and `data-invalid` any control that fails validation, which also gets
-`aria-invalid`. Use `controls` for every grouped control and `group` for the fieldset.
+moves to it, and `:state(populated)` follows its value. The field stays focused while focus
+moves between its controls. `:state(disabled)` follows the fieldset's `disabled`, and
+`:state(invalid)` any control that fails validation, which also gets `aria-invalid`. Use
+`controls` for every grouped control and `group` for the fieldset.
 
 The primary control grows to fill the row. Selects and enhanced controls such as `rc-select` keep
 their own width and attach before or after it in source order.

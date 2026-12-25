@@ -19,10 +19,11 @@
         rc-chip > :is(button, a[href], label),
         rc-chip > label > input:is([type='checkbox'], [type='radio']),
         rc-combobox > select,
+        rc-data-table > table > thead th[data-rc-sort-key] > :is(button, a[href]),
         rc-fab > button,
         rc-fab-menu > [slot='trigger'],
         rc-field > :is(input, select, textarea),
-        rc-field > [data-rc-field-control] > :is(input, select, textarea),
+        rc-field > :is([data-rc-field-control], rc-select, rc-combobox, rc-textarea) > :is(input, select, textarea),
         rc-field > fieldset > :is(input, select, textarea),
         rc-listbox > select,
         rc-markdown-editor > textarea,
@@ -48,10 +49,11 @@
         rc-chip > :is(button, a[href], label),
         rc-chip > label > input:is([type='checkbox'], [type='radio']),
         rc-combobox > select,
+        rc-data-table > table > thead th[data-rc-sort-key] > :is(button, a[href]),
         rc-fab > button,
         rc-fab-menu > [slot='trigger'],
         rc-field > :is(input, select, textarea),
-        rc-field > [data-rc-field-control] > :is(input, select, textarea),
+        rc-field > :is([data-rc-field-control], rc-select, rc-combobox, rc-textarea) > :is(input, select, textarea),
         rc-field > fieldset > :is(input, select, textarea),
         rc-listbox > select,
         rc-markdown-editor > textarea,
@@ -208,12 +210,12 @@
 
   :where(.rc-theme-win31:not([data-rc-native='off']))
     rc-menu
-    :is([role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio'])[data-active]:not(
+    :is([role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio'])[data-rc-active]:not(
       :where([data-rc-native='off'], [data-rc-native='off'] *)
     ),
   :host(:not([data-rc-native='off']).rc-theme-win31)
     rc-menu
-    :is([role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio'])[data-active]:not(
+    :is([role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio'])[data-rc-active]:not(
       :where([data-rc-native='off'], [data-rc-native='off'] *)
     ) {
     background: var(--rc-menu-active-bg, color-mix(in srgb, Highlight 8%, transparent));

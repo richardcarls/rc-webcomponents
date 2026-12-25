@@ -4,6 +4,7 @@ import '@rcarls/rc-adaptive-menu/define';
 import '@rcarls/rc-button/define';
 import '@rcarls/rc-card/define';
 import '@rcarls/rc-chip/define';
+import '@rcarls/rc-data-table/define';
 import '@rcarls/rc-dialog/define';
 import '@rcarls/rc-fab-menu/define';
 import '@rcarls/rc-field/define';
@@ -41,6 +42,7 @@ const OWNED = `
   <rc-chip variant="filter"><label><input id="chip-input" type="checkbox">Chip</label></rc-chip>
   <rc-menu><button id="menu-row" role="menuitem" type="button">Menu row</button></rc-menu>
   <rc-navigation-rail><button id="rail-toggle" slot="toggle" type="button">Toggle</button></rc-navigation-rail>
+  <rc-data-table><table><thead><tr><th scope="col" data-rc-sort-key="name"><button type="button">Sort header</button></th></tr></thead></table></rc-data-table>
 `;
 
 let nativeSheet: HTMLStyleElement | undefined;
@@ -132,8 +134,8 @@ test('native opt-out and adaptive overflow rows remain unchanged across the nati
   const markup = `
     <div data-rc-native="off"><button id="opted-out" type="button">Third-party</button></div>
     <rc-adaptive-menu max-shown="1" style="--rc-adaptive-menu-item-gap: 17px">
-      <button id="promoted" data-priority="10" type="button">Promoted</button>
-      <button id="overflowed" data-priority="1" type="button">Overflow</button>
+      <button id="promoted" data-rc-action-priority="10" type="button">Promoted</button>
+      <button id="overflowed" data-rc-action-priority="1" type="button">Overflow</button>
     </rc-adaptive-menu>`;
   const unstyled = themed(markup);
 
@@ -193,7 +195,7 @@ test('native styles preserve FAB-menu triggers and grouped field controls', asyn
 
 test('native menu protection preserves authored active and current states', async () => {
   const markup = `<rc-menu style="--rc-menu-item-gap: 13px">
-    <button id="active" type="button" role="menuitem" data-active>Active</button>
+    <button id="active" type="button" role="menuitem" data-rc-active>Active</button>
     <button id="current" type="button" role="menuitem" aria-current="true">Current</button>
   </rc-menu>`;
   const unstyled = themed(markup);

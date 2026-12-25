@@ -17,6 +17,7 @@ npm install @rcarls/rc-common
 ```js
 import {
   AnchorController,
+  ControlledIndexController,
   DragController,
   DragGestureController,
   ItemsCollectionController,
@@ -31,7 +32,7 @@ import {
   ScrollObserverController,
   TypeaheadController,
 } from '@rcarls/rc-common';
-import { RovingTabIndexMixin, keyInteraction, keyNavigation } from '@rcarls/rc-common';
+import { RovingTabIndexMixin, keyNavigation } from '@rcarls/rc-common';
 import {
   findExtremeSnapIndex,
   findNearestScrollAncestor,
@@ -39,6 +40,7 @@ import {
   findNextSnapIndex,
   getDirectChildren,
   isFocusable,
+  nativeLabelText,
   pinElementBox,
   snapToStep,
   valueToPercent,
@@ -57,10 +59,11 @@ Check this inventory before adding package-local interaction or DOM utility code
 | `ActiveDescendantController`                                           | Managing `aria-activedescendant` virtual focus in listbox / combobox patterns                                               |
 | `AnchorController`                                                     | Positioning floating UI relative to an anchor with native CSS anchor positioning and a script fallback                      |
 | `ClickDelegateController`                                              | Extending plain pointer clicks on a host to a same-root native anchor or button target                                      |
+| `ControlledIndexController`                                            | Managing silent controlled writes and user-request events for an `activeIndex`/`defaultActiveIndex` pair                    |
 | `DragController`                                                       | Pointer and keyboard drag-to-move behavior                                                                                  |
 | `DragGestureController`                                                | Single-pointer activation, capture, deltas, duration, and recent velocity                                                   |
+| `FormResetController`                                                  | Reading a native control's restored value after an uncanceled form reset                                                    |
 | `ItemsCollectionController`                                            | Filtering selectable and action items while preserving their distinct option kinds                                          |
-| `KeyboardInteractionDirective` / `keyInteraction`                      | Tracking pointer vs keyboard interaction mode on a rendered element                                                         |
 | `KeyboardNavigationDirective` / `keyNavigation`                        | Mapping APG arrow-key models to navigation actions                                                                          |
 | `LocaleController`                                                     | Re-rendering on a host's UI locale change, for `Intl` formatting in render                                                  |
 | `MessagesController`, `registerMessages`, `resolveMessages`            | Built-in component text: per-element overrides, registered translations, English defaults                                   |
@@ -79,7 +82,9 @@ Check this inventory before adding package-local interaction or DOM utility code
 | `findNearestSnapIndex`, `findNextSnapIndex`, `findExtremeSnapIndex`    | Choosing numeric anchor indices without assigning component meaning                                                         |
 | `parseCssTime`                                                         | Reading a CSS `<time>` custom property (`300ms`, `.3s`) as milliseconds for Web Animations                                  |
 | `cssText`                                                              | Tagging light-DOM structural CSS strings so package builds minify them                                                      |
+| `setCustomState`                                                       | Adding or removing a `:state()` custom state, where the browser supports `CustomStateSet`                                   |
 | `isFocusable`                                                          | Filtering focusable items for keyboard navigation                                                                           |
+| `nativeLabelText`                                                      | Copying a native control's label text onto a shadow-DOM surface that stands in for it                                       |
 | `pinElementBox`                                                        | Converting an element's rendered box into explicit inline geometry for resize interactions                                  |
 | `snapToStep`, `valueToPercent`                                         | Slider and range-slider numeric helpers                                                                                     |
 
@@ -115,13 +120,30 @@ translations; built-in messages format them with `Intl.NumberFormat` for the int
 Custom translations can use `numberFormat(locale)` from this package. Use `bidiIsolate(text)`
 when inserting consumer text of unknown direction into a plain-text message.
 
-Each package declares its entry in the `RcMessageCatalog` interface, so `registerMessages()`
+Each package declares its entry in the `RCMessageCatalog` interface, so `registerMessages()`
 type-checks scope names and keys for the packages you import. Registering text, or changing a
 `lang` or `dir` attribute, re-renders the affected components through `observeLocale()`, so a
 language switch needs no reload. Register before components connect to avoid a flash of
 English.
 
 ## API
+
+### `FormResetController`
+
+Pass a `control` getter and an `onReset(control)` callback. Call
+`controller.observeRoot(control.getRootNode())` when binding the native control
+to follow its current form owner, including when an external form is replaced.
+Use `controller.setForm(form)` to listen to a specific form, or
+`controller.setForm(null)` to detach. The controller detaches on host disconnect.
+
+### `ControlledIndexController`
+
+Keeps an `activeIndex`/`defaultActiveIndex` pair controlled or uncontrolled.
+The component supplies its own index normalization and change-event name,
+and retains its decorated public accessors. Host writes are silent;
+`request(index, trigger)` updates uncontrolled state and emits a composed,
+bubbling event, or only reports the request when the host controls the index.
+The controller does not move or render items.
 
 ### `DragGestureController`
 
@@ -396,10 +418,34 @@ tabindex values during roving-tabindex management. Any `tabindex` attribute is t
 
 ---
 
+### `nativeLabelText`
+
+Returns the text that names a native control: its `aria-label`, else the joined text of its
+`<label>` elements, excluding the control's own subtree, else `undefined`. A wrapping label
+therefore omits a textarea's initial content or a select's options. The authored DOM stays
+unchanged. An ID reference cannot cross into a shadow root, so a
+component whose shadow-DOM surface stands in for a light-DOM control copies this text as the
+surface's `aria-label`.
+
+```ts
+import { nativeLabelText } from '@rcarls/rc-common';
+
+const label = nativeLabelText($textarea);
+
+if (label) {
+  $editor.setAttribute('aria-label', label);
+} else {
+  $editor.removeAttribute('aria-label');
+}
+```
+
 ## Browser support
 
-| Feature                     | Requirement                                            |
-| --------------------------- | ------------------------------------------------------ |
-| Controllers and directives  | Any browser supporting Web Components + Pointer Events |
-| `AnchorController` (native) | Chrome 125+, Safari 18+, Firefox (in development)      |
-| `AnchorController` (script) | Any browser supporting Web Components                  |
+The shared runtime follows the [core compatibility tiers](https://richardcarls.github.io/rc-webcomponents/guide/compatibility).
+The feature notes below describe optional native paths within those tiers.
+
+| Feature                     | Requirement                                       |
+| --------------------------- | ------------------------------------------------- |
+| Controllers and directives  | Core minimum tier                                 |
+| `AnchorController` (native) | Chrome 125+, Safari 18+, Firefox (in development) |
+| `AnchorController` (script) | Any browser supporting Web Components             |

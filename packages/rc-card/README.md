@@ -10,7 +10,10 @@ Design-system-neutral vertical and horizontal card shell with structural slots a
 </rc-card>
 ```
 
-The host owns structure and layout, including one `rem` of default body padding.
+The host owns structure and layout, including one `rem` of default body padding
+around all body content and a `1em` gap between body children
+(`--rc-card-body-gap`). Body children keep their own boxes, so a child's
+background or border sits inside the padding. An empty body takes no space.
 Authors provide native anchors or buttons for semantics and keyboard access.
 
 Set `orientation="horizontal"` for a two-column card with a two-fifths media

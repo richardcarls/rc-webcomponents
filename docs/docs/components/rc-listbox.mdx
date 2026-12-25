@@ -1,12 +1,12 @@
 ---
 title: rc-listbox
+description: 'Listbox that keeps option DOM in light DOM for aria-activedescendant navigation.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { ListboxDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-listbox
 
@@ -29,30 +29,7 @@ directly when an application or component controls option data and selection sta
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
-
-```sh
-npm install @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
-
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-listbox/define';
-```
-
-## Live demo
-
-<ListboxDemo />
+<Install tag="rc-listbox" />
 
 ## Usage
 
@@ -97,11 +74,12 @@ listbox.addEventListener('rc-listbox-change', (event) => {
 
 Consumers may supply a `<ul>` with `<li>` children directly in the component's
 slot. On first connect, the component reads those elements to bootstrap its
-internal options. The pre-rendered list is visible and keyboard-navigable before
-JavaScript runs.
+internal options. Before JavaScript runs, the list provides readable content. Use
+`tabindex="0"` on a standalone listbox to make it reachable by Tab after upgrade.
+Use a native `<select>` when selection needs to work before upgrade.
 
 ```html
-<rc-listbox aria-label="Fruit">
+<rc-listbox aria-label="Fruit" tabindex="0">
   <ul>
     <li value="apple">Apple</li>
     <li value="banana">Banana</li>
@@ -113,11 +91,33 @@ JavaScript runs.
 Once the `options` property is set at any point, it becomes the authoritative
 source and the pre-rendered markup is replaced.
 
+## Live demo
+
+<ListboxDemo />
+
+## Accessibility
+
+The host has `role="listbox"`, with `aria-multiselectable="true"` when `multiple` is set. Options
+render with `role="option"` and `aria-selected`; disabled options have `aria-disabled="true"` and
+are skipped. Focus stays on the listbox, which tracks the active option with
+`aria-activedescendant`. Name the listbox with `aria-label` or `aria-labelledby`.
+
+| Key          | Action                                                                                 |
+| ------------ | -------------------------------------------------------------------------------------- |
+| Down Arrow   | Moves to the next option. A single-select listbox also selects it.                     |
+| Up Arrow     | Moves to the previous option. A single-select listbox also selects it.                 |
+| Home, End    | Moves to the first or last option. A single-select listbox also selects it.            |
+| Enter, Space | Selects the active option, toggles it in a multiple listbox, or runs an action option. |
+
+Key presses with Alt, Ctrl, or Meta pass through to the surrounding component, such as
+`rc-transfer-list`. See the [WAI-ARIA Listbox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/listbox/).
+
 ## Theming
 
-The default mode shows the component without a package theme applied. Use the
-shared preview controls on this page to compare inherited, light, and dark color
-schemes, or to apply the optional Material theme inside the demo frame.
+Style the light-DOM rows with `rc-listbox li[role="option"]`.
+Selected rows use `--rc-highlight` and `--rc-highlight-text` by default.
+Set `--rc-listbox-selected-bg` and `--rc-listbox-selected-color` together
+to override the pair for a listbox.
 
 Base styles (layout, system-color selection, disabled state) are injected once
 per root node with a `style[data-rc-light-dom-base="rc-listbox"]` element in

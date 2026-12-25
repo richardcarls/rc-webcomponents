@@ -8,7 +8,7 @@ export interface LineAction {
   /** Human-readable label; used as button text and accessible name. */
   label: string;
 
-  /** Icon name passed to `LineActionsOptions.createIcon`, e.g. `'mdi-lock-outline'`. */
+  /** Icon name passed to `LineActionsOptions.createIcon`, e.g. `'mdi-lock-outline'`; without an icon, the button shows `label`. */
   iconName?: string;
 
   /** Called when the action button is activated. */
@@ -43,10 +43,7 @@ export interface LineActionsOptions {
   renderButton?: (action: LineAction, btn: HTMLButtonElement) => void;
 }
 
-// Constructed once at module level and shared across all controller instances
-const WIDGET_SHEET = new CSSStyleSheet();
-
-WIDGET_SHEET.replaceSync(`
+const WIDGET_CSS = `
   .rc-line-actions {
     display: inline-flex;
     align-items: center;
@@ -75,7 +72,24 @@ WIDGET_SHEET.replaceSync(`
     background: var(--rc-line-action-hover-bg, transparent);
     color: var(--rc-line-action-hover-color, inherit);
   }
-`);
+`;
+
+let widgetSheetInstance: CSSStyleSheet | undefined;
+
+// Built on first use and shared by every instance. Constructing it lazily keeps
+// the module importable where `CSSStyleSheet` does not exist (a server render).
+function widgetSheet(): CSSStyleSheet | string {
+  if (typeof CSSStyleSheet !== 'function' || !CSSStyleSheet.prototype.replaceSync) {
+    return WIDGET_CSS;
+  }
+
+  if (!widgetSheetInstance) {
+    widgetSheetInstance = new CSSStyleSheet();
+    widgetSheetInstance.replaceSync(WIDGET_CSS);
+  }
+
+  return widgetSheetInstance;
+}
 
 const POPOVER_STYLE_ID = 'rc-line-actions-popover-style';
 
@@ -153,7 +167,7 @@ export class LineActionsController {
     this._api = api;
     this._options = options ?? {};
 
-    api.adoptStyleSheet(WIDGET_SHEET);
+    api.adoptStyleSheet(widgetSheet());
 
     this._blurHandler = () => this._hidePopover();
     api.host.addEventListener('rc-textarea-blur', this._blurHandler);
@@ -364,19 +378,16 @@ function buildButton(
 
   if (options.renderButton) {
     options.renderButton(action, $btn);
-  } else if (action.iconName) {
-    const $icon = options.createIcon?.(action.iconName) ?? null;
+  } else {
+    // Without an icon renderer, the visible label keeps the button usable.
+    const $icon = action.iconName ? (options.createIcon?.(action.iconName) ?? null) : null;
 
     if ($icon) {
       $btn.setAttribute('aria-label', action.label);
       $btn.appendChild($icon);
     } else {
-      // Fallback: data-icon attribute for hosts that process it externally
-      $btn.dataset['icon'] = action.iconName;
-      $btn.setAttribute('aria-label', action.label);
+      $btn.textContent = action.label;
     }
-  } else {
-    $btn.textContent = action.label;
   }
 
   $btn.addEventListener('mousedown', (e) => e.preventDefault());

@@ -1,7 +1,12 @@
 import { LitElement, html, type PropertyValues } from 'lit';
-import { property, queryAssignedElements } from 'lit/decorators.js';
+import { property, query, queryAssignedElements } from 'lit/decorators.js';
 
-import { ClickDelegateController } from '@rcarls/rc-common';
+import {
+  ClickDelegateController,
+  MorphRecoveryController,
+  optionalInternals,
+  setCustomState,
+} from '@rcarls/rc-common';
 
 import cardStyles from './rc-card.styles.js';
 
@@ -21,6 +26,15 @@ type SlotName = (typeof SLOT_NAMES)[number];
  * Design-system-neutral card shell with first-class structural parts and
  * optional pointer delegation to an author-provided anchor or button.
  *
+ * The body pads its content once and spaces its children with
+ * `--rc-card-body-gap`. Body children are grid items, so a child's own
+ * background or border sits inside the body padding, and their UA block
+ * margins are removed while author margins add to the gap. While the default
+ * slot holds no elements or text, the body takes no space and the card
+ * matches `:state(empty-body)`.
+ *
+ * @see {@link https://richardcarls.github.io/rc-webcomponents/components/rc-card rc-card docs}
+ *
  * @slot media - Media region, typically an image or figure.
  * @slot header - Header content above title/body.
  * @slot title - Primary card title.
@@ -38,6 +52,8 @@ type SlotName = (typeof SLOT_NAMES)[number];
  * @csspart actions - Actions region wrapper.
  * @csspart footer - Footer region wrapper.
  * @csspart state-layer - Non-interactive overlay for hover/pressed/ripple effects.
+ *
+ * @cssstate empty-body - While the default slot holds no elements or text.
  *
  * @attr selected - Declarative selected state for theme styling.
  * @attr disabled - Declarative disabled state. Disables action-target click forwarding.
@@ -94,8 +110,11 @@ type SlotName = (typeof SLOT_NAMES)[number];
  * @cssprop [--rc-card-subtitle-font=inherit] - Subtitle font shorthand.
  * @cssprop [--rc-card-body-grid-row=auto] - Grid row for the body region.
  * @cssprop [--rc-card-body-grid-column=auto] - Grid column for the body region.
- * @cssprop [--rc-card-body-padding-block=var(--rc-card-padding-block, 1rem)] - Body block-axis padding.
- * @cssprop [--rc-card-body-padding-inline=var(--rc-card-padding-inline, 1rem)] - Body inline-axis padding.
+ * @cssprop [--rc-card-body-padding-block=var(--rc-card-padding-block, 1rem)] - Body block-axis
+ *   padding, around all body content.
+ * @cssprop [--rc-card-body-padding-inline=var(--rc-card-padding-inline, 1rem)] - Body inline-axis
+ *   padding, around all body content.
+ * @cssprop {<length-percentage>} [--rc-card-body-gap=1em] - Space between body children.
  * @cssprop [--rc-card-actions-grid-row=auto] - Grid row for the actions region.
  * @cssprop [--rc-card-actions-grid-column=auto] - Grid column for the actions region.
  * @cssprop [--rc-card-actions-justify=flex-end] - Justify-content for the actions row.
@@ -108,10 +127,15 @@ type SlotName = (typeof SLOT_NAMES)[number];
  * @cssprop [--rc-card-footer-padding-inline=var(--rc-card-padding-inline, 0)] - Footer inline-axis padding.
  */
 export class RCCard extends LitElement {
+  /** Writes the element's attributes again after a DOM morph removes them. */
+  protected readonly _morphRecovery = new MorphRecoveryController(this, {
+    attributes: ['has-title', 'has-media'],
+  });
+
   static override styles = cardStyles;
 
   /** Structural layout direction. */
-  @property({ reflect: true })
+  @property({ reflect: true, useDefault: true })
   orientation: RCCardOrientation = 'vertical';
 
   /** Declarative selected state for theme styling. */
@@ -136,8 +160,35 @@ export class RCCard extends LitElement {
   @queryAssignedElements({ slot: 'subtitle', flatten: true }) private _$subtitle!: Element[];
   @queryAssignedElements({ slot: 'actions', flatten: true }) private _$actions!: Element[];
   @queryAssignedElements({ slot: 'footer', flatten: true }) private _$footer!: Element[];
+  @query('slot:not([name])') private _$bodySlot!: HTMLSlotElement | null;
+  @query('[part="body"]') private _$body!: HTMLElement | null;
+
+  private readonly _internals = optionalInternals(this);
 
   private _slotMicrotaskQueued = false;
+
+  /**
+   * Re-checks the body when its loose text is edited in place, which changes no slot
+   * assignment and so fires no `slotchange`.
+   */
+  private _textObserver: MutationObserver | undefined;
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+
+    this._textObserver ??= new MutationObserver((records) => {
+      if (records.some((record) => record.target.parentNode === this)) {
+        this._handleSlotChange();
+      }
+    });
+
+    this._textObserver.observe(this, { characterData: true, subtree: true });
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._textObserver?.disconnect();
+  }
 
   protected override firstUpdated(): void {
     this._syncSlotPresence();
@@ -152,8 +203,8 @@ export class RCCard extends LitElement {
       <div part="subtitle"><slot name="subtitle" @slotchange=${this._handleSlotChange}></slot></div>
       <div part="body"><slot @slotchange=${this._handleSlotChange}></slot></div>
       <div part="actions"><slot name="actions" @slotchange=${this._handleSlotChange}></slot></div>
-      <div part="footer"><slot name="footer" @slotchange=${this._handleSlotChange}></slot></div>
       <div part="state-layer" aria-hidden="true"></div>
+      <div part="footer"><slot name="footer" @slotchange=${this._handleSlotChange}></slot></div>
     `;
   }
 
@@ -188,6 +239,14 @@ export class RCCard extends LitElement {
     for (const slotName of SLOT_NAMES) {
       this.toggleAttribute(`has-${slotName}`, bySlot[slotName].length > 0);
     }
+
+    const empty = !(this._$bodySlot?.assignedNodes({ flatten: true }) ?? []).some(
+      ($node) => $node.nodeType === Node.ELEMENT_NODE || !!$node.textContent?.trim(),
+    );
+
+    // The shadow marker styles the body where custom states aren't supported.
+    this._$body?.toggleAttribute('empty', empty);
+    setCustomState(this._internals, 'empty-body', empty);
   }
 
   private _resolveActionTarget(): HTMLAnchorElement | HTMLButtonElement | null {

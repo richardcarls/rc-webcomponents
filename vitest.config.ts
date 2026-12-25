@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 
-import { createBrowserTestConfig } from './vitest.browser.config';
+import { browserOptimizeDeps, createBrowserTestConfig } from './vitest.browser.config';
 
 export default defineConfig({
   test: {
@@ -17,6 +17,7 @@ export default defineConfig({
         },
       },
       {
+        optimizeDeps: browserOptimizeDeps,
         test: createBrowserTestConfig(
           {
             name: 'browser-components',
@@ -27,13 +28,16 @@ export default defineConfig({
               'packages/rc-bottom-sheet/src/**/*.test.ts',
               'packages/rc-splitter/src/**/*.test.ts',
             ],
-            maxWorkers: 2,
+            // Firefox matches :focus and sends focus events only in the focused document, so
+            // concurrent files steal focus from each other's tests.
+            maxWorkers: process.env.RC_TEST_BROWSER === 'firefox' ? 1 : 2,
             sequence: { groupOrder: 1 },
           },
           1,
         ),
       },
       {
+        optimizeDeps: browserOptimizeDeps,
         test: createBrowserTestConfig(
           {
             name: 'browser-geometry',
@@ -49,12 +53,14 @@ export default defineConfig({
         ),
       },
       {
+        optimizeDeps: browserOptimizeDeps,
         test: createBrowserTestConfig(
           {
             name: 'browser-themes',
             include: [
               'packages/rc-theme-material/*.test.ts',
               'packages/rc-theme-substrate/*.test.ts',
+              'packages/rc-theme-tailwind/*.test.ts',
               'packages/rc-theme-win31/*.test.ts',
             ],
             fileParallelism: false,

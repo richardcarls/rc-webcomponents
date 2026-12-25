@@ -311,3 +311,35 @@ test('reduced motion zeros the spatial expand/collapse but only shortens the eff
   expect(detailsContentBlock).toContain('transition-duration: 0ms;');
   expect(detailsContentBlock).not.toContain('50ms');
 });
+
+test('ignores an unrelated malformed hash and scrolls to an encoded target in its own root', async () => {
+  const previousUrl = location.href;
+  const screen = render(
+    html`<div id="local target"></div>
+      <div data-testid="surface"></div>`,
+  );
+  const $root = (await screen.getByTestId('surface').element()).attachShadow({ mode: 'open' });
+
+  try {
+    history.replaceState(null, '', '#50%');
+
+    $root.innerHTML = `<rc-disclosure>
+      <details><summary>More</summary><p id="local target">Target</p></details>
+    </rc-disclosure>`;
+
+    const $disclosure = $root.querySelector('rc-disclosure');
+    const $target = $root.querySelector('p')!;
+
+    await $disclosure?.updateComplete;
+    expect($disclosure?.open).toBe(false);
+
+    const scroll = vi.spyOn($target, 'scrollIntoView');
+
+    history.replaceState(null, '', '#local%20target');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    await vi.waitFor(() => expect(scroll).toHaveBeenCalledOnce());
+    expect($disclosure?.open).toBe(true);
+  } finally {
+    history.replaceState(null, '', previousUrl);
+  }
+});

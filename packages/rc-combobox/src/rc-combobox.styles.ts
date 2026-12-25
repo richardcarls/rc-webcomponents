@@ -1,43 +1,48 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 
-export const comboboxStyles = css`
+import { iconBoxStyles, rcToken } from '@rcarls/rc-common';
+
+const comboboxStylesBase = css`
   :host {
     display: inline-block;
   }
 
-  #anchor {
+  /* Dialog mode's chipless opener is a button that is the field; undo what the box doesn't set. */
+  button[part='anchor'] {
+    appearance: none;
+    box-sizing: border-box;
+    inline-size: 100%;
+    margin: 0;
+    text-align: start;
+  }
+
+  [part='anchor'] {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: var(--rc-combobox-gap, var(--rc-control-gap, 0.25em));
-    min-block-size: var(--rc-combobox-control-block-size, var(--rc-control-block-size, auto));
-    padding: var(--rc-combobox-padding-block, var(--rc-control-padding-block, 1px))
-      var(--rc-combobox-padding-inline, var(--rc-control-padding-inline, 4px));
+    gap: var(--rc-combobox-gap, ${rcToken('--rc-control-gap')});
+    min-block-size: var(--rc-combobox-control-block-size, ${rcToken('--rc-control-block-size')});
+    padding: var(--rc-combobox-padding-block, ${rcToken('--rc-control-padding-block')})
+      var(--rc-combobox-padding-inline, ${rcToken('--rc-control-padding-inline')});
     min-width: 8em;
     cursor: text;
-    border: var(
-      --rc-combobox-border,
-      var(--rc-border, 1px solid var(--rc-border-color, ButtonBorder))
-    );
-    border-radius: var(
-      --rc-combobox-radius,
-      var(--rc-control-radius, var(--rc-radius-sm, 0.125em))
-    );
-    background: var(--rc-field, Field);
-    color: var(--rc-field-text, FieldText);
-    font-family: var(--rc-font-family, inherit);
-    font-size: var(--rc-font-size, inherit);
-    line-height: var(--rc-line-height, normal);
+    border: var(--rc-combobox-border, ${rcToken('--rc-border')});
+    border-radius: var(--rc-combobox-radius, ${rcToken('--rc-control-radius')});
+    background: ${rcToken('--rc-field')};
+    color: ${rcToken('--rc-field-text')};
+    font-family: ${rcToken('--rc-font-family', 'inherit')};
+    font-size: ${rcToken('--rc-font-size', 'inherit')};
+    line-height: ${rcToken('--rc-line-height')};
+    /* Switch the field background with the text so a theme change preserves contrast. */
     transition:
-      background-color var(--rc-motion-duration, 120ms),
-      border-color var(--rc-motion-duration, 120ms),
-      box-shadow var(--rc-motion-duration, 120ms);
+      border-color ${rcToken('--rc-motion-duration')},
+      box-shadow ${rcToken('--rc-motion-duration')};
 
     /* Focus ring — anchor shows the ring when the internal input is focused */
     outline: none;
     &:focus-within {
-      outline: var(--rc-focus-ring, auto);
-      outline-offset: var(--rc-focus-ring-offset, 0);
+      outline: ${rcToken('--rc-focus-ring')};
+      outline-offset: ${rcToken('--rc-focus-ring-offset')};
     }
   }
 
@@ -45,15 +50,54 @@ export const comboboxStyles = css`
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--rc-combobox-gap, var(--rc-control-gap, 0.25em));
+    gap: var(--rc-combobox-gap, ${rcToken('--rc-control-gap')});
     min-inline-size: 0;
+  }
+
+  /* The field label that starts a dialog opener's accessible name; see _renderTriggerName. */
+  .trigger-name {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Dialog mode's trigger button, which sits where the popover mode's input does. */
+  .dialog-anchor [part='input'] {
+    all: unset;
+    flex: 1;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    min-inline-size: 0;
+    cursor: default;
+  }
+
+  /* Beside chips, the opener holds the toggle and keeps at least its width. */
+  div.dialog-anchor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  div.dialog-anchor [part='input'] {
+    gap: var(--rc-combobox-gap, ${rcToken('--rc-control-gap')});
+    min-inline-size: auto;
+  }
+
+  .opener-text {
+    flex: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   [part='chips'] {
     flex: 0 1 auto;
     max-inline-size: 100%;
     min-inline-size: 0;
-    --rc-chip-group-column-gap: var(--rc-combobox-gap, var(--rc-control-gap, 0.25em));
+    --rc-chip-group-column-gap: var(--rc-combobox-gap, ${rcToken('--rc-control-gap')});
     /*
      * Chip touch-target overlap tokens inherit to every chip, but they are
      * only meant to reach into the field's own block padding. Returning the
@@ -67,10 +111,10 @@ export const comboboxStyles = css`
   }
 
   /* Input-chip chrome; rc-chip keeps the native button as the removal action. */
-  [part='chip'] {
+  [part~='chip'] {
     display: inline-flex;
     align-items: center;
-    gap: var(--rc-combobox-chip-gap, calc(var(--rc-control-gap, 0.25em) * 0.8));
+    gap: var(--rc-combobox-chip-gap, calc(${rcToken('--rc-control-gap')} * 0.8));
     padding-block: var(--rc-combobox-chip-padding-block, 0.1em);
     padding-inline-start: var(--rc-combobox-chip-padding-inline-start, 0.3em);
     padding-inline-end: var(
@@ -79,26 +123,37 @@ export const comboboxStyles = css`
         var(--rc-chip-remove-target-size, 1.5rem) + var(--rc-chip-remove-offset-inline, 0.125rem)
       )
     );
-    border: var(
-      --rc-combobox-chip-border,
-      var(--rc-border, 1px solid var(--rc-border-color, ButtonBorder))
-    );
-    border-radius: var(--rc-combobox-chip-radius, var(--rc-radius-md, 0.25em));
-    background: var(--rc-button-bg, ButtonFace);
-    color: var(--rc-button-text, ButtonText);
+    border: var(--rc-combobox-chip-border, ${rcToken('--rc-border')});
+    border-radius: var(--rc-combobox-chip-radius, ${rcToken('--rc-radius-md')});
+    background: ${rcToken('--rc-button-bg')};
+    color: ${rcToken('--rc-button-text')};
     font: inherit;
     font-size: 0.875em;
     cursor: pointer;
 
     &:hover {
-      background: var(--rc-highlight, Highlight);
-      color: var(--rc-highlight-text, HighlightText);
+      background: ${rcToken('--rc-highlight')};
+      color: ${rcToken('--rc-highlight-text')};
     }
 
     &:focus-visible {
-      outline: var(--rc-focus-ring, auto);
-      outline-offset: var(--rc-focus-ring-offset, 0);
+      outline: ${rcToken('--rc-focus-ring')};
+      outline-offset: ${rcToken('--rc-focus-ring-offset')};
     }
+  }
+
+  /* A new value: an accent outline and a leading plus icon. */
+  [part~='chip-created'] {
+    border: var(--rc-combobox-chip-created-border, 1px dashed ${rcToken('--rc-accent')});
+    background: var(--rc-combobox-chip-created-background, ${rcToken('--rc-button-bg')});
+    color: var(--rc-combobox-chip-created-text, ${rcToken('--rc-accent')});
+  }
+
+  [part='chip-created-icon'] {
+    flex: none;
+    inline-size: 1.125em;
+    block-size: 1.125em;
+    margin-inline-start: -0.125em;
   }
 
   /* Decorative × icon inside the chip — no interaction, aria-hidden. */
@@ -111,7 +166,7 @@ export const comboboxStyles = css`
     pointer-events: none;
   }
 
-  #trigger,
+  input#trigger,
   [part~='dialog-input'] {
     flex: 1;
     min-width: 0;
@@ -124,9 +179,23 @@ export const comboboxStyles = css`
     cursor: text;
   }
 
-  #trigger::placeholder,
+  /*
+   * The input is the combobox, so focus outlines and screen reader bounds use its box. Pad it
+   * into half the field's block padding, and pull the margin back, so the box clears the text
+   * without moving or resizing anything.
+   */
+  input#trigger {
+    --_input-inset-block: calc(
+      var(--rc-combobox-padding-block, ${rcToken('--rc-control-padding-block')}) / 2
+    );
+
+    padding-block: var(--_input-inset-block);
+    margin-block: calc(-1 * var(--_input-inset-block));
+  }
+
+  input#trigger::placeholder,
   [part~='dialog-input']::placeholder {
-    color: var(--rc-text-disabled, GrayText);
+    color: ${rcToken('--rc-text-disabled')};
   }
 
   #toggle {
@@ -134,7 +203,8 @@ export const comboboxStyles = css`
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    inline-size: var(--rc-combobox-toggle-size, 1.1em);
+    inline-size: var(--rc-combobox-toggle-icon-size, 1.1em);
+    padding: 0;
     border: none;
     background: transparent;
     color: inherit;
@@ -142,8 +212,8 @@ export const comboboxStyles = css`
     font: inherit;
 
     &:focus-visible {
-      outline: var(--rc-focus-ring, auto);
-      outline-offset: var(--rc-focus-ring-offset, 0);
+      outline: ${rcToken('--rc-focus-ring')};
+      outline-offset: ${rcToken('--rc-focus-ring-offset')};
     }
   }
 
@@ -152,44 +222,39 @@ export const comboboxStyles = css`
     display: none;
   }
 
+  /* While the browser reports the native select as invalid it must be focusable, and its message
+     points here, just below the trigger. */
+  slot.reporting:not([name]) {
+    display: block;
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
   /* Listbox popup — positioned by AnchorController via adoptedStyleSheets */
   rc-listbox {
     overflow-y: auto;
     overflow-block: auto;
-    background: var(
-      --rc-combobox-listbox-background,
-      var(--rc-popup-background, var(--rc-surface, Canvas))
-    );
-    border: var(
-      --rc-combobox-listbox-border,
-      var(--rc-popup-border, var(--rc-border, 1px solid var(--rc-border-color, ButtonBorder)))
-    );
-    border-radius: var(
-      --rc-combobox-listbox-radius,
-      var(--rc-popup-radius, var(--rc-radius-sm, 0))
-    );
-    box-shadow: var(
-      --rc-combobox-shadow,
-      var(
-        --rc-popup-shadow,
-        var(--rc-shadow, 0 2px 8px color-mix(in srgb, CanvasText 15%, transparent))
-      )
-    );
-    color: var(--rc-combobox-listbox-color, var(--rc-popup-color, var(--rc-field-text, FieldText)));
-    padding-block: var(
-      --rc-combobox-listbox-padding-block,
-      var(--rc-popup-padding-block, var(--rc-control-padding-block, 0.25em))
-    );
-    --rc-listbox-option-gap: var(--rc-item-gap, 0.4em);
-    --rc-listbox-option-padding-block: var(--rc-item-padding-block, 0.3em);
-    --rc-listbox-option-padding-inline: var(--rc-item-padding-inline, 0.75em);
-    --rc-listbox-hover-bg: var(--rc-highlight, Highlight);
-    --rc-listbox-hover-color: var(--rc-highlight-text, HighlightText);
-    --rc-listbox-active-bg: var(--rc-highlight, Highlight);
-    --rc-listbox-active-color: var(--rc-highlight-text, HighlightText);
-    --rc-listbox-selected-bg: var(--rc-highlight, Highlight);
-    --rc-listbox-selected-color: var(--rc-highlight-text, HighlightText);
-    --rc-listbox-disabled-opacity: var(--rc-disabled-opacity, 0.5);
+    background: var(--rc-combobox-listbox-background, ${rcToken('--rc-popup-background')});
+    border: var(--rc-combobox-listbox-border, ${rcToken('--rc-popup-border')});
+    border-radius: var(--rc-combobox-listbox-radius, ${rcToken('--rc-popup-radius')});
+    box-shadow: var(--rc-combobox-shadow, ${rcToken('--rc-popup-shadow')});
+    color: var(--rc-combobox-listbox-color, ${rcToken('--rc-popup-color')});
+    padding-block: var(--rc-combobox-listbox-padding-block, ${rcToken('--rc-popup-padding-block')});
+    --rc-listbox-option-gap: ${rcToken('--rc-item-gap')};
+    --rc-listbox-option-padding-block: ${rcToken('--rc-item-padding-block')};
+    --rc-listbox-option-padding-inline: ${rcToken('--rc-item-padding-inline')};
+    --rc-listbox-hover-bg: ${rcToken('--rc-highlight')};
+    --rc-listbox-hover-color: ${rcToken('--rc-highlight-text')};
+    --rc-listbox-active-bg: ${rcToken('--rc-highlight')};
+    --rc-listbox-active-color: ${rcToken('--rc-highlight-text')};
+    --rc-listbox-selected-bg: ${rcToken('--rc-highlight')};
+    --rc-listbox-selected-color: ${rcToken('--rc-highlight-text')};
+    --rc-listbox-disabled-opacity: ${rcToken('--rc-disabled-opacity')};
   }
 
   [part='listbox'] {
@@ -221,7 +286,7 @@ export const comboboxStyles = css`
       opacity: 1;
       transition:
         opacity var(--rc-combobox-listbox-duration, 150ms)
-          var(--rc-motion-effects-easing-enter, ease-out),
+          ${rcToken('--rc-motion-effects-easing-enter')},
         overlay var(--rc-combobox-listbox-duration, 150ms) allow-discrete,
         display var(--rc-combobox-listbox-duration, 150ms) allow-discrete;
     }
@@ -230,7 +295,7 @@ export const comboboxStyles = css`
       opacity: 0;
       transition:
         opacity var(--rc-combobox-listbox-duration, 150ms)
-          var(--rc-motion-effects-easing-exit, ease-in),
+          ${rcToken('--rc-motion-effects-easing-exit')},
         overlay var(--rc-combobox-listbox-duration, 150ms) allow-discrete,
         display var(--rc-combobox-listbox-duration, 150ms) allow-discrete;
     }
@@ -252,9 +317,9 @@ export const comboboxStyles = css`
 
   [part~='dialog'] {
     box-sizing: border-box;
-    background: var(--rc-surface, Canvas);
-    color: var(--rc-field-text, CanvasText);
-    font-family: var(--rc-font-family, inherit);
+    background: ${rcToken('--rc-surface')};
+    color: ${rcToken('--rc-field-text')};
+    font-family: ${rcToken('--rc-font-family', 'inherit')};
 
     &[open] {
       display: flex;
@@ -297,6 +362,8 @@ export const comboboxStyles = css`
   }
 
   [part~='dialog-cancel-icon'] {
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
     fill: currentColor;
   }
 
@@ -313,21 +380,15 @@ export const comboboxStyles = css`
   [part~='dialog-input'] {
     box-sizing: border-box;
     inline-size: 100%;
-    min-block-size: var(--rc-control-block-size, 2.75rem);
-    padding: var(--rc-control-padding-block, 0.5rem) var(--rc-control-padding-inline, 0.75rem);
-    border: var(
-      --rc-combobox-dialog-input-border,
-      var(--rc-border, 1px solid var(--rc-border-color, ButtonBorder))
-    );
-    border-radius: var(
-      --rc-combobox-dialog-input-radius,
-      var(--rc-control-radius, var(--rc-radius-sm, 0.125em))
-    );
-    background: var(--rc-combobox-dialog-input-background, var(--rc-field, Field));
+    min-block-size: ${rcToken('--rc-control-block-size')};
+    padding: ${rcToken('--rc-control-padding-block')} ${rcToken('--rc-control-padding-inline')};
+    border: var(--rc-combobox-dialog-input-border, ${rcToken('--rc-border')});
+    border-radius: var(--rc-combobox-dialog-input-radius, ${rcToken('--rc-control-radius')});
+    background: var(--rc-combobox-dialog-input-background, ${rcToken('--rc-field')});
 
     &:focus-visible {
-      outline: var(--rc-focus-ring, auto);
-      outline-offset: var(--rc-focus-ring-offset, 0);
+      outline: ${rcToken('--rc-focus-ring')};
+      outline-offset: ${rcToken('--rc-focus-ring-offset')};
     }
   }
 
@@ -342,8 +403,8 @@ export const comboboxStyles = css`
     display: none;
   }
 
-  rc-listbox [part~='option'][data-active]:not([aria-disabled='true']) {
-    outline: var(--rc-focus-ring, 2px solid var(--rc-accent, Highlight));
+  rc-listbox [part~='option'][data-rc-active]:not([aria-disabled='true']) {
+    outline: ${rcToken('--rc-focus-ring')};
     outline-offset: -2px;
   }
 
@@ -365,10 +426,19 @@ export const comboboxStyles = css`
 
   rc-listbox [part~='create-option'] {
     font-style: italic;
-    border-top: 1px solid var(--rc-border-color, ButtonBorder);
+    border-top: 1px solid ${rcToken('--rc-border-color')};
     margin-top: 0.25em;
     padding-top: 0.3em;
   }
 `;
+
+export const comboboxStyles: CSSResultGroup = [
+  comboboxStylesBase,
+  iconBoxStyles({
+    box: '#toggle-icon',
+    size: '--rc-combobox-toggle-icon-size',
+    fallback: '1.1em',
+  }),
+];
 
 export default comboboxStyles;

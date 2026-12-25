@@ -1,0 +1,6 @@
+swipe:right~     20, Minimum, Slider, In Price range
+swipe:up         30, Minimum, Slider
+swipe:right~     80, Maximum, Slider
+swipe:down       70, Maximum, Slider
+swipe:right~     Send, Button, Out of Price range
+double-tap       Send, Button

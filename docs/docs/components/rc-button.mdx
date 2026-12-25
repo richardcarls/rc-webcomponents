@@ -1,12 +1,12 @@
 ---
 title: rc-button
+description: 'Progressive-enhancement action wrapper for a native button or anchor.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { ButtonDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-button
 
@@ -29,35 +29,16 @@ progress effects.
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
+<Install tag="rc-button" />
 
-```sh
-npm install @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
-
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-button/define';
-```
-
-## Markup
+## Usage
 
 ```html
 <rc-button toggle default-selected>
   <button type="button">
-    <span data-rc-button-icon aria-hidden="true">♡</span>
-    <span data-rc-button-selected-icon aria-hidden="true">♥</span>
-    <span data-rc-button-label>Save</span>
+    <span data-rc-icon aria-hidden="true">♡</span>
+    <span data-rc-icon="selected" aria-hidden="true">♥</span>
+    <span data-rc-label>Save</span>
   </button>
 </rc-button>
 ```
@@ -66,8 +47,15 @@ Place icons, selected icons, progress-adjacent content, and visible labels
 inside the native button. `rc-button` never moves author nodes.
 
 Mark custom progress-adjacent content with `data-rc-button-progress` so it is
-excluded from label detection, the same way `data-rc-button-icon` and
-`data-rc-button-selected-icon` are.
+excluded from label detection, the same way `data-rc-icon` and
+`data-rc-icon="selected"` are.
+
+An element child with no visible text, such as an `<svg>`, `<img>`, or
+`<iconify-icon>`, counts as an icon without a marker. A text-backed icon (an
+icon-font ligature such as `arrow_back`, a glyph, or an emoji) is text, so
+mark its element with `data-rc-icon`. Without the marker, the button treats it
+as a label: it gets label padding and no icon-only sizing, and a development
+build logs a warning.
 
 A direct `<a href>` child gets the same visual/layout styling (border,
 padding, background, `full-width`) for a real navigation action styled as a
@@ -92,7 +80,7 @@ it. Use `pending` or boolean `progress` for an indeterminate affordance. Pair
 `progress` with `progress-value` for a determinate percentage from 0 through
 100; out-of-range values are clamped visually.
 
-Use `[data-rc-button-icon]` and `[data-rc-button-selected-icon]` inside the
+Use `[data-rc-icon]` and `[data-rc-icon='selected']` inside the
 button for theme-driven selected icon switching.
 
 Add `toggle` to opt into the APG toggle-button pattern. In uncontrolled usage,
@@ -139,6 +127,13 @@ Only set this on a button that genuinely has no neighbor on the
 overlapping side; otherwise the two buttons' touch targets overlap each
 other instead of a container's padding.
 
+## Live demo
+
+<ButtonDemo />
+
+The Save recipe button is controlled: both native button activation and the
+Selected checkbox update the same `selected` state.
+
 ## Accessibility
 
 Keep the native button's accessible label unchanged between states. The icons
@@ -158,13 +153,6 @@ Substrate supplies hover, focus, and pressed state layers, and presents
 determinate progress as a numeric percentage. Material supplies the same
 interaction states, adds a reduced-motion-aware ripple originating at the
 pointer or touch position, and uses a compact circular progress affordance.
-
-## Live demo
-
-<ButtonDemo />
-
-The Save recipe button is controlled: both native button activation and the
-Selected checkbox update the same `selected` state.
 
 ## API
 

@@ -1,10 +1,9 @@
 # @rcarls/rc-progress
 
-Native `<progress>` enhancer with a formatted value display, a track and fill
-you can restyle with CSS custom properties, and a built-in fix for the
-indeterminate/undefined-binding footgun.
+Native `<progress>` enhancer with a formatted value display, a styleable track and fill, and
+an indeterminate state.
 
-Docs: [https://richardcarls.github.io/rc-webcomponents/components/rc-progress](https://richardcarls.github.io/rc-webcomponents/components/rc-progress).
+Docs: [rc-progress documentation][readme-reference-1].
 
 ## Styling Hooks
 
@@ -38,3 +37,5 @@ you, avoiding the well-known `<progress>.value = undefined` throw:
 
 Without `value-text`, the value display shows the rounded percentage formatted with
 `Intl.NumberFormat` for the element's own `lang`, else `<html lang>`.
+
+[readme-reference-1]: https://richardcarls.github.io/rc-webcomponents/components/rc-progress

@@ -535,6 +535,66 @@ describe('RCTextarea — value', () => {
     expect(multiline[2].textContent).toBe('line three');
   });
 
+  test('normalizes CRLF and CR line endings to LF like a native textarea', async () => {
+    const host = await renderTextarea();
+
+    host.lineNumbers = true;
+    host.value = 'one\r\n\r\ntwo\rthree';
+
+    await waitRender();
+
+    expect(host.value).toBe('one\n\ntwo\nthree');
+    expect(getEditor(host).querySelectorAll('.line')).toHaveLength(4);
+    expect(getGutterCells(host).children).toHaveLength(4);
+
+    // The empty line keeps a row, so the gutter stays aligned with the text.
+    const blank = getEditor(host).querySelectorAll<HTMLElement>('.line')[1];
+
+    expect(blank.getBoundingClientRect().height).toBeGreaterThan(0);
+
+    host.replaceSelection('\r\n');
+
+    expect(host.value).not.toContain('\r');
+
+    const screen = render(html`
+      <rc-textarea data-testid="seeded" .defaultValue=${'a\r\nb'}>
+        <textarea aria-label="Seeded"></textarea>
+      </rc-textarea>
+    `);
+    const seeded = screen.getByTestId('seeded').element() as RCTextarea;
+
+    await seeded.updateComplete;
+
+    expect(seeded.value).toBe('a\nb');
+    expect(seeded.defaultValue).toBe('a\nb');
+  });
+
+  test('reads a removed value or default-value attribute as empty', async () => {
+    const screen = render(html`
+      <rc-textarea data-testid="valued" value="kept">
+        <textarea aria-label="Valued"></textarea>
+      </rc-textarea>
+      <rc-textarea data-testid="defaulted" default-value="seed">
+        <textarea aria-label="Defaulted"></textarea>
+      </rc-textarea>
+    `);
+    const valued = screen.getByTestId('valued').element() as RCTextarea;
+    const defaulted = screen.getByTestId('defaulted').element() as RCTextarea;
+
+    await valued.updateComplete;
+    await defaulted.updateComplete;
+
+    valued.removeAttribute('value');
+    defaulted.removeAttribute('default-value');
+
+    await valued.updateComplete;
+    await defaulted.updateComplete;
+
+    expect(valued.value).toBe('');
+    expect(defaulted.defaultValue).toBeUndefined();
+    expect(defaulted.value).toBe('seed');
+  });
+
   test('Tab inserts a tab, while Escape then Tab and Shift+Tab move focus', async () => {
     const screen = render(html`
       <button type="button">Before</button>
@@ -594,6 +654,72 @@ describe('RCTextarea — value', () => {
     expect(host.value).toBe('2 cups paprika\n');
     expect(lines).toHaveLength(2);
     expect(lines[1].querySelector('br')).not.toBeNull();
+  });
+
+  test('typing after Enter at the end of a line starts in the new line', async () => {
+    const host = await renderTextarea();
+
+    host.value = 'Mix well.';
+
+    await waitRender();
+
+    const editor = getEditor(host);
+
+    placeCaretAtEnd(editor);
+
+    await userEvent.keyboard('{Enter}');
+    document.dispatchEvent(new Event('selectionchange'));
+    await waitRender();
+
+    expect(host.shadowRoot?.activeElement).toBe(editor);
+
+    await userEvent.keyboard('Add salt');
+    await waitRender();
+
+    expect(host.value).toBe('Mix well.\nAdd salt');
+  });
+
+  test('Backspace immediately after Enter removes the new line', async () => {
+    const host = await renderTextarea();
+
+    host.value = 'Mix well.';
+
+    await waitRender();
+
+    const editor = getEditor(host);
+
+    placeCaretAtEnd(editor);
+
+    await userEvent.keyboard('{Enter}');
+    document.dispatchEvent(new Event('selectionchange'));
+    await waitRender();
+
+    expect(host.shadowRoot?.activeElement).toBe(editor);
+
+    await userEvent.keyboard('{Backspace}');
+    await waitRender();
+
+    expect(host.value).toBe('Mix well.');
+  });
+
+  test('Backspace at the start of a populated line joins the previous line', async () => {
+    const host = await renderTextarea();
+
+    host.value = 'Mix well.\nAdd salt';
+
+    await waitRender();
+
+    const editor = getEditor(host);
+    const secondLine = editor.querySelectorAll('.line')[1];
+    const selection = window.getSelection()!;
+
+    editor.focus();
+    selection.collapse(secondLine, 0);
+
+    await userEvent.keyboard('{Backspace}');
+    await waitRender();
+
+    expect(host.value).toBe('Mix well.Add salt');
   });
 
   test('consecutive Enter presses immediately render consecutive empty lines', async () => {
@@ -681,7 +807,7 @@ describe('RCTextarea — readOnly', () => {
     const $editor = getEditor(host);
 
     expect(host.readOnly).toBe(true);
-    expect(host).toHaveAttribute('data-readonly');
+    expect(host.matches(':state(readonly)')).toBe(true);
     expect($editor.contentEditable).toBe('false');
     expect($editor).toHaveAttribute('aria-readonly', 'true');
 
@@ -689,7 +815,7 @@ describe('RCTextarea — readOnly', () => {
 
     await expect.poll(() => $editor.contentEditable).toBe('true');
     expect(host.readOnly).toBe(false);
-    expect(host).not.toHaveAttribute('data-readonly');
+    expect(host.matches(':state(readonly)')).toBe(false);
     expect($editor).not.toHaveAttribute('aria-readonly');
 
     $textarea.readOnly = true;
@@ -976,6 +1102,35 @@ describe('RCTextarea — plugin API', () => {
     expect(getEditor(host).querySelector('.to-remove')).toBeNull();
     expect(destroyed).toBe(true);
     expect(host.shadowRoot!.adoptedStyleSheets).not.toContain(sheet);
+  });
+
+  test('string plugin styles work without constructable stylesheets', async () => {
+    const host = await renderTextarea();
+    const replaceSync = CSSStyleSheet.prototype.replaceSync;
+
+    Object.defineProperty(CSSStyleSheet.prototype, 'replaceSync', {
+      configurable: true,
+      value: undefined,
+    });
+
+    try {
+      host.usePlugin({
+        mount(api) {
+          api.adoptStyleSheet('.legacy-style { color: red; }');
+        },
+      });
+
+      expect(host.shadowRoot?.querySelector('style')?.textContent).toContain('.legacy-style');
+
+      host.removePlugin();
+
+      expect(host.shadowRoot?.querySelector('style')).toBeNull();
+    } finally {
+      Object.defineProperty(CSSStyleSheet.prototype, 'replaceSync', {
+        configurable: true,
+        value: replaceSync,
+      });
+    }
   });
 
   test('replacing a plugin calls destroy() on the old one', async () => {
@@ -1578,6 +1733,35 @@ describe('RCTextarea — content language', () => {
     expect($lines().item(0).classList.contains('line--neutral')).toBe(false);
   });
 
+  test('preserves native plain text when composition commits', async () => {
+    const host = await renderTextarea(html`
+      <form>
+        <rc-textarea data-testid="host">
+          <textarea name="note" aria-label="Message"></textarea>
+        </rc-textarea>
+      </form>
+    `);
+    const $editor = getEditor(host);
+
+    await waitRender();
+
+    const $line = $editor.querySelector<HTMLElement>('.line')!;
+    const $text = document.createTextNode('Hello');
+
+    $editor.focus();
+    $editor.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    $line.replaceChildren($text);
+    placeCaretAtEnd($editor);
+    $editor.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+    $editor.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'Hello' }));
+
+    await waitRender();
+    expect($line.firstChild).toBe($text);
+    expect(host.value).toBe('Hello');
+    expect(getSlottedTextarea(host).value).toBe('Hello');
+    expect(new FormData(host.closest('form')!).get('note')).toBe('Hello');
+  });
+
   test('holds line marks and direction until composition ends', async () => {
     const host = await renderTextarea(html`
       <rc-textarea data-testid="host" line-direction="auto">
@@ -1771,4 +1955,312 @@ describe('RCTextarea — content language', () => {
 
     expect(getComputedStyle(getEditor(host).querySelector('.widget')!).unicodeBidi).toBe('isolate');
   });
+});
+
+test('mirrors the native placeholder as the editor aria-placeholder', async () => {
+  const screen = render(html`
+    <rc-textarea>
+      <textarea aria-label="Message" placeholder="Type a message"></textarea>
+    </rc-textarea>
+  `);
+  const host = screen.container.querySelector('rc-textarea')!;
+
+  await host.updateComplete;
+
+  const $editor = host.shadowRoot!.querySelector('#editor')!;
+
+  expect($editor.getAttribute('aria-placeholder')).toBe('Type a message');
+});
+
+test('mirrors the native required state as aria-required', async () => {
+  const screen = render(html`
+    <rc-textarea><textarea aria-label="Message" required></textarea></rc-textarea>
+  `);
+  const host = screen.container.querySelector('rc-textarea')!;
+
+  await host.updateComplete;
+
+  const $editor = host.shadowRoot!.querySelector('#editor')!;
+  const $textarea = host.querySelector('textarea')!;
+
+  expect($editor.getAttribute('aria-required')).toBe('true');
+
+  $textarea.required = false;
+  await vi.waitFor(() => expect($editor.hasAttribute('aria-required')).toBe(false));
+
+  $textarea.required = true;
+  await vi.waitFor(() => expect($editor.getAttribute('aria-required')).toBe('true'));
+});
+
+test('a failed submit moves focus to the editor, so typing is kept', async () => {
+  const screen = render(html`
+    <form @submit=${(event: Event) => event.preventDefault()}>
+      <label for="note">Note</label>
+      <rc-textarea data-testid="host"><textarea id="note" required></textarea></rc-textarea>
+      <button>Send</button>
+    </form>
+  `);
+  const host = screen.getByTestId('host').element() as RCTextarea;
+
+  await host.updateComplete;
+  await waitRender();
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+  await vi.waitFor(() => expect(host.shadowRoot!.activeElement).toBe(getEditor(host)));
+
+  await userEvent.keyboard('Hi');
+  await waitRender();
+  expect(host.value).toBe('Hi');
+  expect(getSlottedTextarea(host).value).toBe('Hi');
+
+  // Moving the element disconnects and reconnects it.
+  host.parentElement!.prepend(host);
+  await waitRender();
+  (document.activeElement as HTMLElement).blur();
+  await userEvent.click(screen.getByText('Note', { exact: true }));
+  expect(host.shadowRoot!.activeElement).toBe(getEditor(host));
+});
+
+test('stays marked invalid after a failed submit only until the value is valid', async () => {
+  const host = await renderTextarea(html`
+    <rc-textarea data-testid="host">
+      <textarea aria-label="Notes" required></textarea>
+    </rc-textarea>
+  `);
+  const $editor = getEditor(host);
+  const $textarea = getSlottedTextarea(host);
+
+  await waitRender();
+  expect($editor.hasAttribute('aria-invalid')).toBe(false);
+
+  $textarea.checkValidity();
+  expect($editor.getAttribute('aria-invalid')).toBe('true');
+
+  await userEvent.click($editor);
+  await userEvent.keyboard('a');
+  expect($editor.hasAttribute('aria-invalid')).toBe(false);
+
+  // Emptying the field again waits for the next submit, as native controls do.
+  await userEvent.keyboard('{Backspace}');
+  await waitRender();
+  expect($editor.hasAttribute('aria-invalid')).toBe(false);
+
+  $textarea.checkValidity();
+  host.value = 'From the app';
+  expect($editor.hasAttribute('aria-invalid')).toBe(false);
+
+  host.value = '';
+  $textarea.checkValidity();
+  $textarea.required = false;
+  await vi.waitFor(() => expect($editor.hasAttribute('aria-invalid')).toBe(false));
+});
+
+test('composed text clears a failed submit before the composition ends', async () => {
+  const host = await renderTextarea(html`
+    <rc-textarea data-testid="host">
+      <textarea aria-label="Notes" required></textarea>
+    </rc-textarea>
+  `);
+  const $editor = getEditor(host);
+  const $textarea = getSlottedTextarea(host);
+  const onInput = vi.fn();
+
+  const compose = (text: string) => {
+    $editor.querySelector('.line')!.replaceChildren(document.createTextNode(text));
+    $editor.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+  };
+
+  await waitRender();
+  $textarea.addEventListener('input', onInput);
+  $textarea.checkValidity();
+  $editor.focus();
+  $editor.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+
+  compose('H');
+  expect($editor.hasAttribute('aria-invalid')).toBe(false);
+  expect($textarea.validity.valid).toBe(true);
+  expect(host.value).toBe('');
+  expect(onInput).not.toHaveBeenCalled();
+
+  // A canceled composition leaves nothing behind to submit.
+  compose('');
+  $editor.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '' }));
+  expect($textarea.value).toBe('');
+  expect($editor.getAttribute('aria-invalid')).toBe('true');
+});
+
+test('after a failed submit the committed composition respects custom validity', async () => {
+  const host = await renderTextarea(html`
+    <rc-textarea data-testid="host">
+      <textarea aria-label="Notes" required></textarea>
+    </rc-textarea>
+  `);
+  const $editor = getEditor(host);
+  const $textarea = getSlottedTextarea(host);
+
+  await waitRender();
+  $textarea.checkValidity();
+
+  $textarea.addEventListener('input', () => {
+    $textarea.setCustomValidity($textarea.value.length < 2 ? 'Too short' : '');
+  });
+
+  $editor.focus();
+
+  for (const text of ['H', 'Hi']) {
+    $editor.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    $editor.querySelector('.line')!.replaceChildren(document.createTextNode(text));
+    $editor.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+    $editor.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: text }));
+    await host.updateComplete;
+    await waitRender();
+    expect(host.value).toBe(text);
+    expect($textarea.validity.customError).toBe(text === 'H');
+    expect($editor.getAttribute('aria-invalid')).toBe(text === 'H' ? 'true' : null);
+  }
+});
+
+test('a custom error keeps the invalid mark until an input listener clears it', async () => {
+  const host = await renderTextarea();
+  const $editor = getEditor(host);
+  const $textarea = getSlottedTextarea(host);
+
+  await waitRender();
+  $textarea.setCustomValidity('Too short');
+  $textarea.checkValidity();
+
+  $textarea.addEventListener('input', () => {
+    $textarea.setCustomValidity($textarea.value.length < 2 ? 'Too short' : '');
+  });
+
+  await userEvent.click($editor);
+  await userEvent.keyboard('a');
+  expect($editor.getAttribute('aria-invalid')).toBe('true');
+
+  await userEvent.keyboard('b');
+  expect($editor.hasAttribute('aria-invalid')).toBe(false);
+});
+
+test('hides the caret line of an empty editor from screen readers until text arrives', async () => {
+  const host = await renderTextarea();
+  const $editor = getEditor(host);
+  const hidden = () => $editor.querySelectorAll('.line[aria-hidden]').length;
+
+  await waitRender();
+  expect(hidden()).toBe(1);
+
+  await userEvent.click($editor);
+  await userEvent.keyboard('a');
+  await waitRender();
+  expect(host.value).toBe('a');
+  expect(hidden()).toBe(0);
+
+  await userEvent.keyboard('{Backspace}');
+  await waitRender();
+  expect(host.value).toBe('');
+  expect(hidden()).toBe(1);
+
+  // Composed text sits in the line before the editor renders it.
+  $editor.dispatchEvent(
+    new InputEvent('beforeinput', { bubbles: true, inputType: 'insertCompositionText', data: 'b' }),
+  );
+
+  expect(hidden()).toBe(0);
+
+  host.value = '\n';
+  await waitRender();
+  expect(hidden()).toBe(0);
+});
+
+test('mirrors the native textarea typography when no theme sets the font family', async () => {
+  const screen = render(html`
+    <rc-textarea>
+      <textarea
+        aria-label="Notes"
+        style="font: 600 20px / 30px serif; letter-spacing: 2px"
+      ></textarea>
+    </rc-textarea>
+  `);
+  const host = screen.container.querySelector('rc-textarea')!;
+
+  await host.updateComplete;
+
+  const editor = host.shadowRoot!.querySelector<HTMLElement>('#editor')!;
+
+  expect(editor.style.fontFamily).toBe('serif');
+  expect(editor.style.fontSize).toBe('20px');
+  expect(editor.style.lineHeight).toBe('30px');
+  expect(editor.style.letterSpacing).toBe('2px');
+});
+
+test('leaves editor typography to the theme when it sets the font family', async () => {
+  const screen = render(html`
+    <rc-textarea style="--rc-textarea-font-family: monospace">
+      <textarea aria-label="Notes" style="font-family: serif"></textarea>
+    </rc-textarea>
+  `);
+  const host = screen.container.querySelector('rc-textarea')!;
+
+  await host.updateComplete;
+
+  expect(host.shadowRoot!.querySelector<HTMLElement>('#editor')!.style.fontFamily).toBe('');
+});
+
+test('the caret follows the editor color token when no caret override is set', async () => {
+  const screen = render(html`
+    <rc-textarea style="--rc-textarea-color: rgb(20, 30, 40)">
+      <textarea aria-label="Notes">A note</textarea>
+    </rc-textarea>
+  `);
+  const $textarea = screen.container.querySelector('rc-textarea')!;
+
+  await $textarea.updateComplete;
+
+  const $editor = $textarea.shadowRoot?.querySelector('#editor');
+
+  expect($editor && getComputedStyle($editor).caretColor).toBe('rgb(20, 30, 40)');
+});
+
+test('every failed submit moves focus, unless an earlier field is invalid', async () => {
+  const screen = render(html`
+    <form @submit=${(event: Event) => event.preventDefault()}>
+      <input aria-label="Name" required value="Ada" />
+      <rc-textarea><textarea aria-label="Note" required></textarea></rc-textarea>
+      <!-- Firefox opens its message below the field, where it would cover the button. -->
+      <button type="submit" style="margin-block-start: 200px"><span>Send</span></button>
+    </form>
+  `);
+  const host = screen.container.querySelector('rc-textarea')!;
+  const $name = screen.container.querySelector('input')!;
+  const $send = screen.container.querySelector<HTMLElement>('form > button')!;
+
+  await host.updateComplete;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  const clicked = vi.fn();
+  const blurred = vi.fn();
+
+  $send.addEventListener('click', clicked);
+
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    await userEvent.click($send);
+    await vi.waitFor(() => expect(document.activeElement).toBe(host));
+    expect(clicked).toHaveBeenCalledTimes(attempt);
+  }
+
+  host.querySelector('select, textarea')!.addEventListener('blur', blurred);
+
+  // The native control blurs with the component.
+  $send.focus();
+  expect(blurred).toHaveBeenCalledOnce();
+
+  // Checking without submitting leaves focus alone.
+  screen.container.querySelector('form')!.checkValidity();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(document.activeElement).toBe($send);
+
+  $name.value = '';
+  await userEvent.click($send);
+  await vi.waitFor(() => expect(document.activeElement).toBe($name));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(document.activeElement).toBe($name);
 });

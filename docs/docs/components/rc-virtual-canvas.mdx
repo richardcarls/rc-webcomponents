@@ -1,12 +1,12 @@
 ---
 title: rc-virtual-canvas
+description: 'Scrollable virtual canvas for rendering large coordinate-space content.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { VirtualCanvasDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-virtual-canvas
 
@@ -27,25 +27,17 @@ content rectangles. Consumers draw only what is visible.
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
+<Install tag="rc-virtual-canvas" />
 
-```sh
-npm install @rcarls/rc-webcomponents
-```
+## Usage
 
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
+Place a `<canvas>` inside the component, set `content-width` and `content-height` to the size of
+the whole virtual surface, and draw the visible part on each `rc-virtual-canvas-render` event.
 
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-virtual-canvas/define';
+```html
+<rc-virtual-canvas content-width="4000" content-height="3000" style="width: 800px; height: 600px">
+  <canvas aria-label="Floor plan" width="800" height="600"></canvas>
+</rc-virtual-canvas>
 ```
 
 ## Live demo
@@ -56,9 +48,20 @@ The native `<canvas>` must be a direct child of `rc-virtual-canvas`. Keeping it 
 preserves the consumer's drawing surface and accessible fallback content before and after the
 custom element upgrades.
 
+## Accessibility
+
+A canvas is a bitmap with no semantics of its own, so the component adds none. When the drawing
+carries information or interaction:
+
+- Name the `<canvas>` with `aria-label` or `aria-labelledby`.
+- Provide the same information outside the canvas, such as in a table, hidden visually rather
+  than with `display: none`.
+- Give interactive content, such as hit-testing or dragging, keyboard equivalents on a separate
+  focusable element.
+
 ## Theming
 
-The default demo mode shows the component without a package theme. Use the shared preview controls on this page to compare inherited, light, and dark color schemes or to apply the optional Material theme only inside the demo frames.
+Use the scrollbar properties to style the viewport without changing drawing coordinates.
 
 ## API
 

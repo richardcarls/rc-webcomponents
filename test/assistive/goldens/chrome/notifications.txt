@@ -1,0 +1,3 @@
+Alt+ArrowRight~  Off, Notifications, switch
+Alt+Enter        On, Notifications, switch
+Alt+Enter        Off

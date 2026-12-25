@@ -1,11 +1,11 @@
 ---
 title: rc-select
+description: 'Select-only combobox backed by a native <select>.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
+import { Install } from '@site/src/components/Install';
 import {
   SingleSelectDemo,
   MultiSelectDemo,
@@ -28,26 +28,28 @@ Select-only combobox backed by a native `<select>`, following the [WAI-ARIA Comb
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
+<Install tag="rc-select" />
 
-```sh
-npm install @rcarls/rc-webcomponents
+## Usage
+
+Wrap a native `<select>`. It stays in the page as the form value and the no-JavaScript
+fallback, and its label names the enhanced trigger.
+
+```html
+<label>
+  Fruit
+  <rc-select placeholder="Choose fruit">
+    <select name="fruit">
+      <option value="">Choose fruit</option>
+      <option value="apple">Apple</option>
+      <option value="banana">Banana</option>
+      <option value="cherry" disabled>Cherry</option>
+    </select>
+  </rc-select>
+</label>
 ```
 
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
-
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-select/define';
-```
+Add `multiple` to the native select for multiple selection.
 
 ## Live demo
 
@@ -57,14 +59,124 @@ import '@rcarls/rc-webcomponents/rc-select/define';
 
 <SelectFormDemo />
 
+Change the roles, then show the form data. The component preserves the native selection when it
+upgrades unless you supply an initial value. With no option marked `selected`, a single select
+keeps the browser's fallback first option, as a native select does. Mark reset defaults with
+`<option selected>`. An uncanceled reset silently restores the native defaults. The application
+can reassert an application-owned value after reset.
+
+When the form can't submit because the select is `required` and empty, focus moves to the trigger
+and the browser shows its own message there. To show your own error instead, call
+`preventDefault()` on the select's `invalid` event. A multiple select moves focus but shows no
+browser message; see [Known issues](#known-issues).
+
+Screen readers hear that a `required` select is required. In dialog mode the trigger is a button,
+so this comes from a description instead of `aria-required`. Translate it with the `required`
+message.
+
+### Empty option
+
+A single select lists an `<option value="">` as a choice, as the native picker does, so users
+can clear the value with its text, such as "None". Choosing it sets `value` to `''`, and the
+trigger shows the option's text. Put it first to start empty. Mark it `disabled` to show it
+without letting users choose it, for example with `required`. Mark it `hidden` to keep it out of
+the list; the trigger still shows its text. An empty option without text isn't listed, and the
+trigger shows `placeholder` instead.
+
+A multiple select and `rc-combobox` don't list an empty option. A multiple select also drops one
+marked `selected`, so the form doesn't submit a value users can't see.
+
+```html
+<form>
+  <label for="roles">Roles</label>
+  <rc-select>
+    <select id="roles" name="roles" multiple>
+      <option value="admin">Administrator</option>
+      <option value="editor" selected>Editor</option>
+      <option value="viewer">Viewer</option>
+    </select>
+  </rc-select>
+  <button type="reset">Reset roles</button>
+</form>
+```
+
 <DynamicOptionsDemo />
 
-## Dialog popup
+## Accessibility
 
-Set `popup-mode="dialog"` for constrained viewports. The component-managed fullscreen dialog
-provides a leading close action, title, selected chips, option list, and Done action. Selection
-is staged: Done updates the native select and fires one change event, while close, Escape, or an
-imperative close discards the draft.
+In popover mode the trigger is a select-only combobox, following the
+[APG pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-select-only/):
+it has `role="combobox"` and `aria-haspopup="listbox"`, and the popup is an `rc-listbox` with
+`role="listbox"`. Focus stays on the trigger, which tracks the active option
+with `aria-activedescendant`. The trigger takes its accessible name from the select's label or
+`aria-label` unless it has a label of its own.
+
+| Key                  | Action                                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------------------------- |
+| Down Arrow           | Opens the popup on the selected option, or moves to the next option.                                 |
+| Up Arrow             | Opens the popup on the last option, or moves to the previous option.                                 |
+| Home, End            | Moves to the first or last option while the popup is open.                                           |
+| Enter, Space         | Opens the popup on the selected option, or selects the active option. A single select then closes.   |
+| Escape               | Closes the popup.                                                                                    |
+| Tab                  | Closes the popup and moves focus on.                                                                 |
+| Printable characters | Moves to the first option whose label starts with the typed text; a closed single select selects it. |
+
+A popup opened by a click, a tap, or Enter makes the selected option active, or the first one
+when nothing is selected, as the APG select-only combobox does. A multiple select stays open after
+a selection.
+
+In a multiple select, Left Arrow on a closed trigger moves focus into the selected chips (Right
+Arrow in right-to-left text). The same arrows move between chips, moving past the last chip
+returns to the trigger, Escape returns to the trigger, and Delete, Backspace, Enter, or Space
+removes the focused chip.
+
+## Popup modes
+
+`popup-mode` chooses how options are presented. The default, `auto`, picks per input type:
+
+| Mode      | Presents                                                  | `auto` picks it for                 |
+| --------- | --------------------------------------------------------- | ----------------------------------- |
+| `popover` | An anchored listbox from a select-only combobox trigger   | A mouse or touchpad                 |
+| `native`  | The slotted select itself, with the platform's own picker | A single select on a touch screen   |
+| `dialog`  | A fullscreen dialog from a button trigger                 | A multiple select on a touch screen |
+
+`auto` treats `(pointer: coarse), (hover: none)` as touch, exported as `TOUCH_POINTER_QUERY`,
+and re-resolves while the popup is closed. It never checks the browser. The hover test covers
+Firefox for Android, which reports a fine pointer for a touch screen that also lists a stylus.
+
+TalkBack in Firefox for Android skips a select-only combobox: only the value text is
+reachable, with no name, role, or state
+([bug 1572595](https://bugzilla.mozilla.org/show_bug.cgi?id=1572595)). Touch devices therefore
+get the native picker or a dialog opened by a `<button aria-haspopup="dialog">`, which TalkBack
+in Firefox reads with its name, value, and state. An explicit `popup-mode="popover"` logs a development
+warning; keep it only where every user has a mouse or touchpad.
+
+In `native` mode the select is visible and in charge: `focus()` targets it, its changes update
+`value` and fire `rc-select-change`, and a multiple select keeps its own picker. Style it through
+the select itself or the theme's native layer.
+
+### Dialog
+
+The component-managed fullscreen dialog provides a leading close action, title, and option list.
+
+- **Single select**: picking an option by tap, click, Enter, or Space commits it and closes the
+  dialog, like the native picker. Arrow keys move the choice without committing it. Holding Enter
+  to open the dialog leaves it open until a fresh press, and holding it after a pick leaves the
+  dialog closed.
+- **Multiple select**: the dialog adds the selected chips and a Done action. Selection is staged
+  until Done.
+
+Committing updates the native select and fires one change event. Close, Escape, or an imperative
+close discards the draft.
+
+The list leaves Alt+Enter, Control+Enter and Meta+Enter available for shortcuts.
+This keeps the dialog open when TalkBack sends Alt+Enter after activating the trigger.
+
+The trigger is a button named by the field label and the selection summary, such as
+"Categories Quick meal, +1 more". Without chips, the button is the whole field and carries the
+`trigger` part. With `display="chips"`, the chips sit beside the button inside the field, each
+with its own remove button; the `trigger` part is that field and `trigger-button` is the
+button. Style the field's focus with `::part(trigger):focus-within`.
 
 ```html
 <rc-select popup-mode="dialog" multiple placeholder="Choose categories">
@@ -77,7 +189,7 @@ imperative close discards the draft.
 
 ## Theming
 
-The default demo mode shows the component without a package theme. Use the shared preview controls on this page to compare inherited, light, and dark color schemes or to apply the optional Material theme only inside the demo frames.
+Use `::part(trigger)` for the closed control and the dialog parts for the modal layout.
 
 Inside a Material `rc-field`, a row of selected chips grows the field below its floated label, so
 the label keeps the same offset as every other field. Add `rc-select--dense` to render 1.5rem chips that
@@ -87,7 +199,7 @@ chips keep their full touch target.
 ```html
 <rc-field>
   <label slot="label" for="categories">Categories</label>
-  <rc-select class="rc-select--dense" data-rc-field-control multiple>
+  <rc-select class="rc-select--dense" multiple>
     <select id="categories" multiple>
       <option selected>Beef</option>
       <option selected>Cheap</option>
@@ -95,6 +207,10 @@ chips keep their full touch target.
   </rc-select>
 </rc-field>
 ```
+
+An option with `created: true` in `options` renders its chip as a new value, the same way as
+[`rc-combobox`'s new values](./rc-combobox#new-values): the `chip-created` part, a leading plus
+icon, and the `--rc-select-chip-created-*` properties.
 
 ## Known Issues
 
@@ -114,7 +230,7 @@ However, there are two important caveats to this workaround:
 ## Localization
 
 Built-in text follows the element's own `lang`, else `<html lang>`. Override it with
-`messages`, or register it for every instance under `rc-select`: `options`, `selectedItems`, `remove`, `summary`, `done`, `cancel`. See
+`messages`, or register it for every instance under `rc-select`: `options`, `selectedItems`, `remove`, `removeCreated`, `summary`, `done`, `cancel`. See
 [Localization](../guide/localization).
 
 ## API

@@ -1,18 +1,38 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 
-export const carouselStyles = css`
+import { iconBoxStyles } from '@rcarls/rc-common';
+
+const carouselStylesBase = css`
   :host {
     display: block;
     position: relative;
     color: var(--rc-carousel-color, CanvasText);
     color-scheme: inherit;
+    /*
+     * Count-led sizing: whole slides share the track after the peek and the
+     * gaps between them. Percentages resolve where the size is used, against
+     * the track (or the host-sized fit probe, which has the same inline size).
+     * An explicit --rc-carousel-slide-size replaces the derived size.
+     */
+    --_rc-carousel-gap: var(--rc-carousel-gap, 8px);
+    --_rc-carousel-slides: var(--rc-carousel-slides-per-view, 1);
+    --_rc-carousel-slide-size: var(
+      --rc-carousel-slide-size,
+      calc(
+        (
+            100% - (var(--_rc-carousel-slides) - 1) *
+              var(--_rc-carousel-gap) - var(--rc-carousel-peek, 4rem)
+          ) /
+          var(--_rc-carousel-slides)
+      )
+    );
   }
 
   #track {
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: var(--rc-carousel-slide-size, calc(100% - 4rem));
-    column-gap: var(--rc-carousel-gap, 8px);
+    grid-auto-columns: var(--_rc-carousel-slide-size);
+    column-gap: var(--_rc-carousel-gap);
     inline-size: 100%;
     block-size: 100%;
     /*
@@ -41,15 +61,36 @@ export const carouselStyles = css`
     scrollbar-width: none;
   }
 
-  #track::-webkit-scrollbar {
+  #track.static {
+    grid-auto-columns: minmax(0, 1fr);
+    overflow-x: hidden;
+    overflow-inline: hidden;
+    scroll-snap-type: none;
+  }
+
+  .slide-size-probe {
+    position: absolute;
+    inline-size: var(--_rc-carousel-slide-size);
+    block-size: 0;
+    visibility: hidden;
+    pointer-events: none;
+    /*
+     * In a static row nothing visible depends on the slide size, so a token
+     * change repaints nothing and WebKit schedules no rendering update to
+     * deliver the probe's resize. A running transition schedules one.
+     */
+    transition: inline-size 1ms;
+  }
+
+  [part='track']::-webkit-scrollbar {
     display: none;
   }
 
-  :host([mouse-dragging]) #track {
+  :host([mouse-dragging]) #track:not(.static) {
     cursor: grab;
   }
 
-  :host([mouse-dragging]) #track.dragging {
+  :host([mouse-dragging]) #track.dragging:not(.static) {
     cursor: grabbing;
     /*
      * scroll-snap-type itself is toggled imperatively in rc-carousel.ts,
@@ -103,10 +144,24 @@ export const carouselStyles = css`
     inset-inline: 0;
     display: flex;
     justify-content: center;
-    gap: var(--rc-carousel-gap, 8px);
+    flex-wrap: wrap;
+    --_rc-carousel-dot-overhang: max(
+      0px,
+      (
+          var(--rc-carousel-pagination-target-size, 24px) - var(
+              --rc-carousel-pagination-item-size,
+              8px
+            )
+        ) /
+        2
+    );
+    padding-inline: var(--_rc-carousel-dot-overhang);
+    gap: max(var(--_rc-carousel-gap), 2 * var(--_rc-carousel-dot-overhang));
   }
 
   [part~='pagination-item'] {
+    position: relative;
+    flex: none;
     inline-size: var(--rc-carousel-pagination-item-size, 8px);
     block-size: var(--rc-carousel-pagination-item-size, 8px);
     padding: 0;
@@ -117,6 +172,16 @@ export const carouselStyles = css`
       color-mix(in srgb, CanvasText 40%, transparent)
     );
     cursor: pointer;
+  }
+
+  /* The dot stays small; its hit area meets the 24px minimum target size. */
+  [part~='pagination-item']::before {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    inline-size: var(--rc-carousel-pagination-target-size, 24px);
+    block-size: var(--rc-carousel-pagination-target-size, 24px);
+    transform: translate(-50%, -50%);
   }
 
   [part~='pagination-item-active'] {
@@ -133,5 +198,14 @@ export const carouselStyles = css`
     transform: scaleX(-1);
   }
 `;
+
+export const carouselStyles: CSSResultGroup = [
+  carouselStylesBase,
+  iconBoxStyles({
+    box: "[part~='navigation-button'] > span",
+    size: '--rc-carousel-navigation-icon-size',
+    fallback: '1.5rem',
+  }),
+];
 
 export default carouselStyles;

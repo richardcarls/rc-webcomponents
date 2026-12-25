@@ -1,12 +1,12 @@
 ---
 title: rc-popover
+description: 'Anchored non-modal surface around a native trigger and consumer-owned content.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { PopoverDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-popover
 
@@ -25,26 +25,7 @@ interaction remain the author's responsibility.
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
-
-```sh
-npm install @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
-
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-popover/define';
-```
+<Install tag="rc-popover" />
 
 ## Usage
 
@@ -72,22 +53,23 @@ appropriate role and accessible name; `rc-popover` does not assign one.
 
 A button trigger toggles by default. Set `trigger-action="none"` for a panel
 controlled by application state or by optional `open-on-hover` and
-`open-on-focus`. Escape closes an open panel; a click outside also closes it.
-Focus inside the panel stays usable, and Escape returns focus to the trigger
-when focus was in the panel. `open` is a silent controlled host property;
-`default-open` initializes uncontrolled state. User requests dispatch
-`rc-popover-toggle` with `{open}`.
+`open-on-focus`. Escape or Android's Back button closes an open panel; a click
+outside also closes it. Focus inside the panel stays usable, and Escape
+returns focus to the trigger when focus was in the panel. After Back, a trigger that kept
+focus is blurred and focused again, so TalkBack returns to it from the panel. `open` is a silent
+controlled host property; `default-open` initializes uncontrolled state. User
+requests dispatch `rc-popover-toggle` with `{open}`.
 
 ## Material rich tooltip recipe
 
 The Material theme styles this optional composition. Use a named non-modal
 dialog when the content has a link or button; a `role="tooltip"` must not
-contain focusable controls. The `data-rc-material-rich-tooltip` marker is a
-public theme opt-in. Direct `h2`, `p`, and optional `footer` children receive
+contain focusable controls. The `rc-popover--rich` class is the
+theme opt-in. Direct `h2`, `p`, and optional `footer` children receive
 title, body, and action spacing. The author controls the action's behavior.
 
 ```html
-<rc-popover data-rc-material-rich-tooltip open-on-hover open-on-focus>
+<rc-popover class="rc-popover--rich" open-on-hover open-on-focus>
   <button slot="trigger" type="button" popovertarget="feature-tip" aria-haspopup="dialog">
     Feature info
   </button>
@@ -111,6 +93,13 @@ descriptions, use `rc-tooltip` instead.
 ## Live demo
 
 <PopoverDemo />
+
+## Accessibility
+
+The element keeps the trigger's `aria-expanded` and `aria-controls` in step with `open`, and
+restores the author's own values when it lets go of the trigger. Escape closes an open popover
+and returns focus to the trigger. Give the popover content its own semantics, such as a heading
+or a labeled dialog, when it is more than a hint.
 
 ## API
 

@@ -1,0 +1,10 @@
+@layer rc-theme-substrate.components {
+  /*
+   * The bridge maps the region colors. The track keeps the component default,
+   * the region's fill at the track opacity, so it stays a lighter step of the
+   * same hue in light and dark schemes.
+   */
+  :where(.rc-theme-substrate, :host(.rc-theme-substrate)) rc-meter {
+    --rc-meter-value-color: var(--substrate-on-surface-muted, GrayText);
+  }
+}

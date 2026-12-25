@@ -2,16 +2,32 @@ import { LitElement, html } from 'lit';
 import { property, query } from 'lit/decorators.js';
 
 import {
+  cssText,
+  defineLightDomBaseStyles,
   FlowController,
+  HydrationController,
   isFocusable,
-  keyInteraction,
   keyNavigation,
   type KeyboardNavigationAction,
   renderedOrientation,
   RovingTabIndexMixin,
+  MorphRecoveryController,
+  rcToken,
 } from '@rcarls/rc-common';
 
 import toolbarStyles from './rc-toolbar.styles.js';
+
+const LIGHT_DOM_CSS = cssText`
+@layer rc-base {
+  /* :host(:has()) is not supported in Chromium or Firefox, so the light DOM draws the ring. */
+  rc-toolbar:has(:focus-visible)::part(root) {
+    outline: ${rcToken('--rc-focus-ring')};
+    outline-offset: ${rcToken('--rc-focus-ring-offset')};
+  }
+}
+`;
+
+const ensureLightDomBaseStyles = defineLightDomBaseStyles('rc-toolbar', LIGHT_DOM_CSS);
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -42,6 +58,12 @@ declare global {
  * @csspart root - The toolbar container element
  */
 export class RCToolbar extends RovingTabIndexMixin(LitElement) {
+  /** Writes the element's attributes again after a DOM morph removes them. */
+  protected readonly _morphRecovery = new MorphRecoveryController(this);
+
+  // Re-syncs the roving tab stop after hydrating a server-rendered shadow root.
+  protected readonly _hydration = new HydrationController(this);
+
   static styles = [toolbarStyles];
 
   /** Accessible label for this toolbar. Default label is 'Toolbar'. */
@@ -49,7 +71,7 @@ export class RCToolbar extends RovingTabIndexMixin(LitElement) {
   label = 'Toolbar';
 
   /** Toolbar layout along the inline (`horizontal`) or block (`vertical`) axis. */
-  @property({ type: String, reflect: true })
+  @property({ type: String, reflect: true, useDefault: true })
   orientation: 'horizontal' | 'vertical' = 'horizontal';
 
   /** Keeps the exposed aria-orientation on the orientation actually rendered. */
@@ -58,10 +80,17 @@ export class RCToolbar extends RovingTabIndexMixin(LitElement) {
   @query('#root', true)
   protected _$root!: HTMLDivElement;
 
-  protected readonly _disabledObserver = new MutationObserver(() => this._syncTabStop());
+  protected _disabledObserverInstance: MutationObserver | undefined;
+
+  // Created on first use, so constructing the element without a DOM (a
+  // server render) cannot throw.
+  protected get _disabledObserver(): MutationObserver {
+    return (this._disabledObserverInstance ??= new MutationObserver(() => this._syncTabStop()));
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
+    ensureLightDomBaseStyles(this.getRootNode());
     this._disabledObserver.observe(this, { attributeFilter: ['disabled'], subtree: true });
   }
 
@@ -165,7 +194,6 @@ export class RCToolbar extends RovingTabIndexMixin(LitElement) {
         id="root"
         part="root"
         ${keyNavigation(this._onNavigate)}
-        ${keyInteraction()}
         role="toolbar"
         aria-orientation=${renderedOrientation(this.orientation, this._flow.flow)}
         aria-label=${this.label}

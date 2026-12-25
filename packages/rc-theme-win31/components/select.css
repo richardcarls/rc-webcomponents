@@ -33,7 +33,7 @@
     transition: none;
   }
 
-  :where(.rc-theme-win31, :host(.rc-theme-win31)) rc-select::part(trigger):focus-visible {
+  :where(.rc-theme-win31, :host(.rc-theme-win31)) rc-select::part(trigger):focus-within {
     outline: var(--win31-focus-ring);
     outline-offset: var(--win31-focus-ring-offset);
   }

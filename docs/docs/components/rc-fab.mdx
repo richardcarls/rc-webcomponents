@@ -1,12 +1,12 @@
 ---
 title: rc-fab
+description: 'Sticky floating action button modeled after the Material 3 Floating action button, wrapping a consumer-supplied button with scroll-aware visibility.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { FabDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-fab
 
@@ -31,25 +31,19 @@ Icons go inside the button alongside or instead of visible text.
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
+<Install tag="rc-fab" />
 
-```sh
-npm install @rcarls/rc-webcomponents
-```
+## Usage
 
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
+Place a native `<button>` as the direct child. Its text or `aria-label` names the FAB, and
+decorative icons inside it take `aria-hidden="true"`.
 
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-fab/define';
+```html
+<rc-fab scroll-reveal>
+  <button type="button" aria-label="Back to top">
+    <span aria-hidden="true">↑</span>
+  </button>
+</rc-fab>
 ```
 
 ## Live demo
@@ -60,16 +54,20 @@ container; real-world use relies on `position: fixed` anchored to the viewport c
 
 <FabDemo />
 
+## Accessibility
+
+The native button keeps its role, name, and keyboard behavior: Enter and Space activate it. The
+component chooses no landmark or page position. With `scroll-reveal`, the hidden FAB uses
+`visibility: hidden`, which removes it from the tab order and the accessibility tree until it
+appears; the reveal animation lifts that halfway through, so keyboard users can reach the button
+as it fades in.
+
 ## Theming
 
 Without a theme, `rc-fab` preserves the direct child button's browser appearance.
 
 Apply `rc-theme-material` to achieve the Material Design FAB style, or customize with
 CSS custom properties for shape, size, colors, and shadow.
-
-## API
-
-<ApiTable tag="rc-fab" />
 
 ## Cookbook
 
@@ -81,7 +79,7 @@ Add the `scroll-reveal` attribute to hide the FAB until the user has scrolled pa
 ```html
 <rc-fab scroll-reveal>
   <button type="button" aria-label="Back to top" onclick="scrollTo({ top: 0, behavior: 'smooth' })">
-    <span class="material-symbols-outlined" aria-hidden="true">vertical_align_top</span>
+    <span class="material-symbols-outlined" data-rc-icon aria-hidden="true">vertical_align_top</span>
   </button>
 </rc-fab>
 ```
@@ -111,7 +109,7 @@ rounded-square shape.
 ```html
 <rc-fab>
   <button type="button">
-    <span class="material-symbols-outlined" aria-hidden="true">chat</span>
+    <span class="material-symbols-outlined" data-rc-icon aria-hidden="true">chat</span>
     Chat with us
   </button>
 </rc-fab>
@@ -154,7 +152,7 @@ dialog open is wrapped in `document.startViewTransition()`.
 ```html
 <rc-fab style="view-transition-name: fab">
   <button type="button" aria-label="Compose" id="compose-btn">
-    <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+    <span class="material-symbols-outlined" data-rc-icon aria-hidden="true">edit</span>
   </button>
 </rc-fab>
 ```
@@ -187,14 +185,14 @@ between them.
 <!-- page-a.html -->
 <rc-fab style="view-transition-name: page-fab">
   <button type="button" aria-label="Edit">
-    <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+    <span class="material-symbols-outlined" data-rc-icon aria-hidden="true">edit</span>
   </button>
 </rc-fab>
 
 <!-- page-b.html -->
 <rc-fab style="view-transition-name: page-fab">
   <button type="button" aria-label="Delete">
-    <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+    <span class="material-symbols-outlined" data-rc-icon aria-hidden="true">delete</span>
   </button>
 </rc-fab>
 ```
@@ -229,7 +227,7 @@ scroll-up, entirely in CSS using a scroll-driven animation.
 ```html
 <rc-fab id="extended-fab">
   <button type="button">
-    <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+    <span class="material-symbols-outlined" data-rc-icon aria-hidden="true">edit</span>
     <span class="fab-label">Compose</span>
   </button>
 </rc-fab>
@@ -295,3 +293,7 @@ than the component API:
 Use `rc-fab--small` and `rc-fab--large` for Material size presets, or set
 `--rc-fab-size` and `--rc-fab-radius` directly. For an action menu, use
 [`rc-fab-menu`](/components/rc-fab-menu).
+
+## API
+
+<ApiTable tag="rc-fab" />

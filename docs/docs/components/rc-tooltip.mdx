@@ -1,12 +1,12 @@
 ---
 title: rc-tooltip
+description: 'Tooltip wrapper for a consumer-owned trigger and descriptive content.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { TooltipDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-tooltip
 
@@ -22,26 +22,7 @@ Tooltip wrapper for a consumer-owned trigger and descriptive content, following 
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
-
-```sh
-npm install @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
-
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-tooltip/define';
-```
+<Install tag="rc-tooltip" />
 
 ## Usage
 
@@ -49,23 +30,31 @@ Place the trigger in the `trigger` slot and the descriptive text in the
 `content` slot:
 
 ```html
-<rc-tooltip placement="block-end">
+<rc-tooltip>
   <button slot="trigger" type="button">Hover or focus me</button>
   <span slot="content">This text describes the trigger.</span>
 </rc-tooltip>
 ```
 
+The tooltip opens below its trigger, or above it on a touch screen, where a finger would cover it. Set
+`placement` to choose a side. It moves to the other side when there is no room.
+
 ## Live demo
 
 <TooltipDemo />
 
-## Behavior and accessibility
+## Accessibility
 
 The component adds a stable `id` and `role="tooltip"` to the content and adds
-that ID to the trigger's `aria-describedby` list. Focus or pointer hover opens
+that ID to the trigger's `aria-describedby` list. The content itself has
+`aria-hidden="true"`, so screen readers read it once, with the trigger. Focus or pointer hover opens
 the tooltip. It stays open while the pointer moves between the trigger and
 content, and Escape dismisses it without moving focus. Tooltip content is
 descriptive text and must not contain interactive controls or receive focus.
+
+TalkBack reads the description when a swipe or touch lands on the trigger, but tells the page
+nothing, so the tooltip isn't shown until a double-tap focuses the trigger. For the same reason it
+stays open after a swipe away, until the next tap.
 
 The native Popover API provides top-layer rendering where it is available.
 Browsers without a working Popover API use the same interaction behavior with

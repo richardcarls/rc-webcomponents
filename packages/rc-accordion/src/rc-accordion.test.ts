@@ -3,9 +3,7 @@ import { expect, test, vi } from 'vitest';
 import { render } from 'vitest-browser-lit';
 
 import type { RCDisclosure } from '@rcarls/rc-disclosure';
-
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
-
 import './define.js';
 import type { RCAccordion } from './rc-accordion.js';
 
@@ -610,4 +608,45 @@ test('rc-accordion styles both child forms from the one disclosure recipe', asyn
   // panel recipe, so neither form needs its own vocabulary.
   expect(getComputedStyle($direct!).borderRadius).toBe('10px');
   expect(getComputedStyle($wrapped!).borderRadius).toBe('10px');
+});
+
+test('summary navigation stays within a containing shadow root', async () => {
+  const screen = render(html`<div data-testid="surface"></div>`);
+  const $surface = await screen.getByTestId('surface').element();
+  const $root = $surface.attachShadow({ mode: 'open' });
+
+  $root.innerHTML = `<rc-accordion>
+    <details open><summary>A</summary><button>In panel</button></details>
+    <details><summary>B</summary></details>
+    <details><summary>C</summary></details>
+  </rc-accordion>`;
+
+  const $accordion = $root.querySelector('rc-accordion');
+  const [$first, $second, $last] = Array.from($root.querySelectorAll('summary'));
+
+  await $accordion?.updateComplete;
+  $first?.focus();
+
+  for (const [key, $target] of [
+    ['End', $last],
+    ['Home', $first],
+    ['ArrowDown', $second],
+    ['ArrowUp', $first],
+  ] as const) {
+    $root.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+
+    expect($root.activeElement).toBe($target);
+  }
+
+  const $button = $root.querySelector('button');
+
+  $button?.focus();
+  $button?.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+  expect($root.activeElement).toBe($button);
 });

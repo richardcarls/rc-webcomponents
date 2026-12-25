@@ -1,4 +1,4 @@
-import { LitElement, html } from 'lit';
+import { LitElement, html, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
@@ -14,6 +14,7 @@ import {
   resolveFlow,
   type Flow,
   type LogicalAxis,
+  includeDefaults,
 } from '@rcarls/rc-common';
 import { calculateWindow, positive, whole, type Geometry } from './range.js';
 import { sampleLayout } from './sample.js';
@@ -121,7 +122,7 @@ export class RCVirtualScroller extends LitElement {
   );
 
   /** Logical axis to window along. */
-  @property({ reflect: true })
+  @property({ reflect: true, useDefault: true })
   axis: RCVirtualScrollerAxis = 'block';
 
   private _count = 0;
@@ -293,6 +294,10 @@ export class RCVirtualScroller extends LitElement {
     this._unobserveLocale = null;
 
     super.disconnectedCallback();
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    includeDefaults(this, changed);
   }
 
   protected override firstUpdated(): void {
@@ -501,6 +506,16 @@ export class RCVirtualScroller extends LitElement {
         };
   }
 
+  /**
+   * Whether an ancestor skips this element's contents (`content-visibility:
+   * hidden`). Skipped content keeps its boxes but is not laid out: Firefox then
+   * reports unlaid grid rows as `0px` tracks, which would read as an irregular
+   * layout and mount the whole collection.
+   */
+  private _skipped(): boolean {
+    return typeof this.checkVisibility === 'function' && !this.checkVisibility();
+  }
+
   private _effectiveLineSize(): number {
     return this._geometry.measured ? this._geometry.lineSize : this.itemSize;
   }
@@ -590,7 +605,12 @@ export class RCVirtualScroller extends LitElement {
       return;
     }
 
-    if (!$target || !this.getClientRects().length || !$target.getClientRects().length) {
+    if (
+      !$target ||
+      !this.getClientRects().length ||
+      !$target.getClientRects().length ||
+      this._skipped()
+    ) {
       // An unavailable layout is not a new measurement. Only clamp a changed
       // collection; preserve the mounted slice and spacer geometry while hidden.
       if (this._lastDetail && this._lastDetail.end > this.count) {

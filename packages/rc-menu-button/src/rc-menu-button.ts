@@ -1,16 +1,17 @@
-import { LitElement, html } from 'lit';
-import { property, query, state } from 'lit/decorators.js';
+import { LitElement, html, isServer } from 'lit';
+import { eventOptions, property, query, state } from 'lit/decorators.js';
 
 import {
   AnchorController,
   type AnchorPlacement,
   cssText,
   type KeyboardNavigationAction,
-  keyInteraction,
   keyNavigation,
   layoutOrientation,
   PopoverController,
   resolveFlow,
+  defineLightDomBaseStyles,
+  MorphRecoveryController,
 } from '@rcarls/rc-common';
 import type { RCMenu } from '@rcarls/rc-menu';
 
@@ -19,6 +20,10 @@ import menuButtonStyles from './rc-menu-button.styles.js';
 declare global {
   interface HTMLElementTagNameMap {
     'rc-menu-button': RCMenuButton;
+  }
+
+  interface HTMLElementEventMap {
+    'rc-menu-button-toggle': CustomEvent<RCMenuButtonToggleEvent>;
   }
 }
 
@@ -56,6 +61,8 @@ const LIGHT_DOM_CSS = cssText`
 }
 `;
 
+const ensureLightDomBaseStyles = defineLightDomBaseStyles('rc-menu-button', LIGHT_DOM_CSS);
+
 /** Detail payload for the `rc-menu-button-toggle` event. */
 export interface RCMenuButtonToggleEvent {
   /** Whether the menu transitioned to open (`true`) or closed (`false`). */
@@ -90,7 +97,8 @@ export interface RCMenuButtonToggleEvent {
  * @cssprop [--rc-menu-button-trigger-open-background=color-mix(in srgb, Highlight 12%, transparent)] - Trigger background when the menu is open
  * @cssprop [--rc-menu-button-trigger-open-color=inherit] - Trigger text color when the menu is open
  * @cssprop [--rc-menu-button-trigger-open-border-color=currentColor] - Trigger border color when the menu is open
- * @cssprop [--rc-menu-button-indicator-size=1em] - Inline and block size of the slotted indicator
+ * @cssprop {<length>} [--rc-menu-button-indicator-size=1em] - Indicator icon box size. A slotted indicator
+ *   is centered and clipped to it
  * @cssprop [--rc-menu-button-indicator-color=currentColor] - Color of the slotted indicator
  * @cssprop [--rc-menu-button-indicator-inset=var(--rc-menu-button-trigger-padding-inline)] - Indicator distance from the trigger's inline end
  * @cssprop [--rc-menu-button-icon-size] - Inline size of an `icon-only` trigger's visible box.
@@ -134,6 +142,9 @@ export interface RCMenuButtonToggleEvent {
  *   or derive it — set it whenever the trigger is rendered icon-only.
  */
 export class RCMenuButton extends LitElement {
+  /** Writes the element's attributes again after a DOM morph removes them. */
+  protected readonly _morphRecovery = new MorphRecoveryController(this);
+
   static styles = [menuButtonStyles];
 
   /**
@@ -146,25 +157,8 @@ export class RCMenuButton extends LitElement {
     delegatesFocus: true,
   };
 
-  protected static readonly _styledRoots = new Set<Document | ShadowRoot>();
-
   protected static _ensureBaseStyles(root: Document | ShadowRoot): void {
-    if (RCMenuButton._styledRoots.has(root)) {
-      return;
-    }
-
-    RCMenuButton._styledRoots.add(root);
-
-    const style = document.createElement('style');
-
-    style.setAttribute('data-rc-light-dom-base', 'rc-menu-button');
-    style.textContent = LIGHT_DOM_CSS;
-
-    if (root instanceof Document) {
-      root.head.append(style);
-    } else {
-      root.append(style);
-    }
+    ensureLightDomBaseStyles(root);
   }
 
   private _defaultOpen = false;
@@ -239,7 +233,7 @@ export class RCMenuButton extends LitElement {
    *
    * @default 'block-end-start'
    */
-  @property({ reflect: true })
+  @property()
   get placement(): AnchorPlacement {
     return this._placement ?? this._defaultPlacement;
   }
@@ -281,10 +275,19 @@ export class RCMenuButton extends LitElement {
       return this.orientation;
     }
 
+    // A server render cannot see ancestors; the client resolves the menubar on connect.
+    if (isServer) {
+      return 'horizontal';
+    }
+
     const $menubar = this.closest('rc-menubar, [role="menubar"]');
 
     if ($menubar) {
-      const orientation = $menubar.getAttribute('orientation');
+      // An rc-menubar keeps its default orientation off the attribute.
+      const orientation =
+        $menubar.localName === 'rc-menubar'
+          ? ($menubar as HTMLElement & { orientation?: string }).orientation
+          : $menubar.getAttribute('orientation');
 
       if (orientation === 'vertical' || orientation === 'horizontal') {
         return orientation;
@@ -327,7 +330,10 @@ export class RCMenuButton extends LitElement {
     disabled: () => !this.open,
   });
 
-  protected _popoverCtrl = new PopoverController(this, { element: () => this._$popup });
+  protected _popoverCtrl = new PopoverController(this, {
+    element: () => this._$popup,
+    onCloseRequest: () => this.closeMenu(),
+  });
 
   /** Bound handler for document click (light dismiss). Stored for `removeEventListener` pairing. */
   protected _boundHandleDocumentClick = this._handleDocumentClick.bind(this);
@@ -457,6 +463,10 @@ export class RCMenuButton extends LitElement {
    * (`tabindex="0"`) or standalone (no tabindex), the trigger retains its
    * natural focusability so that Chrome's delegatesFocus can route sequential
    * Tab navigation through the host to the trigger.
+   *
+   * Only a suppression written here is lifted again: a roving-tabindex owner
+   * of the trigger itself (rc-adaptive-menu) keeps its own tabindex. Removing
+   * it from the focused trigger also forced a synchronous layout.
    */
   protected _syncTriggerTabindex() {
     const $trigger = this._$trigger?.deref();
@@ -466,8 +476,26 @@ export class RCMenuButton extends LitElement {
     }
 
     if (this.getAttribute('tabindex') === '-1') {
-      $trigger.setAttribute('tabindex', '-1');
+      if ($trigger.getAttribute('tabindex') !== '-1') {
+        $trigger.setAttribute('tabindex', '-1');
+        this._$suppressedTrigger = $trigger;
+      }
     } else {
+      this._releaseTriggerTabindex($trigger);
+    }
+  }
+
+  /** The trigger this element suppressed with `tabindex="-1"`, if any. */
+  private _$suppressedTrigger?: HTMLElement;
+
+  private _releaseTriggerTabindex($trigger: HTMLElement) {
+    if (this._$suppressedTrigger !== $trigger) {
+      return;
+    }
+
+    this._$suppressedTrigger = undefined;
+
+    if ($trigger.getAttribute('tabindex') === '-1') {
       $trigger.removeAttribute('tabindex');
     }
   }
@@ -491,7 +519,7 @@ export class RCMenuButton extends LitElement {
       return;
     }
 
-    $trigger.removeAttribute('tabindex');
+    this._releaseTriggerTabindex($trigger);
     $trigger.focus(options);
   }
 
@@ -527,6 +555,20 @@ export class RCMenuButton extends LitElement {
         break;
     }
   };
+
+  // Enter moves focus between the trigger and the menu before keyup.
+  // Catch repeats before either target can activate again or click natively.
+  @eventOptions({ capture: true })
+  private _guardRepeatedEnter(e: KeyboardEvent) {
+    if (
+      e.key === 'Enter' &&
+      e.repeat &&
+      (e.target === this._$trigger?.deref() || e.target === this._$menu?.deref())
+    ) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }
 
   /** Prevents the default button action and delegates to `toggleMenu`. */
   protected _handleTriggerClick(e: MouseEvent) {
@@ -612,7 +654,7 @@ export class RCMenuButton extends LitElement {
 
   protected override render() {
     return html`
-      <div id="root" part="root">
+      <div id="root" part="root" @keydown=${this._guardRepeatedEnter}>
         <div
           id="trigger-wrap"
           ${keyNavigation(this._onNavigate, {
@@ -622,7 +664,6 @@ export class RCMenuButton extends LitElement {
             handleActivate: true,
             handleEscape: this.open,
           })}
-          ${keyInteraction()}
           @click=${this._handleTriggerClick}
         >
           <slot name="trigger" @slotchange=${this._handleTriggerSlotChange}></slot>

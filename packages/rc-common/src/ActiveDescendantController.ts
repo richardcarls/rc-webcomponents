@@ -71,12 +71,21 @@ export class ActiveDescendantController implements ReactiveController {
   }
 
   hostConnected(): void {}
+  hostUpdated(): void {
+    this._resolveReplacedItem();
+  }
+
   hostDisconnected(): void {
     this.clear();
   }
 
-  /** The currently active item, or `null` when cleared. */
+  /**
+   * The currently active item, or `null` when cleared. When the list replaced the active
+   * element, the item with the same `id` takes its place.
+   */
   get activeItem(): Element | null {
+    this._resolveReplacedItem();
+
     return this._activeItem;
   }
 
@@ -90,6 +99,8 @@ export class ActiveDescendantController implements ReactiveController {
    * skipping any items for which `isSkipped` returns true.
    */
   navigate(delta: 1 | -1): void {
+    this._resolveReplacedItem();
+
     const items = this._opts.items();
 
     if (items.length === 0) {
@@ -170,10 +181,10 @@ export class ActiveDescendantController implements ReactiveController {
 
   /**
    * Clear the virtual cursor: removes `aria-activedescendant` from the host,
-   * removes `data-active` from the previously active item, and resets internal state.
+   * removes `data-rc-active` from the previously active item, and resets internal state.
    */
   clear(): void {
-    this._activeItem?.removeAttribute('data-active');
+    this._activeItem?.removeAttribute('data-rc-active');
     this._activeItem = null;
     this._activeIndex = -1;
 
@@ -181,6 +192,25 @@ export class ActiveDescendantController implements ReactiveController {
 
     if (host) {
       host.removeAttribute('aria-activedescendant');
+    }
+  }
+
+  private _resolveReplacedItem(): void {
+    const item = this._activeItem;
+
+    if (!item || item.isConnected) {
+      return;
+    }
+
+    const items = this._opts.items();
+    const index = item.id ? items.findIndex((el) => el.id === item.id) : -1;
+
+    const replacement = index >= 0 ? items[index] : undefined;
+
+    if (replacement && !this._isSkipped(replacement)) {
+      this._setActive(replacement, index);
+    } else {
+      this.clear();
     }
   }
 
@@ -201,7 +231,7 @@ export class ActiveDescendantController implements ReactiveController {
   }
 
   private _setActive(item: Element | null, index: number): void {
-    this._activeItem?.removeAttribute('data-active'); // clear before reassigning
+    this._activeItem?.removeAttribute('data-rc-active'); // clear before reassigning
     this._activeItem = item;
     this._activeIndex = index;
 
@@ -222,7 +252,7 @@ export class ActiveDescendantController implements ReactiveController {
     }
 
     host.setAttribute('aria-activedescendant', item.id);
-    item.setAttribute('data-active', '');
+    item.setAttribute('data-rc-active', '');
     item.scrollIntoView({ block: 'nearest' });
   }
 }

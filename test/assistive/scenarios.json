@@ -1,0 +1,1022 @@
+[
+  {
+    "name": "fruit-dialog",
+    "tags": ["rc-select"],
+    "level": "Interaction",
+    "markup": "<label for='fruit'>Fruit</label><rc-select popup-mode='dialog'><select id='fruit' name='fruit'><option value='apple'>Apple</option><option value='banana'>Banana</option></select></rc-select><button type='submit'>Submit fruit</button>",
+    "steps": [
+      "Alt+ArrowRight~collapsed.*Fruit",
+      "Alt+Enter",
+      "ArrowDown",
+      "Enter",
+      "Alt+ArrowRight~Submit fruit",
+      "Alt+Enter"
+    ],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Fruit"
+      },
+      {
+        "step": 2,
+        "speech": "Apple",
+        "state": {
+          "open": true
+        }
+      },
+      {
+        "step": 3,
+        "speech": "Banana"
+      },
+      {
+        "step": 4,
+        "speech": "Banana",
+        "state": {
+          "trigger": true,
+          "open": false,
+          "value": "banana"
+        }
+      },
+      {
+        "step": 6,
+        "state": {
+          "submitted": {
+            "fruit": "banana"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "filter-fruit",
+    "tags": ["rc-combobox"],
+    "level": "Interaction",
+    "markup": "<label for='fruit'>Fruit</label><rc-combobox popup-mode='popover'><select id='fruit' name='fruit'><option value=''>Choose</option><option value='apple'>Apple</option><option value='banana'>Banana</option></select></rc-combobox><button type='submit'>Submit fruit</button>",
+    "steps": [
+      "Alt+ArrowRight~Fruit.*Edit box|Edit box.*Fruit",
+      "Alt+Enter",
+      "Control+a",
+      "type:ban",
+      "ArrowDown",
+      "Enter",
+      "Alt+ArrowRight~Submit fruit",
+      "Alt+Enter"
+    ],
+    "known": {
+      "firefox": {
+        "reason": "Firefox can describe the committed field with an earlier query",
+        "step": 6,
+        "heard": "^(collapsed|collapsed[.,] Editing[.,] Banana[.,] Edit box[.,] (b|ba|ban)[.,] Fruit)$",
+        "intermittent": true
+      }
+    },
+    "assertions": [
+      {
+        "step": 1,
+        "speech": {
+          "words": ["Fruit"],
+          "optional": ["collapsed"]
+        }
+      },
+      {
+        "step": 2,
+        "state": {
+          "open": true,
+          "inputText": "",
+          "value": ""
+        }
+      },
+      {
+        "step": 4,
+        "state": {
+          "inputText": "ban",
+          "open": true,
+          "options": ["Banana"]
+        }
+      },
+      {
+        "step": 5,
+        "state": {
+          "active": "Banana"
+        }
+      },
+      {
+        "step": 6,
+        "speech": {
+          "words": ["Banana"],
+          "optional": ["collapsed"]
+        },
+        "forbid": "\\bEdit box[,.](?!\\s*Banana\\s*[,.])[^,.]+[,.]\\s*Fruit\\b",
+        "state": {
+          "trigger": true,
+          "inputText": "Banana",
+          "value": "banana",
+          "open": false
+        }
+      },
+      {
+        "step": 7,
+        "forbid": "\\bEdit box[,.](?!\\s*Banana\\s*[,.])[^,.]+[,.]\\s*Fruit\\b",
+        "state": {
+          "open": false,
+          "inputText": "Banana",
+          "value": "banana"
+        }
+      },
+      {
+        "step": 8,
+        "state": {
+          "submitted": {
+            "fruit": "banana"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "list-choice",
+    "tags": ["rc-listbox"],
+    "level": "Interaction",
+    "markup": "<rc-listbox aria-label='Fruit' tabindex='0'><ul><li value='apple'>Apple</li><li value='banana'>Banana</li></ul></rc-listbox>",
+    "steps": ["Tab~Apple", "ArrowDown"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Apple",
+        "state": {
+          "focus": "rc-listbox",
+          "active": "Apple",
+          "selected": [],
+          "value": ""
+        }
+      },
+      {
+        "step": 2,
+        "speech": "Banana",
+        "state": {
+          "focus": "rc-listbox",
+          "active": "Banana",
+          "selected": ["Banana"],
+          "value": "banana"
+        }
+      }
+    ]
+  },
+  {
+    "name": "save",
+    "tags": ["rc-button"],
+    "level": "Interaction",
+    "markup": "<rc-button><button type='button' data-result='saved'>Save changes</button></rc-button><output></output>",
+    "steps": ["Alt+ArrowRight~Save changes", "Alt+Enter"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "button"
+      },
+      {
+        "step": 2,
+        "state": {
+          "outcome": "saved"
+        }
+      }
+    ]
+  },
+  {
+    "name": "notifications",
+    "tags": ["rc-switch"],
+    "level": "Interaction",
+    "markup": "<rc-switch><input type='checkbox' role='switch' aria-label='Notifications'></rc-switch>",
+    "steps": ["Alt+ArrowRight~Notifications", "Alt+Enter", "Alt+Enter"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Notifications",
+        "state": {
+          "checked": false
+        }
+      },
+      {
+        "step": 2,
+        "speech": "\\bon\\b|checked",
+        "forbid": "not checked|unchecked",
+        "state": {
+          "checked": true
+        }
+      },
+      {
+        "step": 3,
+        "speech": "off|not checked|unchecked",
+        "state": {
+          "checked": false
+        }
+      }
+    ]
+  },
+  {
+    "name": "dialog-return",
+    "tags": ["rc-dialog"],
+    "level": "Extended",
+    "markup": "<button type='button' id='launch' aria-haspopup='dialog'>Edit settings</button><rc-dialog><dialog aria-label='Settings'><button id='close' type='button' autofocus>Cancel changes</button></dialog></rc-dialog>",
+    "steps": ["Tab~Edit settings", "Enter", "Escape"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Edit settings",
+        "state": {
+          "focus": "launch",
+          "open": false
+        }
+      },
+      {
+        "step": 2,
+        "speech": "Cancel changes",
+        "state": {
+          "open": true,
+          "focus": "close"
+        }
+      },
+      {
+        "step": 3,
+        "speech": "Edit settings",
+        "state": {
+          "open": false,
+          "focus": "launch"
+        }
+      }
+    ]
+  },
+  {
+    "name": "sheet-return",
+    "tags": ["rc-bottom-sheet"],
+    "level": "Extended",
+    "markup": "<button type='button' id='launch' aria-haspopup='dialog'>Open filters</button><rc-bottom-sheet><dialog aria-label='Filters'><button id='close' type='button' autofocus>Clear filters</button></dialog></rc-bottom-sheet>",
+    "steps": ["Tab~Open filters", "Enter", "Escape"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Open filters"
+      },
+      {
+        "step": 2,
+        "speech": "Clear filters",
+        "state": {
+          "open": true,
+          "focus": "close"
+        }
+      },
+      {
+        "step": 3,
+        "speech": "Open filters",
+        "state": {
+          "open": false,
+          "focus": "launch"
+        }
+      }
+    ]
+  },
+  {
+    "name": "delivery",
+    "tags": ["rc-accordion"],
+    "level": "Interaction",
+    "markup": "<rc-accordion><details><summary>Delivery</summary><p>Two days</p></details><details><summary>Returns</summary><p>Thirty days</p></details></rc-accordion>",
+    "steps": ["Alt+ArrowRight~Delivery", "Alt+Enter", "Alt+ArrowRight"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "collapsed"
+      },
+      {
+        "step": 2,
+        "speech": "expanded",
+        "state": {
+          "open": true
+        }
+      },
+      {
+        "step": 3,
+        "speech": "Two days"
+      }
+    ]
+  },
+  {
+    "name": "pickup",
+    "tags": ["rc-disclosure"],
+    "level": "Interaction",
+    "markup": "<rc-disclosure><details id='pickup'><summary>Pickup</summary><p>Front desk</p></details></rc-disclosure>",
+    "steps": ["Alt+ArrowRight~Pickup", "Alt+Enter", "Alt+ArrowRight"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "collapsed"
+      },
+      {
+        "step": 2,
+        "speech": "expanded",
+        "state": {
+          "open": true
+        }
+      },
+      {
+        "step": 3,
+        "speech": "Front desk"
+      }
+    ]
+  },
+  {
+    "name": "volume",
+    "tags": ["rc-slider"],
+    "level": "Extended",
+    "markup": "<rc-slider><input type='range' min='0' max='100' step='10' value='80' aria-label='Volume'></rc-slider>",
+    "steps": ["Tab~Volume", "ArrowRight", "ArrowRight", "ArrowRight", "Home", "End"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Volume"
+      },
+      {
+        "step": 2,
+        "speech": "90|ninety",
+        "state": {
+          "value": "90"
+        }
+      },
+      {
+        "step": 3,
+        "speech": "100|maximum",
+        "state": {
+          "value": "100"
+        }
+      },
+      {
+        "step": 4,
+        "state": {
+          "value": "100"
+        }
+      },
+      {
+        "step": 5,
+        "speech": "^0\\b|zero|minimum",
+        "state": {
+          "value": "0"
+        }
+      },
+      {
+        "step": 6,
+        "speech": "^100\\b|maximum",
+        "state": {
+          "value": "100"
+        }
+      }
+    ]
+  },
+  {
+    "name": "file-menu",
+    "tags": ["rc-menu-button", "rc-menu"],
+    "level": "Interaction",
+    "markup": "<rc-menu-button><button type='button' id='file' slot='trigger'>File actions</button><rc-menu label='File'><button type='button'>New</button><button type='button' data-result='opened'>Open file</button></rc-menu></rc-menu-button><output></output>",
+    "steps": ["Tab~File actions", "Enter", "ArrowDown", "Enter"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "File actions"
+      },
+      {
+        "step": 2,
+        "speech": "New",
+        "state": {
+          "open": true,
+          "focus": "rc-menu",
+          "active": "New"
+        }
+      },
+      {
+        "step": 3,
+        "speech": "Open file",
+        "state": {
+          "open": true,
+          "focus": "rc-menu",
+          "active": "Open file"
+        }
+      },
+      {
+        "step": 4,
+        "state": {
+          "outcome": "opened",
+          "open": false,
+          "focus": "file"
+        }
+      }
+    ]
+  },
+  {
+    "name": "live-save",
+    "tags": ["rc-snackbar"],
+    "level": "Interaction",
+    "markup": "<button type='button' id='notify'>Save draft</button><rc-snackbar duration='0'></rc-snackbar>",
+    "steps": ["Tab~Save draft", "Enter"],
+    "known": {
+      "firefox": {
+        "reason": "Firefox sends no announcement event for live regions",
+        "step": 2,
+        "silent": true
+      }
+    },
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Save draft",
+        "state": {
+          "focus": "notify",
+          "open": false,
+          "feedback": ""
+        }
+      },
+      {
+        "step": 2,
+        "speech": "Draft saved",
+        "state": {
+          "feedback": "Draft saved",
+          "open": true,
+          "focus": "notify"
+        }
+      }
+    ]
+  },
+  {
+    "name": "required-name",
+    "tags": ["rc-field"],
+    "level": "Extended",
+    "markup": "<rc-field><label slot='label' for='name'>Guest name</label><input id='name' name='guest' required aria-describedby='error'></rc-field><p id='error'></p><button id='send' type='submit'>Send form</button>",
+    "steps": ["Tab~Guest name", "Tab~Send form", "Enter", "type:Ada", "Enter"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Guest name",
+        "state": {
+          "focus": "name",
+          "feedback": ""
+        }
+      },
+      {
+        "step": 2,
+        "speech": "Send form",
+        "state": {
+          "focus": "send",
+          "feedback": ""
+        }
+      },
+      {
+        "step": 3,
+        "speech": "Name required",
+        "state": {
+          "feedback": "Name required",
+          "valid": false,
+          "focus": "name"
+        }
+      },
+      {
+        "step": 4,
+        "state": {
+          "feedback": "",
+          "valid": true,
+          "value": "Ada"
+        }
+      },
+      {
+        "step": 5,
+        "state": {
+          "feedback": "",
+          "submitted": {
+            "guest": "Ada"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "message",
+    "tags": ["rc-textarea"],
+    "level": "Interaction",
+    "markup": "<label for='message'>Message</label><rc-textarea><textarea id='message' name='note' required></textarea></rc-textarea><button type='submit'>Send message</button>",
+    "steps": [
+      "Tab~Message",
+      "type:Hello",
+      "AndroidBack",
+      "Alt+ArrowRight~Send message",
+      "Alt+Enter"
+    ],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Message",
+        "state": {
+          "focus": "rc-textarea",
+          "value": ""
+        }
+      },
+      {
+        "step": 2,
+        "forbid": "\\bcleared text\\b"
+      },
+      {
+        "step": 3,
+        "forbid": "\\bcleared text\\b",
+        "state": {
+          "value": "Hello",
+          "valid": true
+        }
+      },
+      {
+        "step": 5,
+        "state": {
+          "submitted": {
+            "note": "Hello"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "recipe-cards",
+    "tags": ["rc-app-bar", "rc-breadcrumbs", "rc-card"],
+    "level": "Foundation",
+    "markup": "<header><rc-app-bar><span>Recipes</span></rc-app-bar></header><rc-breadcrumbs><nav aria-label='Breadcrumb'><ol><li><a href='#home'>Home</a></li><li><a href='#pies' aria-current='page'>Pies</a></li></ol></nav></rc-breadcrumbs><rc-card interactive action-target='apple'><a id='apple' slot='title' href='#apple' data-result='apple'>Apple pie</a><p>Flaky crust</p></rc-card><rc-card interactive action-target='pear'><a id='pear' slot='title' href='#pear'>Pear tart</a><p>Almond filling</p></rc-card><output></output>",
+    "steps": [
+      "swipe:right~Recipes",
+      "swipe:right~Home",
+      "swipe:right~Pies",
+      "swipe:right~Apple pie",
+      "swipe:right~Flaky crust",
+      "swipe:right~Pear tart",
+      "swipe:left~Apple pie",
+      "double-tap"
+    ],
+    "known": {
+      "firefox": {
+        "reason": "Firefox does not say which link is the current page",
+        "step": 3,
+        "heard": "^Pies, link, 2 of 2$"
+      }
+    },
+    "assertions": [
+      {
+        "step": 2,
+        "speech": "Home.*link|link.*Home"
+      },
+      {
+        "step": 3,
+        "speech": "Pies",
+        "forbid": "^(?!.*current).*Pies"
+      },
+      {
+        "step": 4,
+        "speech": "link"
+      },
+      {
+        "step": 6,
+        "speech": "link"
+      },
+      {
+        "step": 8,
+        "state": {
+          "outcome": "apple"
+        }
+      }
+    ],
+    "manual": ["Does each card read as one item, or do you lose track of which text belongs to it?"]
+  },
+  {
+    "name": "directions",
+    "tags": ["rc-list", "rc-list-item"],
+    "level": "Foundation",
+    "markup": "<rc-list ordered aria-label='Directions'><rc-list-item>Heat the oven</rc-list-item><rc-list-item>Mix the batter</rc-list-item><rc-list-item>Bake</rc-list-item></rc-list><button type='button' data-result='read'>Done</button><output></output>",
+    "steps": [
+      "swipe:right~Heat the oven",
+      "swipe:right",
+      "swipe:right",
+      "swipe:right~Done",
+      "double-tap"
+    ],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Heat the oven.*1 of 3"
+      },
+      {
+        "step": 2,
+        "speech": "Mix the batter.*2 of 3"
+      },
+      {
+        "step": 3,
+        "speech": "Bake.*3 of 3"
+      },
+      {
+        "step": 5,
+        "state": {
+          "outcome": "read"
+        }
+      }
+    ],
+    "manual": ["Can you tell how many directions there are and which one you are on?"]
+  },
+  {
+    "name": "requests-chart",
+    "tags": ["rc-bar-chart"],
+    "level": "Foundation",
+    "markup": "<rc-bar-chart max='2000'><table><caption>Daily requests</caption><thead><tr><th>Day</th><th>Requests</th><th>Status</th></tr></thead><tbody><tr><th scope='row'>Monday</th><td><data value='1669'>1,669</data></td><td>Normal</td></tr><tr><th scope='row'>Tuesday</th><td><data value='2165'>2,165</data></td><td>Over limit</td></tr></tbody></table></rc-bar-chart><button type='button' data-result='read'>Done</button><output></output>",
+    "steps": [
+      "swipe:right~Daily requests",
+      "swipe:right~Monday",
+      "swipe:right~1,?669",
+      "swipe:right~Tuesday",
+      "swipe:right~2,?165",
+      "swipe:right~Over limit",
+      "swipe:right~Done",
+      "double-tap"
+    ],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Daily requests"
+      },
+      {
+        "step": 3,
+        "speech": "1,?669"
+      },
+      {
+        "step": 5,
+        "speech": "2,?165"
+      },
+      {
+        "step": 8,
+        "state": {
+          "outcome": "read"
+        }
+      }
+    ],
+    "manual": ["Can you compare the two days from the speech alone?"]
+  },
+  {
+    "name": "plant-prices",
+    "tags": ["rc-data-table"],
+    "level": "Foundation",
+    "markup": "<rc-data-table default-sort-key='name' announce><table><caption>Plants</caption><thead><tr><th scope='col' data-rc-sort-key='name'><button type='button'>Name</button></th><th scope='col' data-rc-sort-key='price'><button type='button'>Price</button></th></tr></thead><tbody><tr><th scope='row'>Fern</th><td>$12</td></tr><tr><th scope='row'>Ivy</th><td>$8</td></tr></tbody></table></rc-data-table><button type='button' data-result='read'>Done</button><output></output>",
+    "steps": [
+      "swipe:right~Name",
+      "swipe:right~Price",
+      "swipe:right~Fern",
+      "swipe:right~12",
+      "swipe:right~Ivy",
+      "swipe:right~8",
+      "swipe:right~Done",
+      "double-tap"
+    ],
+    "known": {
+      "firefox": {
+        "reason": "Firefox reads column headers without their buttons",
+        "step": 1,
+        "heard": "^(Reader check, (Webview|heading level 1)|Plants|Name, column header, 2 items)$"
+      }
+    },
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Name",
+        "forbid": "^(?!.*button).*Name"
+      },
+      {
+        "step": 2,
+        "speech": "Price"
+      },
+      {
+        "step": 3,
+        "speech": "row head(er|ing)"
+      },
+      {
+        "step": 4,
+        "speech": "12"
+      },
+      {
+        "step": 5,
+        "speech": "row head(er|ing)"
+      },
+      {
+        "step": 6,
+        "speech": "8"
+      },
+      {
+        "step": 8,
+        "state": {
+          "outcome": "read"
+        }
+      }
+    ],
+    "manual": ["Do you know which column a price belongs to when you land on it?"]
+  },
+  {
+    "name": "plant-sort",
+    "tags": ["rc-data-table"],
+    "level": "Interaction",
+    "markup": "<rc-data-table default-sort-key='name' announce><table><caption>Plants</caption><thead><tr><th scope='col' data-rc-sort-key='name'><button type='button'>Name</button></th><th scope='col' data-rc-sort-key='price'><button type='button'>Price</button></th></tr></thead><tbody><tr><th scope='row'>Fern</th><td>$12</td></tr><tr><th scope='row'>Ivy</th><td>$8</td></tr></tbody></table></rc-data-table><button type='button' data-result='read'>Done</button><output></output>",
+    "steps": [
+      "swipe:right~Price",
+      "double-tap",
+      "swipe:right~Ivy",
+      "swipe:right~8",
+      "swipe:right~Fern"
+    ],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Price",
+        "state": {
+          "sorted": "name ascending",
+          "rows": ["Fern", "Ivy"]
+        }
+      },
+      {
+        "step": 2,
+        "speech": "Sorted by Price, ascending|^Price, Button$",
+        "state": {
+          "sorted": "price ascending",
+          "rows": ["Ivy", "Fern"]
+        }
+      },
+      {
+        "step": 3,
+        "speech": "Ivy.*row head(er|ing)"
+      },
+      {
+        "step": 5,
+        "speech": "Fern.*row head(er|ing)"
+      }
+    ],
+    "manual": ["Can you tell which column the table is sorted by, before and after you sort it?"]
+  },
+  {
+    "name": "usage-meter",
+    "tags": ["rc-meter"],
+    "level": "Foundation",
+    "markup": "<rc-meter display='inline-end' value-text='1,240 of 2,000'><meter value='1240' max='2000' low='1000' high='1600' optimum='0' aria-label='Requests today' aria-valuetext='1,240 of 2,000'></meter><datalist><option value='1000' label='50%'></option><option value='1600' label='80%'></option></datalist></rc-meter><button type='button' data-result='read'>Done</button><output></output>",
+    "steps": ["swipe:right~Requests today", "swipe:right~Done", "double-tap"],
+    "known": {
+      "firefox": {
+        "reason": "Firefox does not expose meters to TalkBack",
+        "missed": "Requests today"
+      }
+    },
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "1,240 of 2,000.*Requests today.*Fair"
+      },
+      {
+        "step": 3,
+        "state": {
+          "outcome": "read"
+        }
+      }
+    ],
+    "manual": ["Is the value announced once, with its unit?"]
+  },
+  {
+    "name": "sync-progress",
+    "tags": ["rc-progress"],
+    "level": "Foundation",
+    "markup": "<rc-progress display='inline-end' value-text='4 of 10 recipes'><progress value='4' max='10' aria-label='Sync progress'></progress></rc-progress><button type='button' data-result='read'>Done</button><output></output>",
+    "steps": ["swipe:right~Sync progress", "swipe:right~Done", "double-tap"],
+    "known": {
+      "firefox": {
+        "reason": "Firefox reads the raw value instead of aria-valuetext",
+        "step": 1,
+        "heard": "^(Reader check, (Webview|heading level 1)|4, Sync progress, Progress bar)$"
+      }
+    },
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "\\b4\\b.*Sync progress",
+        "forbid": "^(?!.*4 of 10 recipes).*Sync progress"
+      },
+      {
+        "step": 3,
+        "state": {
+          "outcome": "read"
+        }
+      }
+    ],
+    "manual": ["Is the value announced once, as 4 of 10 recipes?"]
+  },
+  {
+    "name": "price-range",
+    "tags": ["rc-range-slider"],
+    "level": "Extended",
+    "markup": "<rc-range-slider aria-label='Price range'><input type='range' name='min' min='0' max='100' step='10' value='20' aria-label='Minimum'><input type='range' name='max' min='0' max='100' step='10' value='80' aria-label='Maximum'></rc-range-slider><button type='submit'>Send</button>",
+    "steps": [
+      "swipe:right~Minimum",
+      "swipe:up",
+      "swipe:right~Maximum",
+      "swipe:down",
+      "swipe:right~Send",
+      "double-tap"
+    ],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "20"
+      },
+      {
+        "step": 2,
+        "speech": "30",
+        "state": {
+          "value": "30"
+        }
+      },
+      {
+        "step": 3,
+        "speech": "80"
+      },
+      {
+        "step": 4,
+        "speech": "70"
+      },
+      {
+        "step": 6,
+        "state": {
+          "submitted": {
+            "min": "30",
+            "max": "70"
+          }
+        }
+      }
+    ],
+    "manual": ["Do you always know which end of the range you are changing?"]
+  },
+  {
+    "name": "save-hint",
+    "tags": ["rc-tooltip"],
+    "level": "Interaction",
+    "markup": "<rc-tooltip><button slot='trigger' type='button' id='save' data-result='saved'>Save</button><span slot='content'>Keeps a copy on this device</span></rc-tooltip><output></output>",
+    "steps": ["touch:save", "double-tap"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Save"
+      },
+      {
+        "step": 1,
+        "speech": {
+          "words": ["copy", "device"],
+          "scope": "step"
+        }
+      },
+      {
+        "step": 2,
+        "state": {
+          "outcome": "saved"
+        }
+      }
+    ],
+    "manual": ["Does the hint help, or does it get in the way?"]
+  },
+  {
+    "name": "setting-help",
+    "tags": ["rc-popover"],
+    "level": "Interaction",
+    "markup": "<rc-popover placement='block-end-start'><button slot='trigger' type='button' id='help' popovertarget='panel' aria-haspopup='dialog'>Help</button><section slot='content' id='panel' popover role='dialog' aria-labelledby='title'><h2 id='title'>About exports</h2><p>Changes affect future exports</p></section></rc-popover>",
+    "steps": {
+      "default": ["touch:help", "double-tap", "swipe:right~future exports", "AndroidBack"],
+      "firefox": ["touch:help", "double-tap", "swipe:right~future exports", "Escape"]
+    },
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Help"
+      },
+      {
+        "step": 2,
+        "speech": "expanded|About exports",
+        "state": {
+          "open": true
+        }
+      },
+      {
+        "step": 3,
+        "speech": "future exports"
+      },
+      {
+        "step": 4,
+        "state": {
+          "open": false
+        }
+      }
+    ],
+    "manual": ["Is it clear that a panel opened and where it is?"]
+  },
+  {
+    "name": "text-format",
+    "tags": ["rc-toolbar"],
+    "level": "Interaction",
+    "markup": "<rc-toolbar label='Formatting'><button type='button'>Bold</button><button type='button' data-result='italic'>Italic</button><button type='button'>Underline</button></rc-toolbar><output></output>",
+    "steps": ["swipe:right~Bold", "swipe:right~Italic", "double-tap"],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Bold.*button"
+      },
+      {
+        "step": 2,
+        "speech": "Italic.*button"
+      },
+      {
+        "step": 3,
+        "state": {
+          "outcome": "italic"
+        }
+      }
+    ],
+    "manual": ["Can you tell that these buttons belong together?"]
+  },
+  {
+    "name": "text-size",
+    "tags": ["rc-segmented-button"],
+    "level": "Interaction",
+    "markup": "<rc-segmented-button><fieldset><legend>Text size</legend><label><input type='radio' name='size' value='small'> Small</label><label><input type='radio' name='size' value='medium' checked> Medium</label><label><input type='radio' name='size' value='large'> Large</label></fieldset></rc-segmented-button><button type='submit'>Send</button>",
+    "steps": [
+      "swipe:right~Medium",
+      "swipe:right~Large",
+      "double-tap",
+      "swipe:right~Send",
+      "double-tap"
+    ],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "checked|selected"
+      },
+      {
+        "step": 2,
+        "speech": "Large"
+      },
+      {
+        "step": 3,
+        "speech": "checked|selected"
+      },
+      {
+        "step": 5,
+        "state": {
+          "submitted": {
+            "size": "large"
+          }
+        }
+      }
+    ],
+    "manual": ["Do you know how many sizes there are and which one is chosen?"]
+  },
+  {
+    "name": "notes-touch",
+    "tags": ["rc-markdown-editor"],
+    "level": "Extended",
+    "markup": "<label for='notes'>Notes</label><rc-markdown-editor><textarea id='notes' name='notes'></textarea></rc-markdown-editor><button type='submit'>Send</button>",
+    "steps": [
+      "swipe:right~Link",
+      "swipe:right~Source Mode",
+      "swipe:right~Notes",
+      "double-tap",
+      "keyboard:h",
+      "keyboard:i",
+      "AndroidBack",
+      "swipe:right~Send",
+      "double-tap"
+    ],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "button"
+      },
+      {
+        "step": 2,
+        "speech": "button"
+      },
+      {
+        "step": 3,
+        "speech": "Edit box.*Notes"
+      },
+      {
+        "step": 6,
+        "state": {
+          "value": "Hi"
+        }
+      },
+      {
+        "step": 9,
+        "state": {
+          "submitted": {
+            "notes": "Hi"
+          }
+        }
+      }
+    ],
+    "manual": ["Type a sentence with your own keyboard. Can you follow what was entered?"]
+  }
+]

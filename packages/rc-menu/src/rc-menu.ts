@@ -1,7 +1,14 @@
 import { LitElement, html } from 'lit';
 import { property } from 'lit/decorators.js';
 
-import { ActiveDescendantController, cssText, isFocusable } from '@rcarls/rc-common';
+import {
+  ActiveDescendantController,
+  cssText,
+  isFocusable,
+  defineLightDomBaseStyles,
+  MorphRecoveryController,
+  rcToken,
+} from '@rcarls/rc-common';
 
 import menuStyles from './rc-menu.styles.js';
 
@@ -9,9 +16,19 @@ declare global {
   interface HTMLElementTagNameMap {
     'rc-menu': RCMenu;
   }
+
+  interface HTMLElementEventMap {
+    'rc-menu-activate': CustomEvent<RCMenuActivateEvent>;
+    'rc-menu-close': CustomEvent<RCMenuCloseEvent>;
+  }
 }
 
 /** Detail payload for the `rc-menu-activate` event. */
+/** Detail of `rc-menu-close`: why the menu asked its owner to close it. */
+export interface RCMenuCloseEvent {
+  reason: 'escape';
+}
+
 export interface RCMenuActivateEvent {
   /** The activated menu item element. */
   item: HTMLElement;
@@ -40,12 +57,12 @@ const LIGHT_DOM_CSS = cssText`
     display: flex;
     flex-shrink: 0;
     align-items: center;
-    gap: var(--rc-menu-item-gap, var(--rc-item-gap, 0.5em));
+    gap: var(--rc-menu-item-gap, ${rcToken('--rc-item-gap')});
     min-block-size: var(--rc-menu-item-min-block-size, 0px);
     width: 100%;
     text-align: start;
-    padding: var(--rc-menu-item-padding-block, var(--rc-item-padding-block, 0.3em))
-      var(--rc-menu-item-padding-inline, var(--rc-item-padding-inline, 0.75em));
+    padding: var(--rc-menu-item-padding-block, ${rcToken('--rc-item-padding-block')})
+      var(--rc-menu-item-padding-inline, ${rcToken('--rc-item-padding-inline')});
     appearance: none;
     box-sizing: border-box;
     border: none;
@@ -68,16 +85,16 @@ const LIGHT_DOM_CSS = cssText`
   }
 
   /* Virtual cursor (set by ActiveDescendantController) */
-  rc-menu [role='menuitem'][data-active],
-  rc-menu [role='menuitemcheckbox'][data-active],
-  rc-menu [role='menuitemradio'][data-active] {
+  rc-menu [role='menuitem'][data-rc-active],
+  rc-menu [role='menuitemcheckbox'][data-rc-active],
+  rc-menu [role='menuitemradio'][data-rc-active] {
     background: var(--rc-menu-active-bg, color-mix(in srgb, Highlight 8%, transparent));
     color: var(--rc-menu-active-color, inherit);
   }
 
   /* Check/radio indicator — ::after acts as a fixed-width trailing column,
      pushed to the item's inline-end regardless of label length (same
-     positioning as the [data-rc-menu-shortcut] slot below). Trailing rather
+     positioning as the shortcut <kbd> below). Trailing rather
      than leading so it coexists with a leading icon a consumer supplies for
      the item itself (a radio/checkbox item's own icon and its checked state
      are different things; leading is already spoken for). Content is empty
@@ -95,8 +112,8 @@ const LIGHT_DOM_CSS = cssText`
 
   /* A shortcut owns the auto margin when both trailing affordances exist,
      keeping the shortcut and selection indicator in one end-aligned group. */
-  rc-menu [role='menuitemcheckbox']:has(:is([data-rc-menu-shortcut], [data-menu-shortcut]))::after,
-  rc-menu [role='menuitemradio']:has(:is([data-rc-menu-shortcut], [data-menu-shortcut]))::after {
+  rc-menu [role='menuitemcheckbox']:has(kbd)::after,
+  rc-menu [role='menuitemradio']:has(kbd)::after {
     margin-inline-start: 0;
   }
 
@@ -112,8 +129,8 @@ const LIGHT_DOM_CSS = cssText`
     content: '•';
   }
 
-  rc-menu [data-rc-menu-leading],
-  rc-menu [data-rc-menu-trailing] {
+  rc-menu [data-rc-icon],
+  rc-menu [data-rc-label] ~ * {
     flex: none;
     display: inline-flex;
     align-items: center;
@@ -121,26 +138,25 @@ const LIGHT_DOM_CSS = cssText`
   }
 
   rc-menu :is([role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio'])
-    :is([data-rc-icon], [data-rc-menu-leading], [data-rc-menu-icon]) {
+    [data-rc-icon] {
     flex: none;
-    font-size: var(--rc-item-icon-size, inherit);
-    line-height: var(--rc-item-icon-size, inherit);
+    font-size: ${rcToken('--rc-item-icon-size', 'inherit')};
+    line-height: ${rcToken('--rc-item-icon-size', 'inherit')};
   }
 
-  rc-menu [data-rc-menu-label] {
+  rc-menu :not([role='group']) > [data-rc-label] {
     flex: 1 1 auto;
     min-inline-size: 0;
   }
 
-  /* Trailing label — keyboard shortcut or hint, pushed to the inline-end of the item */
-  rc-menu [data-rc-menu-trailing],
-  rc-menu [data-rc-menu-shortcut],
-  rc-menu [data-menu-shortcut] {
+  /* A keyboard shortcut is pushed to the inline end; other content after the label
+     already follows the growing label there. */
+  rc-menu kbd {
     margin-inline-start: auto;
   }
 
-  rc-menu [data-rc-menu-shortcut],
-  rc-menu [data-menu-shortcut] {
+  rc-menu kbd {
+    font-family: inherit;
     font-size: var(--rc-menu-shortcut-size, 0.8em);
     color: var(--rc-menu-shortcut-color, GrayText);
     white-space: nowrap;
@@ -150,8 +166,8 @@ const LIGHT_DOM_CSS = cssText`
   rc-menu [role='separator'],
   rc-menu hr {
     border: none;
-    border-block-start: var(--rc-menu-separator-border, var(--rc-border, 1px solid ButtonBorder));
-    margin-block: var(--rc-menu-separator-margin-block, var(--rc-control-gap, 0.25em));
+    border-block-start: var(--rc-menu-separator-border, ${rcToken('--rc-border')});
+    margin-block: var(--rc-menu-separator-margin-block, ${rcToken('--rc-control-gap')});
     margin-inline: var(--rc-menu-separator-margin-inline, 0px);
   }
 
@@ -163,7 +179,7 @@ const LIGHT_DOM_CSS = cssText`
   }
 
   /* Optional section label (non-interactive heading above a group of items) */
-  rc-menu [data-group-label] {
+  rc-menu [role='group'] > [data-rc-label] {
     padding-block: var(--rc-menu-group-label-padding-block, 0.1em);
     padding-inline: var(--rc-menu-item-padding-inline, 0.75em);
     color: var(--rc-menu-group-label-color, GrayText);
@@ -174,12 +190,14 @@ const LIGHT_DOM_CSS = cssText`
   /* Disabled items */
   rc-menu button:disabled,
   rc-menu [aria-disabled='true'] {
-    color: var(--rc-menu-disabled-color, var(--rc-text-disabled, GrayText));
-    opacity: var(--rc-menu-disabled-opacity, var(--rc-disabled-opacity, 0.55));
+    color: var(--rc-menu-disabled-color, ${rcToken('--rc-text-disabled')});
+    opacity: var(--rc-menu-disabled-opacity, ${rcToken('--rc-disabled-opacity')});
     pointer-events: none;
   }
 }
 `;
+
+const ensureLightDomBaseStyles = defineLightDomBaseStyles('rc-menu', LIGHT_DOM_CSS);
 
 /**
  * Menu popup for command surfaces with keyboard navigation and typed activation events,
@@ -195,11 +213,11 @@ const LIGHT_DOM_CSS = cssText`
  *     (coexists with a leading icon the item supplies itself); `aria-checked` is initialized when missing and
  *     updated on activation.
  *   - `role="group"` divs group related items; label them with `aria-label` or `aria-labelledby`. Optionally
- *     add a visible `[data-group-label]` element as first child of the group for section headings.
+ *     add a visible `[data-rc-label]` element as first child of the group for section headings.
  *   - `role="separator"` / `<hr>` produce horizontal dividers between sections.
- *   - Within any item, use `[data-rc-menu-leading]`, `[data-rc-menu-label]`, and
- *     `[data-rc-menu-trailing]` to identify content columns. `[data-rc-menu-shortcut]`
- *     (and the legacy `[data-menu-shortcut]`) is pushed to the inline-end edge.
+ *   - Within any item, mark the icon with `[data-rc-icon]` and the text with `[data-rc-label]`;
+ *     content after the label is a trailing column. A `<kbd>` keyboard shortcut
+ *     is pushed to the inline-end edge.
  *   - Nested menu triggers supply their own trailing indicator through `rc-menu-button`'s `indicator` slot.
  *
  * @fires rc-menu-activate - Fired when a menu item is activated via keyboard (Enter/Space) or pointer click.
@@ -227,44 +245,36 @@ const LIGHT_DOM_CSS = cssText`
  * @cssprop [--rc-menu-active-color=inherit] - Virtual-cursor active text color.
  * @cssprop [--rc-menu-check-size=1.25em] - Width of the trailing indicator column for checkbox/radio items.
  * @cssprop [--rc-menu-check-color=inherit] - Color of the check/radio symbol.
- * @cssprop [--rc-menu-shortcut-size=0.8em] - Font size of `[data-rc-menu-shortcut]` labels.
- * @cssprop [--rc-menu-shortcut-color=GrayText] - Text color of `[data-rc-menu-shortcut]` labels.
+ * @cssprop [--rc-menu-shortcut-size=0.8em] - Font size of `<kbd>` shortcut labels.
+ * @cssprop [--rc-menu-shortcut-color=GrayText] - Text color of `<kbd>` shortcut labels.
  * @cssprop [--rc-menu-disabled-color=GrayText] - Disabled menu item text color.
  * @cssprop [--rc-menu-disabled-opacity=var(--rc-disabled-opacity)] - Disabled menu item opacity.
  * @cssprop [--rc-menu-separator-border=1px solid ButtonBorder] - Separator border.
  * @cssprop [--rc-menu-separator-margin-block=var(--rc-control-gap)] - Separator block-axis margin.
  * @cssprop [--rc-menu-separator-margin-inline=0px] - Separator inline margin; set to match item padding for inset separators.
- * @cssprop [--rc-menu-group-label-padding-block=0.1em] - Block padding on `[data-group-label]` section headings.
- * @cssprop [--rc-menu-group-label-color=GrayText] - Text color of `[data-group-label]` section headings.
+ * @cssprop [--rc-menu-group-label-padding-block=0.1em] - Block padding on a group's `[data-rc-label]` section heading.
+ * @cssprop [--rc-menu-group-label-color=GrayText] - Text color of a group's `[data-rc-label]` section heading.
  * @cssprop [--rc-item-font-family=var(--rc-font-family)] - Item font family; shared with listbox and adaptive-menu items.
  * @cssprop [--rc-item-font-size=var(--rc-font-size)] - Item font size; shared with listbox and adaptive-menu items.
  * @cssprop [--rc-item-font-weight=inherit] - Item font weight; shared with listbox and adaptive-menu items.
  * @cssprop [--rc-item-line-height=var(--rc-line-height)] - Item line height; shared with listbox and adaptive-menu items.
  * @cssprop [--rc-item-letter-spacing=inherit] - Item letter spacing; shared with listbox and adaptive-menu items.
- * @cssprop [--rc-item-icon-size=inherit] - Size of icons marked with `data-rc-icon`, `data-rc-menu-leading`, or `data-rc-menu-icon`.
+ * @cssprop [--rc-item-icon-size=inherit] - Size of icons marked with `data-rc-icon` or `data-rc-icon`.
  */
 export class RCMenu extends LitElement {
+  /** Writes the element's attributes again after a DOM morph removes them. */
+  protected readonly _morphRecovery = new MorphRecoveryController(this, {
+    role: 'menu',
+    resync: () => {
+      this.setAttribute('tabindex', '0');
+      this._syncAriaLabel();
+    },
+  });
+
   static styles = [menuStyles];
 
-  private static readonly _$styledRoots = new Set<Document | ShadowRoot>();
-
   private static _ensureBaseStyles($root: Document | ShadowRoot): void {
-    if (RCMenu._$styledRoots.has($root)) {
-      return;
-    }
-
-    RCMenu._$styledRoots.add($root);
-
-    const $style = document.createElement('style');
-
-    $style.setAttribute('data-rc-light-dom-base', 'rc-menu');
-    $style.textContent = LIGHT_DOM_CSS;
-
-    if ($root instanceof Document) {
-      $root.head.appendChild($style);
-    } else {
-      $root.appendChild($style);
-    }
+    ensureLightDomBaseStyles($root);
   }
 
   /**
@@ -284,10 +294,6 @@ export class RCMenu extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-
-    if (!this.hasAttribute('role')) {
-      this.setAttribute('role', 'menu');
-    }
 
     this.setAttribute('tabindex', '0');
     this._syncAriaLabel();
@@ -529,7 +535,7 @@ export class RCMenu extends LitElement {
         e.stopPropagation();
 
         this.dispatchEvent(
-          new CustomEvent('rc-menu-close', {
+          new CustomEvent<RCMenuCloseEvent>('rc-menu-close', {
             bubbles: true,
             composed: true,
             detail: { reason: 'escape' },

@@ -63,8 +63,8 @@ export const navigationRailStyles = css`
     flex: none;
   }
 
-  :host(:not([expanded])) ::slotted([data-rc-navigation-collapse-icon]),
-  :host([expanded]) ::slotted([data-rc-navigation-expand-icon]) {
+  :host(:not([expanded])) ::slotted([data-rc-icon="selected"]),
+  :host([expanded]) ::slotted([data-rc-icon]:not([data-rc-icon="selected"])) {
     display: none;
   }
 
@@ -87,9 +87,10 @@ export const navigationRailStyles = css`
     align-items: stretch;
   }
 
+  /* Positioned without a z-index, each link paints over the indicator before
+   * it in tree order and never above a page layer. */
   ::slotted(a) {
     position: relative;
-    z-index: 1;
     display: inline-flex;
     flex-direction: column;
     align-items: center;
@@ -127,7 +128,6 @@ export const navigationRailStyles = css`
     position: absolute;
     inset-block-start: 0;
     inset-inline-start: 0;
-    z-index: 0;
     box-sizing: border-box;
     border: var(--rc-navigation-rail-indicator-border, 1px solid Highlight);
     border-radius: var(--rc-navigation-rail-indicator-radius, 0);

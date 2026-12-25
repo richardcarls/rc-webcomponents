@@ -1,5 +1,126 @@
 # @rcarls/rc-carousel
 
+## 0.8.0
+
+### Minor Changes
+
+- af61d21: `rc-carousel` sizes slides by count: `--rc-carousel-slides-per-view` whole
+  slides share the track after `--rc-carousel-peek`. The defaults (`1` and
+  `4rem`) keep the previous `calc(100% - 4rem)` slide size, and an explicit
+  `--rc-carousel-slide-size` still replaces the derived size. The host matches
+  `:state(static)` while every slide fits and fires `rc-carousel-static-change`
+  when that changes.
+- 76633d5: `rc-carousel` now lays out fitting slides as equal shares of the track and
+  suppresses navigation, pagination, loop clones, and advancement. It returns
+  to scrollable behavior when the slide count or consumer slide size overflows.
+- aebaedd: **Breaking:** component icon areas share one icon box contract
+  (`iconBoxStyles()`, new in `@rcarls/rc-common`). Each box is a square sized
+  by one custom property. Built-in icons are SVGs that fill it and scale with
+  text, slotted `svg` and `img` icons are centered and kept inside it, an SVG
+  without a size fills it, slotted text takes its font size, and the box clips
+  overflow and keeps its size while an icon element renders late.
+
+  - `rc-carousel` and `rc-page-turner` add `--rc-carousel-navigation-icon-size`
+    and `--rc-page-turner-navigation-icon-size` (default `1.5rem`).
+  - `rc-combobox` renames `--rc-combobox-toggle-size` to
+    `--rc-combobox-toggle-icon-size`, which also sizes the toggle icon box.
+  - `rc-select` sizes the `toggle-indicator` part as a square box from
+    `--rc-select-toggle-indicator-size`, and the dialog cancel icon is
+    `1.5rem`.
+  - `rc-adaptive-menu` renames `--rc-adaptive-menu-icon-size` to
+    `--rc-adaptive-menu-overflow-icon-size`.
+  - `rc-chip` draws its remove icon as an SVG, and `--rc-chip-remove-icon-size`
+    is now the box length (default `1.125rem`) instead of a font size (default
+    `smaller`).
+  - `rc-search-bar` draws its clear icon as an SVG and adds
+    `--rc-search-bar-clear-icon-size` (default `1.25em`).
+  - `rc-menu-button` centers a slotted `indicator` in the
+    `--rc-menu-button-indicator-size` box instead of stretching it.
+
+  Migration: rename `--rc-combobox-toggle-size` to
+  `--rc-combobox-toggle-icon-size` and `--rc-adaptive-menu-icon-size` to
+  `--rc-adaptive-menu-overflow-icon-size`. Replace a font-size value of
+  `--rc-chip-remove-icon-size`, such as `smaller`, with a length.
+
+- 0722bd9: **Breaking:** markers that land in light DOM carry the `data-rc-` prefix.
+  `rc-adaptive-menu` reads `data-rc-action-priority` instead of `data-priority`.
+  Active menu, listbox, and option rows carry `data-rc-active` instead of
+  `data-active`. Carousel loop clones carry `data-rc-clone` instead of
+  `data-clone`.
+
+  Migration: rename `data-priority` on adaptive menu actions to
+  `data-rc-action-priority`, and update selectors for `[data-active]` and
+  `[data-clone]`.
+
+### Patch Changes
+
+- a6f30ff: `rc-carousel` pagination dots keep their 8px look but get a 24px hit area, the WCAG minimum target
+  size, and wrap onto centered rows so neighboring targets stay separate on narrow carousels. The new
+  `--rc-carousel-pagination-target-size` sets the hit area.
+- 6514a25: Leave static mode in WebKit when a slide-size token changes while the row is static.
+- 7bef893: Slides and pages that are out of view now get `aria-hidden="true"` instead of
+  an empty `aria-hidden`, which ARIA treats as undefined rather than hidden.
+- 3c0b1f6: Elements write their attributes again after a DOM morph removes them. Turbo
+  page refreshes, Livewire, htmx, and Blazor enhanced navigation diff the live DOM
+  against server markup, which removed each element's default `role`,
+  `tabindex`, ARIA state on native children, state attributes such as
+  `has-label`, and the styles that hide a wrapped native control.
+
+  `rc-common` adds `MorphRecoveryController`, which watches an element's host and
+  light DOM for those attributes being removed and re-runs the element's sync.
+
+- 62bfe0a: `rc-carousel` and `rc-page-turner` center their previous and next icons in
+  the navigation buttons. The icons sat on the text baseline and rendered
+  about 1.5px above center, and slotted `previous-icon` and `next-icon`
+  replacements are centered the same way.
+- 429a0c1: Share the controlled and uncontrolled active-index behavior of the carousel
+  and page turner through `ControlledIndexController`. Their public component
+  APIs and distinct scrolling and page-turning behavior stay the same.
+- 3f21c58: Server-rendered elements now hydrate to the same shadow DOM a client render produces. The
+  elements that read native children, slotted content, or slot-derived state while rendering
+  use `HydrationController`: their first client update matches the server markup, and a
+  second update applies the real state. Every element except `rc-textarea` and the internal
+  `rc-editor-toolbar` is verified by a per-package server-render fixture.
+
+  `@rcarls/rc-webcomponents/hydrate-support` loads Lit's hydration support; import it before
+  any element definition on a server-rendered page.
+
+  `rc-page-turner` no longer throws when inserted markup connects it before its pages upgrade.
+
+- Updated dependencies [7efb2b2]
+- Updated dependencies [e233d25]
+- Updated dependencies [38f5100]
+- Updated dependencies [f42051e]
+- Updated dependencies [7663825]
+- Updated dependencies [8aa7299]
+- Updated dependencies [aebaedd]
+- Updated dependencies [2a499c0]
+- Updated dependencies [a7e0741]
+- Updated dependencies [e9b9af4]
+- Updated dependencies [362f44f]
+- Updated dependencies [37f6f2e]
+- Updated dependencies [b9fd59d]
+- Updated dependencies [6c3a2d1]
+- Updated dependencies [3c0b1f6]
+- Updated dependencies [b88d260]
+- Updated dependencies [9723b63]
+- Updated dependencies [f13e8db]
+- Updated dependencies [f8bc3ec]
+- Updated dependencies [de4a86e]
+- Updated dependencies [0722bd9]
+- Updated dependencies [6fef402]
+- Updated dependencies [55f3ab3]
+- Updated dependencies [d6bc571]
+- Updated dependencies [45785ec]
+- Updated dependencies [429a0c1]
+- Updated dependencies [ea64bd7]
+- Updated dependencies [ccdf1cf]
+- Updated dependencies [2aedabf]
+- Updated dependencies [3f21c58]
+- Updated dependencies [e00df90]
+- Updated dependencies [9a05625]
+  - @rcarls/rc-common@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes

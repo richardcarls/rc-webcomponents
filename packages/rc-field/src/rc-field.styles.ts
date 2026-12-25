@@ -1,5 +1,7 @@
 import { css } from 'lit';
 
+import { rcToken } from '@rcarls/rc-common';
+
 export const fieldStyles = css`
   :host {
     display: inline-block;
@@ -14,20 +16,20 @@ export const fieldStyles = css`
     box-sizing: border-box;
     display: flex;
     align-items: center;
-    min-block-size: var(--rc-field-min-block-size, var(--rc-control-block-size, 2.5rem));
+    min-block-size: var(--rc-field-min-block-size, ${rcToken('--rc-control-block-size')});
     gap: 0;
     padding: var(
       --rc-field-padding,
-      var(--rc-control-padding-block, 0.5rem) var(--rc-control-padding-inline, 0.75rem)
+      ${rcToken('--rc-control-padding-block')} ${rcToken('--rc-control-padding-inline')}
     );
-    border: var(--rc-field-border, var(--rc-border, 1px solid ButtonBorder));
-    border-radius: var(--rc-field-radius, var(--rc-control-radius, 0.125rem));
-    background: var(--rc-field-background, var(--rc-field, Field));
-    color: var(--rc-field-color, var(--rc-field-text, FieldText));
-    font-family: var(--rc-font-family, inherit);
-    font-size: var(--rc-font-size, 1em);
-    font-weight: var(--rc-font-weight, 400);
-    line-height: var(--rc-line-height, normal);
+    border: var(--rc-field-border, ${rcToken('--rc-border')});
+    border-radius: var(--rc-field-radius, ${rcToken('--rc-control-radius')});
+    background: var(--rc-field-background, ${rcToken('--rc-field')});
+    color: var(--rc-field-color, ${rcToken('--rc-field-text')});
+    font-family: ${rcToken('--rc-font-family', 'inherit')};
+    font-size: ${rcToken('--rc-font-size')};
+    font-weight: ${rcToken('--rc-font-weight')};
+    line-height: ${rcToken('--rc-line-height')};
   }
 
   #field.empty {
@@ -45,7 +47,7 @@ export const fieldStyles = css`
   }
 
   #label {
-    color: var(--rc-field-label-color, var(--rc-field-text, CanvasText));
+    color: var(--rc-field-label-color, ${rcToken('--rc-field-text')});
     line-height: 1.25;
   }
 
@@ -66,19 +68,19 @@ export const fieldStyles = css`
   }
 
   #leading:not(.empty-slot) {
-    margin-inline-end: var(--rc-field-gap, var(--rc-control-gap, 0.5rem));
+    margin-inline-end: var(--rc-field-gap, ${rcToken('--rc-control-gap')});
   }
 
   #trailing:not(.empty-slot) {
-    margin-inline-start: var(--rc-field-gap, var(--rc-control-gap, 0.5rem));
+    margin-inline-start: var(--rc-field-gap, ${rcToken('--rc-control-gap')});
   }
 
   #prefix:not(.empty-slot) {
-    margin-inline-end: var(--rc-field-control-gap, var(--rc-control-gap, 0.25rem));
+    margin-inline-end: var(--rc-field-control-gap, ${rcToken('--rc-control-gap')});
   }
 
   #suffix:not(.empty-slot) {
-    margin-inline-start: var(--rc-field-control-gap, var(--rc-control-gap, 0.25rem));
+    margin-inline-start: var(--rc-field-control-gap, ${rcToken('--rc-control-gap')});
   }
 
   /*
@@ -98,7 +100,10 @@ export const fieldStyles = css`
   ::slotted(input),
   ::slotted(select),
   ::slotted(textarea),
-  ::slotted([data-rc-field-control]) {
+  ::slotted([data-rc-field-control]),
+  ::slotted(rc-select),
+  ::slotted(rc-combobox),
+  ::slotted(rc-textarea) {
     box-sizing: border-box;
     flex: 1 1 auto;
     min-inline-size: 0;
@@ -119,25 +124,39 @@ export const fieldStyles = css`
     -webkit-tap-highlight-color: transparent;
   }
 
+  /*
+   * Firefox for Android drops long-press word selection when the touch lands
+   * on anything that can pan vertically, which inside a scrolling page is every
+   * text field. Refusing vertical panning while the input is focused restores
+   * selection, at the cost of starting a page scroll from that one-line field.
+   * Textareas keep panning: a tall focused textarea would block page scrolling.
+   */
+  ::slotted(input:focus:not([type='checkbox'], [type='radio'], [type='range'])) {
+    touch-action: pan-x pinch-zoom;
+  }
+
   ::slotted(textarea) {
     min-block-size: 4lh;
     resize: block;
   }
 
-  ::slotted([data-rc-field-control]) {
+  ::slotted([data-rc-field-control]),
+  ::slotted(rc-select),
+  ::slotted(rc-combobox),
+  ::slotted(rc-textarea) {
     display: block;
   }
 
   #supporting {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--rc-field-supporting-gap, var(--rc-control-gap, 0.5rem));
+    gap: var(--rc-field-supporting-gap, ${rcToken('--rc-control-gap')});
     padding-block-start: var(--rc-field-supporting-padding-block-start, 0.25rem);
     padding-inline: var(
       --rc-field-supporting-padding-inline,
-      var(--rc-control-padding-inline, 0.75rem)
+      ${rcToken('--rc-control-padding-inline')}
     );
-    color: var(--rc-field-supporting-color, var(--rc-field-text, CanvasText));
+    color: var(--rc-field-supporting-color, ${rcToken('--rc-field-text')});
     font-size: var(--rc-field-supporting-font-size, 0.75rem);
     line-height: 1.333;
   }
@@ -157,26 +176,45 @@ export const fieldStyles = css`
     white-space: nowrap;
   }
 
-  :host([data-invalid]) #field {
+  :host(:state(invalid)) #field {
     border-color: var(--rc-field-error-color, red);
   }
 
-  :host([data-disabled]) {
-    opacity: var(--rc-field-disabled-opacity, var(--rc-disabled-opacity, 0.6));
+  :host(:state(disabled)) {
+    opacity: var(--rc-field-disabled-opacity, ${rcToken('--rc-disabled-opacity')});
   }
 
-  :host([data-focused]) #field {
-    outline: var(--rc-field-focus-outline, var(--rc-focus-ring, 2px solid Highlight));
-    outline-offset: var(--rc-field-focus-outline-offset, var(--rc-focus-ring-offset, 0));
+  :host(:state(focused)) #field {
+    outline: var(--rc-field-focus-outline, ${rcToken('--rc-focus-ring')});
+    outline-offset: var(--rc-field-focus-outline-offset, ${rcToken('--rc-focus-ring-offset')});
+  }
+
+  /*
+   * Without :state(), the focused state never matches. Focus inside the host
+   * is the closest native signal; it misses only a provider outside the host.
+   */
+  @supports not selector(:state(x)) {
+    :host(:focus-within) :where(#field) {
+      outline: var(--rc-field-focus-outline, ${rcToken('--rc-focus-ring')});
+      outline-offset: var(--rc-field-focus-outline-offset, ${rcToken('--rc-focus-ring-offset')});
+    }
   }
 
   @media (forced-colors: active) {
-    :host([data-invalid]) #field {
+    :host(:state(invalid)) #field {
       border-color: Mark;
     }
 
-    :host([data-focused]) #field {
+    :host(:state(focused)) #field {
       outline-color: Highlight;
+    }
+  }
+
+  @supports not selector(:state(x)) {
+    @media (forced-colors: active) {
+      :host(:focus-within) :where(#field) {
+        outline-color: Highlight;
+      }
     }
   }
 `;

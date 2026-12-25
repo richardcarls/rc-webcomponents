@@ -212,6 +212,15 @@ test('includes a forced-colors bridge', () => {
   expect(hasForcedColorsRule).toBe(true);
 });
 
+test('sizes the search bar leading icon at the M3 24dp', () => {
+  const scope = renderMaterialScope();
+  const $bar = document.createElement('rc-search-bar');
+
+  scope.append($bar);
+
+  expect(getComputedStyle($bar).getPropertyValue('--rc-search-bar-icon-size').trim()).toBe('1.5rem');
+});
+
 test('maps the supported core component set', () => {
   const scope = renderMaterialScope();
   const expectations = new Map<string, string>([
@@ -223,6 +232,8 @@ test('maps the supported core component set', () => {
     ['rc-combobox', '--rc-combobox-radius'],
     ['rc-slider', '--rc-slider-progress-background'],
     ['rc-progress', '--rc-progress-fill-background'],
+    ['rc-meter', '--rc-meter-fill-background'],
+    ['rc-bar-chart', '--rc-bar-chart-bar-color'],
     ['rc-range-slider', '--rc-range-slider-accent'],
     ['rc-search-bar', '--rc-search-bar-bg'],
     ['rc-bottom-sheet', '--rc-bottom-sheet-bg'],

@@ -11,11 +11,18 @@ import {
   type ItemsCollectionFilterStrategy,
   type ItemsCollectionOption,
   type ItemsCollectionSelectableOption,
+  defineLightDomBaseStyles,
+  MorphRecoveryController,
+  rcToken,
 } from '@rcarls/rc-common';
 
 declare global {
   interface HTMLElementTagNameMap {
     'rc-listbox': RCListbox;
+  }
+
+  interface HTMLElementEventMap {
+    'rc-listbox-change': CustomEvent<RCListboxChangeEvent>;
   }
 }
 
@@ -51,7 +58,7 @@ export interface RCListboxSelectChangeEvent {
   /** The option that was activated. */
   option: ListboxSelectableOption;
 
-  /** Selected values array (length=1 for single-selection mode). */
+  /** Selected values. In single-select mode, the array has zero or one item. */
   selectedValues: string[];
 
   /** Selected options. */
@@ -76,7 +83,7 @@ export interface RCListboxActionChangeEvent<Action extends string = string> {
   /** The activated action command. */
   action: Action;
 
-  /** Selected values array (length=1 for single-selection mode). */
+  /** Selected values. In single-select mode, the array has zero or one item. */
   selectedValues: string[];
 
   /** Selected options. */
@@ -91,11 +98,11 @@ let _uid = 0;
 const LIGHT_DOM_CSS = cssText`
 @layer rc-base {
   rc-listbox {
-    font-family: var(--rc-item-font-family, inherit);
-    font-size: var(--rc-item-font-size, inherit);
-    font-weight: var(--rc-item-font-weight, inherit);
-    line-height: var(--rc-item-line-height, inherit);
-    letter-spacing: var(--rc-item-letter-spacing, inherit);
+    font-family: ${rcToken('--rc-item-font-family')};
+    font-size: ${rcToken('--rc-item-font-size')};
+    font-weight: ${rcToken('--rc-item-font-weight', 'inherit')};
+    line-height: ${rcToken('--rc-item-line-height')};
+    letter-spacing: ${rcToken('--rc-item-letter-spacing', 'inherit')};
   }
 
   rc-listbox ul {
@@ -123,14 +130,14 @@ const LIGHT_DOM_CSS = cssText`
     color: var(--rc-listbox-hover-color, inherit);
   }
 
-  rc-listbox li[role='option'][data-active] {
+  rc-listbox li[role='option'][data-rc-active] {
     background: var(--rc-listbox-active-bg, color-mix(in srgb, Highlight 8%, transparent));
     color: var(--rc-listbox-active-color, var(--rc-listbox-hover-color, inherit));
   }
 
   rc-listbox li[role='option'][aria-selected='true'] {
-    background: var(--rc-listbox-selected-bg, Highlight);
-    color: var(--rc-listbox-selected-color, HighlightText);
+    background: var(--rc-listbox-selected-bg, ${rcToken('--rc-highlight')});
+    color: var(--rc-listbox-selected-color, ${rcToken('--rc-highlight-text')});
   }
 
   rc-listbox li[role='option'][aria-disabled='true'] {
@@ -156,6 +163,8 @@ const LIGHT_DOM_CSS = cssText`
 }
 `;
 
+const ensureLightDomBaseStyles = defineLightDomBaseStyles('rc-listbox', LIGHT_DOM_CSS);
+
 /** Built-in text of `rc-listbox`. */
 export interface RCListboxMessages {
   /** Text of the "Create" option for typed text that matches nothing. */
@@ -167,7 +176,7 @@ export const DEFAULT_LISTBOX_MESSAGES: Readonly<RCListboxMessages> = Object.free
 });
 
 declare module '@rcarls/rc-common' {
-  interface RcMessageCatalog {
+  interface RCMessageCatalog {
     'rc-listbox': RCListboxMessages;
   }
 }
@@ -198,7 +207,8 @@ declare module '@rcarls/rc-common' {
  *
  * @slot — Accepts pre-rendered `<ul>` with `<li>` children for progressive enhancement.
  *
- * @fires rc-listbox-change - Fired when an option is activated (clicked or Enter/Space)
+ * @fires rc-listbox-change - Reports selection changes and action-row activation. Single-select
+ *   navigation can change selection as focus moves.
  *
  * @csspart option - Individual `<li role="option">` elements
  * @csspart option-checkmark - The checkmark `<span>` inside each option (when `checkmark` is true)
@@ -218,8 +228,8 @@ declare module '@rcarls/rc-common' {
  * @cssprop [--rc-listbox-hover-color=inherit] - Text color of a hovered option.
  * @cssprop [--rc-listbox-active-bg=color-mix(in srgb, Highlight 8%, transparent)] - Background of the keyboard-active option.
  * @cssprop [--rc-listbox-active-color=var(--rc-listbox-hover-color, inherit)] - Text color of the keyboard-active option.
- * @cssprop [--rc-listbox-selected-bg=Highlight] - Background of a selected option.
- * @cssprop [--rc-listbox-selected-color=HighlightText] - Text color of a selected option.
+ * @cssprop [--rc-listbox-selected-bg=var(--rc-highlight)] - Background of a selected option.
+ * @cssprop [--rc-listbox-selected-color=var(--rc-highlight-text)] - Text color of a selected option.
  * @cssprop [--rc-listbox-disabled-color=GrayText] - Text color of a disabled option.
  * @cssprop [--rc-listbox-disabled-opacity=1] - Opacity of a disabled option.
  * @cssprop [--rc-item-font-family=inherit] - Option font family; shared with menu and adaptive-menu items.
@@ -229,6 +239,9 @@ declare module '@rcarls/rc-common' {
  * @cssprop [--rc-item-letter-spacing=inherit] - Option letter spacing; shared with menu and adaptive-menu items.
  */
 export class RCListbox extends LitElement {
+  /** Writes the element's attributes again after a DOM morph removes them. */
+  protected readonly _morphRecovery = new MorphRecoveryController(this, { role: 'listbox' });
+
   static override styles = css`
     :host {
       display: block;
@@ -237,25 +250,8 @@ export class RCListbox extends LitElement {
     }
   `;
 
-  private static readonly _styledRoots = new Set<Document | ShadowRoot>();
-
   private static _ensureBaseStyles(root: Document | ShadowRoot): void {
-    if (RCListbox._styledRoots.has(root)) {
-      return;
-    }
-
-    RCListbox._styledRoots.add(root);
-
-    const $style = document.createElement('style');
-
-    $style.setAttribute('data-rc-light-dom-base', 'rc-listbox');
-    $style.textContent = LIGHT_DOM_CSS;
-
-    if (root instanceof Document) {
-      root.head.appendChild($style);
-    } else {
-      root.appendChild($style);
-    }
+    ensureLightDomBaseStyles(root);
   }
 
   /** Allow multiple selection. Reflected as `aria-multiselectable` on the host. */
@@ -287,6 +283,9 @@ export class RCListbox extends LitElement {
   messages: Partial<RCListboxMessages> | undefined;
 
   private _createText: string | null = null;
+
+  /** The array last applied through `options`, until `appendOption` changes the list. */
+  private _appliedOptions: ListboxOption[] | null = null;
 
   private readonly _messages = new MessagesController(
     this,
@@ -324,11 +323,8 @@ export class RCListbox extends LitElement {
 
     RCListbox._ensureBaseStyles(this.getRootNode() as Document | ShadowRoot);
 
-    if (!this.hasAttribute('role')) {
-      this.setAttribute('role', 'listbox');
-    }
-
     this.addEventListener('keydown', this._onKeydown);
+    this.addEventListener('focus', this._onFocus);
     this.addEventListener('blur', this._onBlur);
   }
 
@@ -336,6 +332,7 @@ export class RCListbox extends LitElement {
     super.disconnectedCallback();
 
     this.removeEventListener('keydown', this._onKeydown);
+    this.removeEventListener('focus', this._onFocus);
     this.removeEventListener('blur', this._onBlur);
   }
 
@@ -391,8 +388,16 @@ export class RCListbox extends LitElement {
    * ];
    */
   set options(options: ListboxOption[]) {
+    // A template binding re-assigns the same array on every host render. Rebuilding
+    // would replace each option element and detach a host's active descendant.
+    if (options === this._appliedOptions) {
+      return;
+    }
+
+    this._appliedOptions = options;
     this._itemsCollectionCtrl.setOptions([...options]);
     this._applySelectionFromSource();
+    this.requestUpdate();
   }
 
   /**
@@ -402,6 +407,7 @@ export class RCListbox extends LitElement {
    * listbox.appendOption({ value: 'cherry', label: 'Cherry' });
    */
   appendOption(option: ListboxOption): void {
+    this._appliedOptions = null;
     this._itemsCollectionCtrl.appendOption(option);
   }
 
@@ -521,6 +527,25 @@ export class RCListbox extends LitElement {
       label === null ? undefined : this._messages.value.create(label.trim()),
     );
   }
+
+  /**
+   * Makes the first selected option active when the listbox gains focus with none, or the first
+   * option when nothing is selected, as the APG listbox pattern describes. A screen reader then
+   * reads the selection on arrival, however focus got here.
+   */
+  protected _onFocus = (): void => {
+    if (this._activeDescendantCtrl.activeItem) {
+      return;
+    }
+
+    const $selected = this.navigableItems.find((el) => el.getAttribute('aria-selected') === 'true');
+
+    if ($selected) {
+      this._activeDescendantCtrl.navigateToItem($selected);
+    } else {
+      this._activeDescendantCtrl.navigateToFirst();
+    }
+  };
 
   /** Clears the active descendant when focus leaves the listbox. */
   protected _onBlur = (): void => {

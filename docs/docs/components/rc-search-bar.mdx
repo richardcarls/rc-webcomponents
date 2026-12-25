@@ -1,12 +1,12 @@
 ---
 title: rc-search-bar
+description: 'Search field/view wrapper for a native <input type="search"> with suggestions and debounced events.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { SearchBarDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-search-bar
 
@@ -28,36 +28,38 @@ Search field/view wrapper for a native `<input type="search">` with icon chrome,
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
+<Install tag="rc-search-bar" />
 
-```sh
-npm install @rcarls/rc-webcomponents
-```
+## Usage
 
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
+Wrap a native `<input type="search">` and label it. Wrap the bar in `<search>` when it is the
+page's search landmark.
 
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-search-bar/define';
+```html
+<search>
+  <label for="q" class="visually-hidden">Search recipes</label>
+  <rc-search-bar placeholder="Search 51 recipes">
+    <span slot="leading" aria-hidden="true">🔍</span>
+    <input type="search" id="q" name="q" />
+  </rc-search-bar>
+</search>
 ```
 
 ## Live demo
 
 <SearchBarDemo />
 
+## Accessibility
+
+The component writes no ARIA to the input: `type="search"` already exposes the `searchbox` role,
+and author labels are never overwritten. It adds no landmark of its own. The clear button is a
+real `<button>` named by the translatable `clear` message, and activating it returns
+focus to the input before the button hides. In a search view (`variant="view"`), Escape in the
+input closes the open view.
+
 ## Theming
 
-The default demo mode shows the component without a package theme. Use the
-shared preview controls on this page to compare inherited, light, and dark color
-schemes or to apply the optional Material theme only inside the demo frames.
+Use the component custom properties to style the input and the expanded view.
 
 ## Search view
 

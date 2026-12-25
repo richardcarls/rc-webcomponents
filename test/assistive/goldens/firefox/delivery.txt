@@ -1,0 +1,3 @@
+Alt+ArrowRight~  collapsed, Delivery, summary, Delivery
+Alt+Enter        expanded | expanded, Delivery, summary, Delivery
+Alt+ArrowRight   Two days

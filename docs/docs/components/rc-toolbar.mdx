@@ -1,12 +1,12 @@
 ---
 title: rc-toolbar
+description: 'Toolbar that groups consumer-supplied controls into one tab stop with arrow-key navigation.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { ToolbarDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-toolbar
 
@@ -26,25 +26,22 @@ Toolbar that groups consumer-supplied controls into one tab stop with arrow-key 
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
+<Install tag="rc-toolbar" />
 
-```sh
-npm install @rcarls/rc-webcomponents
-```
+## Usage
 
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
+Place buttons, toggles, selects, or other focusable controls as direct children, and name the
+toolbar with `label`. Elements that cannot take focus, such as separators, render but are
+skipped during keyboard navigation.
 
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-toolbar/define';
+```html
+<rc-toolbar label="Formatting">
+  <button type="button">Bold</button>
+  <button type="button">Italic</button>
+  <hr aria-hidden="true" />
+  <button type="button">Align left</button>
+  <button type="button">Align right</button>
+</rc-toolbar>
 ```
 
 ## Live demo
@@ -53,12 +50,28 @@ import '@rcarls/rc-webcomponents/rc-toolbar/define';
 
 Direct `rc-button` and `rc-chip` children participate through their native child
 buttons, so themed controls keep the toolbar's single roving tab stop. Icon-only
-buttons should use `data-rc-button-icon` inside the native button so button and
+buttons should use `data-rc-icon` inside the native button so button and
 theme geometry remain synchronized.
+
+## Accessibility
+
+The toolbar has `role="toolbar"`, `aria-orientation`, and an `aria-label` from `label`. It is a
+single tab stop: one item has `tabindex="0"` and the rest `tabindex="-1"`, and the toolbar
+remembers the last focused item.
+
+| Key                                             | Action                               |
+| ----------------------------------------------- | ------------------------------------ |
+| Right Arrow (horizontal), Down Arrow (vertical) | Focuses the next item, wrapping.     |
+| Left Arrow (horizontal), Up Arrow (vertical)    | Focuses the previous item, wrapping. |
+| Home, End                                       | Focuses the first or last item.      |
+| Tab                                             | Leaves the toolbar.                  |
+
+Left and Right swap in right-to-left text. See the
+[WAI-ARIA Toolbar pattern](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/).
 
 ## Theming
 
-The default demo mode shows the component without a package theme. Use the shared preview controls on this page to compare inherited, light, and dark color schemes or to apply the optional Material theme only inside the demo frames.
+Adjust the toolbar gap independently of the slotted controls.
 
 ## API
 

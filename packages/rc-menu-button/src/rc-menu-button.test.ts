@@ -7,6 +7,8 @@ import type { RCMenu } from '@rcarls/rc-menu';
 import './define.js';
 import type { RCMenuButton } from './rc-menu-button.js';
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
+import { withFakeCloseWatcher } from '../../../test-helpers/close-watcher.js';
+import { expectIconBoxContract } from '../../../test-helpers/icon-slot.js';
 
 function pressKey($target: HTMLElement, key: string): void {
   $target.dispatchEvent(
@@ -54,7 +56,7 @@ async function expectActiveMenuItem(item: Locator) {
 
   expect($menu).toBeTruthy();
   await expect.element($menu as HTMLElement).toHaveFocus();
-  await expect.element(item).toHaveAttribute('data-active');
+  await expect.element(item).toHaveAttribute('data-rc-active');
 }
 
 test('popup fades in and out through CSS alone, with no JavaScript gating the timing', async () => {
@@ -80,6 +82,7 @@ test('popup fades in and out through CSS alone, with no JavaScript gating the ti
   host.open = true;
 
   await new Promise((resolve) => requestAnimationFrame(resolve));
+
   await Promise.all(
     popup.getAnimations().map((animation) => animation.finished.catch(() => undefined)),
   );
@@ -91,6 +94,7 @@ test('popup fades in and out through CSS alone, with no JavaScript gating the ti
   host.open = false;
 
   await new Promise((resolve) => requestAnimationFrame(resolve));
+
   await Promise.all(
     popup.getAnimations().map((animation) => animation.finished.catch(() => undefined)),
   );
@@ -123,6 +127,79 @@ test('RCMenuButton renders with correct ARIA attributes', async () => {
 
   // Menu element should exist
   await expect.element(menu).toBeInTheDocument();
+});
+
+test('RCMenuButton suppresses the trigger while a roving parent marks the host inactive', async () => {
+  const screen = render(html`
+    <rc-menu-button data-testid="host">
+      <button slot="trigger" data-testid="trigger">Options</button>
+      <rc-menu label="Options"><button>Cut</button></rc-menu>
+    </rc-menu-button>
+  `);
+  const $host = screen.getByTestId('host').element() as RCMenuButton;
+  const $trigger = screen.getByTestId('trigger').element() as HTMLElement;
+
+  await $host.updateComplete;
+
+  $host.setAttribute('tabindex', '-1');
+  await vi.waitFor(() => expect($trigger).toHaveAttribute('tabindex', '-1'));
+
+  $host.setAttribute('tabindex', '0');
+  await vi.waitFor(() => expect($trigger).not.toHaveAttribute('tabindex'));
+});
+
+test.each(['reactivate', 'focus'])(
+  'RCMenuButton preserves a replacement tabindex on %s',
+  async (action) => {
+    const screen = render(html`
+      <rc-menu-button data-testid="host" tabindex="-1">
+        <button slot="trigger" data-testid="trigger">Options</button>
+        <rc-menu label="Options"><button>Cut</button></rc-menu>
+      </rc-menu-button>
+    `);
+    const $host = screen.getByTestId('host').element() as RCMenuButton;
+    const $trigger = screen.getByTestId('trigger').element() as HTMLElement;
+
+    await vi.waitFor(() => expect($trigger).toHaveAttribute('tabindex', '-1'));
+    $trigger.setAttribute('tabindex', '0');
+
+    if (action === 'focus') {
+      $host.focus();
+      expect($trigger).toHaveFocus();
+    } else {
+      $host.setAttribute('tabindex', '0');
+      await Promise.resolve();
+    }
+
+    expect($trigger).toHaveAttribute('tabindex', '0');
+  },
+);
+
+test('RCMenuButton keeps a trigger tabindex it did not write when it syncs again', async () => {
+  const screen = render(html`
+    <rc-menu-button data-testid="host">
+      <button slot="trigger" data-testid="trigger">Options</button>
+      <rc-menu label="Options"><button>Cut</button></rc-menu>
+    </rc-menu-button>
+  `);
+  const $host = screen.getByTestId('host').element() as RCMenuButton;
+  const $trigger = screen.getByTestId('trigger').element() as HTMLElement;
+
+  await $host.updateComplete;
+
+  // A roving-tabindex owner of the trigger itself, as rc-adaptive-menu is.
+  $trigger.setAttribute('tabindex', '0');
+  $trigger.focus();
+
+  // Recovery after a morph re-dispatches slotchange to resync.
+  for (const $slot of $host.shadowRoot?.querySelectorAll('slot') ?? []) {
+    $slot.dispatchEvent(new Event('slotchange', { bubbles: true }));
+  }
+
+  await $host.updateComplete;
+
+  expect($trigger).toHaveAttribute('tabindex', '0');
+  expect($trigger).toHaveFocus();
 });
 
 test('RCMenuButton renders an author-supplied indicator inside the trigger bounds', async () => {
@@ -246,6 +323,40 @@ test('RCMenuButton opens on ArrowUp key and focuses last item', async () => {
   await expectActiveMenuItem(item2);
 });
 
+test('a close request such as Android Back closes the menu and returns focus', async () => {
+  await withFakeCloseWatcher(async (watchers) => {
+    const toggleSpy = vi.fn();
+    const screen = render(html`
+      <rc-menu-button data-testid="host" @rc-menu-button-toggle=${toggleSpy}>
+        <button slot="trigger" data-testid="trigger">Options</button>
+        <rc-menu label="Options">
+          <button data-testid="item-one">Cut</button>
+        </rc-menu>
+      </rc-menu-button>
+    `);
+    const { $host, $trigger } = await prepareKeyboardInteraction(screen, 1);
+
+    $host.openMenu();
+    await $host.updateComplete;
+    await expectActiveMenuItem(screen.getByTestId('item-one'));
+    expect(watchers).toHaveLength(1);
+
+    watchers[0].onclose?.();
+    await $host.updateComplete;
+
+    expect($host.open).toBe(false);
+    expect(document.activeElement).toBe($trigger);
+    expect(toggleSpy).toHaveBeenCalledTimes(2);
+
+    $host.openMenu();
+    await $host.updateComplete;
+    $host.closeMenu();
+    await $host.updateComplete;
+    expect(watchers).toHaveLength(2);
+    expect(watchers[1].destroyed).toBe(true);
+  });
+});
+
 test('RCMenuButton closes on Escape and returns focus to trigger', async () => {
   const toggleSpy = vi.fn();
 
@@ -306,6 +417,56 @@ test('RCMenuButton closes on menu item activation', async () => {
 
   // Focus should return to trigger
   await expect.element(trigger).toHaveFocus();
+});
+
+test('holding Enter cannot activate a newly opened menu or reopen it after activation', async () => {
+  const activate = vi.fn();
+  const toggle = vi.fn();
+  const screen = render(html`
+    <rc-menu-button data-testid="host" @rc-menu-button-toggle=${toggle}>
+      <button slot="trigger" data-testid="trigger">File actions</button>
+      <rc-menu label="File">
+        <button>New</button>
+        <button @click=${activate}>Open file</button>
+      </rc-menu>
+    </rc-menu-button>
+  `);
+  const { $host, $menu, $trigger } = await prepareKeyboardInteraction(screen, 2);
+
+  const repeat = (key: string) => {
+    const event = new KeyboardEvent('keydown', {
+      key,
+      repeat: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+
+    document.activeElement!.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  };
+
+  pressKey($trigger, 'Enter');
+  await $host.updateComplete;
+  await expectActiveMenuItem(screen.getByText('New'));
+  repeat('Enter');
+  await $host.updateComplete;
+  expect($host.open).toBe(true);
+  repeat('ArrowDown');
+  await expectActiveMenuItem(screen.getByText('Open file'));
+  pressKey($menu, 'Enter');
+  await $host.updateComplete;
+  expect($trigger).toHaveFocus();
+  repeat('Enter');
+  await $host.updateComplete;
+  expect($host.open).toBe(false);
+  expect($trigger).toHaveFocus();
+  expect(activate).toHaveBeenCalledOnce();
+  expect(toggle).toHaveBeenCalledTimes(2);
+
+  pressKey($trigger, 'Enter');
+  await $host.updateComplete;
+  expect($host.open).toBe(true);
 });
 
 test('RCMenuButton toggles on trigger click', async () => {
@@ -934,6 +1095,47 @@ test('RCMenuButton opens its popup at the block end in vertical text', async () 
     expect(popup.getBoundingClientRect().right).toBeLessThanOrEqual(
       root.getBoundingClientRect().left,
     );
+
     expect(popup.getBoundingClientRect().top).toBeCloseTo(root.getBoundingClientRect().top, 0);
+  });
+});
+
+test('RCMenuButton shows a pointer over an enabled trigger only', async () => {
+  const screen = render(html`
+    <rc-menu-button data-testid="host">
+      <button slot="trigger" data-testid="trigger">Options</button>
+      <rc-menu label="Options">
+        <rc-menu-button data-testid="submenu-host" role="menuitem">
+          <button slot="trigger" data-testid="submenu-trigger">More</button>
+          <rc-menu label="More"><button>Item</button></rc-menu>
+        </rc-menu-button>
+      </rc-menu>
+    </rc-menu-button>
+    <rc-menu-button data-testid="disabled-host">
+      <button slot="trigger" data-testid="disabled-trigger" disabled>Disabled</button>
+      <rc-menu label="Disabled"><button>Item</button></rc-menu>
+    </rc-menu-button>
+  `);
+
+  await ((await screen.getByTestId('host').element()) as RCMenuButton).updateComplete;
+  await ((await screen.getByTestId('submenu-host').element()) as RCMenuButton).updateComplete;
+  await ((await screen.getByTestId('disabled-host').element()) as RCMenuButton).updateComplete;
+
+  const cursor = async (id: string) =>
+    getComputedStyle(await screen.getByTestId(id).element()).cursor;
+
+  expect(await cursor('trigger')).toBe('pointer');
+  expect(await cursor('disabled-trigger')).toBe('default');
+  // A submenu trigger is a row of its parent menu, like the menu's other items.
+  expect(await cursor('submenu-trigger')).toBe('default');
+});
+
+test('the indicator slot follows the icon box contract', async () => {
+  await expectIconBoxContract({
+    markup: (icon) =>
+      `<rc-menu-button><button slot="trigger">Options</button>${icon}<rc-menu label="Options"><button>Cut</button></rc-menu></rc-menu-button>`,
+    box: (host) => host.shadowRoot!.querySelector("slot[name='indicator']"),
+    slot: 'indicator',
+    sizeProperty: '--rc-menu-button-indicator-size',
   });
 });

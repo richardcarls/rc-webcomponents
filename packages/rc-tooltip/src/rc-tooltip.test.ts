@@ -2,6 +2,7 @@ import { expect, test, vi } from 'vitest';
 import { render } from 'vitest-browser-lit';
 import { html } from 'lit';
 
+import { AnchorController, TOUCH_POINTER_QUERY } from '@rcarls/rc-common';
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
 import './define.js';
 import type { RCTooltip } from './rc-tooltip.js';
@@ -41,6 +42,13 @@ test('focus opens the tooltip and describes the trigger without moving focus', a
   expect(document.activeElement).toBe(trigger);
   expect(content.getAttribute('role')).toBe('tooltip');
   expect(content.id).toBeTruthy();
+  // The trigger's description is the only place a screen reader finds the text.
+  expect(content.getAttribute('aria-hidden')).toBe('true');
+
+  await expect
+    .element(screen.getByTestId('trigger'))
+    .toHaveAccessibleDescription('Save your changes');
+
   expect(trigger.getAttribute('aria-describedby')?.split(/\s+/)).toContain(content.id);
   expect(content.hidden).toBe(false);
 });
@@ -198,4 +206,91 @@ test('has no automated accessibility violations while visible', async () => {
   trigger.focus();
   await vi.waitFor(() => expect(host).toHaveAttribute('open'));
   await expectNoA11yViolations(host);
+});
+
+for (const native of [true, false]) {
+  test(`centers on its trigger with ${native ? 'native' : 'script'} positioning`, async () => {
+    if (!native) {
+      const prototype = AnchorController.prototype as unknown as { _usesNativeAnchor(): boolean };
+
+      vi.spyOn(prototype, '_usesNativeAnchor').mockReturnValue(false);
+    }
+
+    const screen = render(html`
+      <div style="padding: 120px 0 0 60px">
+        <rc-tooltip>
+          <button slot="trigger" type="button">Save</button>
+          <span slot="content">Keeps a copy</span>
+        </rc-tooltip>
+      </div>
+    `);
+    const host = screen.container.querySelector('rc-tooltip')!;
+    const $trigger = host.querySelector('button')!;
+    const $content = host.querySelector('span')!;
+
+    await host.updateComplete;
+
+    for (const placement of ['block-start', 'block-end'] as const) {
+      host.placement = placement;
+      $trigger.focus();
+
+      await vi.waitFor(() => {
+        const trigger = $trigger.getBoundingClientRect();
+        const content = $content.getBoundingClientRect();
+        const offset = (content.left + content.right - trigger.left - trigger.right) / 2;
+
+        expect(getComputedStyle($content).marginLeft).toBe('0px');
+        expect(Math.abs(offset)).toBeLessThan(1.5);
+
+        expect(
+          placement === 'block-start' ? trigger.top - content.bottom : content.top - trigger.bottom,
+        ).toBeCloseTo(4, 0);
+      });
+
+      $trigger.blur();
+    }
+
+    vi.restoreAllMocks();
+  });
+}
+
+test('opens above the trigger on a touch screen unless placement says otherwise', async () => {
+  const matchMedia = window.matchMedia.bind(window);
+  let touch = true;
+
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    query === TOUCH_POINTER_QUERY ? ({ matches: touch } as MediaQueryList) : matchMedia(query),
+  );
+
+  const screen = render(html`
+    <div style="padding: 120px">
+      <rc-tooltip>
+        <button slot="trigger" type="button">Save</button>
+        <span slot="content">Keeps a copy</span>
+      </rc-tooltip>
+    </div>
+  `);
+  const host = screen.container.querySelector('rc-tooltip')!;
+  const $trigger = host.querySelector('button')!;
+  const isAbove = () =>
+    host.querySelector('span')!.getBoundingClientRect().bottom <=
+    $trigger.getBoundingClientRect().top;
+
+  await host.updateComplete;
+  $trigger.focus();
+  await vi.waitFor(() => expect(isAbove()).toBe(true));
+  $trigger.blur();
+
+  touch = false;
+  $trigger.focus();
+  await vi.waitFor(() => expect(isAbove()).toBe(false));
+  $trigger.blur();
+
+  touch = true;
+  host.placement = 'block-end';
+  await host.updateComplete;
+  $trigger.focus();
+  await vi.waitFor(() => expect(isAbove()).toBe(false));
+
+  vi.restoreAllMocks();
 });

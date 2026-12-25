@@ -4,10 +4,12 @@ import { property } from 'lit/decorators.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 
 import {
+  HydrationController,
   LocaleController,
   NativeChildController,
   numberFormat,
   warnMissingDirectChild,
+  rcToken,
 } from '@rcarls/rc-common';
 
 declare global {
@@ -23,7 +25,7 @@ declare global {
 type DisplayValue = 'inline-start' | 'inline-end' | 'overlay' | null;
 
 /**
- * Normalises the `display` attribute.
+ * Normalizes the `display` attribute.
  * A bare boolean attribute (`display` with no value) maps to `'overlay'` so
  * the reflected attribute is always an explicit string, never an empty string.
  */
@@ -53,13 +55,7 @@ const displayConverter: ComplexAttributeConverter<DisplayValue> = {
 };
 
 /**
- * Enhances a native `<progress>` with a custom track/fill and an optional
- * formatted value display, following the same progressive-enhancement shape
- * as `rc-slider`.
- *
- * Deliberately does one job: it does not render a dialog, own any phase
- * state, or assume anything about where it's placed. Compose it with
- * `rc-dialog`, a card, or an inline status row as needed.
+ * Native `<progress>` enhancer with a formatted value display, a styleable track and fill, and an indeterminate state.
  *
  * Label association:
  * - Explicit `for`/`id`: `<label for="sync">Sync</label><rc-progress><progress id="sync" …></rc-progress>`
@@ -111,6 +107,8 @@ const displayConverter: ComplexAttributeConverter<DisplayValue> = {
 export class RCProgress extends LitElement {
   static override styles = css`
     :host {
+      /* Keep internal z-index layers from stacking against the page. */
+      isolation: isolate;
       display: block;
       /*
        * translate() percentages resolve against the element's own box, not
@@ -128,11 +126,11 @@ export class RCProgress extends LitElement {
 
     .rc-progress-root {
       display: grid;
-      gap: var(--rc-progress-gap, var(--rc-control-gap, 0.5rem));
+      gap: var(--rc-progress-gap, ${rcToken('--rc-control-gap')});
       align-items: center;
-      font-family: var(--rc-font-family, inherit);
-      font-size: var(--rc-font-size, inherit);
-      line-height: var(--rc-line-height, normal);
+      font-family: ${rcToken('--rc-font-family', 'inherit')};
+      font-size: ${rcToken('--rc-font-size', 'inherit')};
+      line-height: ${rcToken('--rc-line-height')};
     }
 
     .rc-progress-root[data-display='inline-start'] {
@@ -170,7 +168,7 @@ export class RCProgress extends LitElement {
       block-size: var(--rc-progress-control-size, 0.5rem);
       background: var(--rc-progress-track-background, CanvasText);
       opacity: var(--rc-progress-track-opacity, 0.25);
-      border-radius: var(--rc-progress-track-radius, var(--rc-control-radius, 0));
+      border-radius: var(--rc-progress-track-radius, ${rcToken('--rc-control-radius')});
       overflow: hidden;
       z-index: 0;
     }
@@ -181,14 +179,15 @@ export class RCProgress extends LitElement {
       inline-size: 100%;
       block-size: 100%;
       margin: 0;
-      opacity: 0;
+      /* Not 0: Firefox for Android hides fully transparent elements from TalkBack. */
+      opacity: 0.01;
       z-index: 2;
     }
 
     .rc-progress-fill {
       inset-block: 0;
       inset-inline-start: 0;
-      background: var(--rc-progress-fill-background, var(--rc-accent, Highlight));
+      background: var(--rc-progress-fill-background, ${rcToken('--rc-accent')});
       border-radius: inherit;
       z-index: 1;
       transition: inline-size var(--rc-progress-fill-transition-duration, 150ms)
@@ -243,7 +242,7 @@ export class RCProgress extends LitElement {
     .rc-progress-value {
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
-      color: var(--rc-progress-value-color, var(--rc-text-disabled, GrayText));
+      color: var(--rc-progress-value-color, ${rcToken('--rc-text-disabled')});
     }
 
     .rc-progress-root[data-display='overlay'] .rc-progress-value {
@@ -357,9 +356,11 @@ export class RCProgress extends LitElement {
 
   /** Formats the default percentage in the element's own `lang`, else `<html lang>`. */
   private readonly _locale = new LocaleController(this);
+  private readonly _hydration = new HydrationController(this);
 
   /** Orientation; reflected as an attribute and forwarded to `aria-orientation`. */
-  @property({ reflect: true }) orientation: 'horizontal' | 'vertical' = 'horizontal';
+  @property({ reflect: true, useDefault: true }) orientation: 'horizontal' | 'vertical' =
+    'horizontal';
 
   private _$nativeProgress: HTMLProgressElement | null = null;
   private _completedDispatched = false;
@@ -406,7 +407,8 @@ export class RCProgress extends LitElement {
   }
 
   override render() {
-    const $progress = this._$nativeProgress;
+    // The server cannot see the native child, so hydrate without it first.
+    const $progress = this._hydration.serverView ? null : this._$nativeProgress;
 
     if (!$progress) {
       return nothing;
@@ -419,14 +421,7 @@ export class RCProgress extends LitElement {
     `;
 
     return html`
-      <div
-        part="root"
-        class="rc-progress-root"
-        data-display=${this.display ?? nothing}
-        data-orientation=${this.orientation}
-        data-disabled=${this.disabled ? '' : nothing}
-        data-has-value-text=${this.valueText ? '' : nothing}
-      >
+      <div part="root" class="rc-progress-root" data-display=${this.display ?? nothing}>
         ${this.display === 'inline-start' ? valueDisplay : nothing}
 
         <span part="control" class="rc-progress-control">

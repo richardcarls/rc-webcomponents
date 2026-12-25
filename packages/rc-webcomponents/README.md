@@ -82,6 +82,40 @@ fallbacks:
 @import '@rcarls/rc-webcomponents/themes/base.css';
 ```
 
+Components carry the same defaults as fallbacks, so the file is optional. For
+editor completion of every shared and component token, add
+`node_modules/@rcarls/rc-webcomponents/dist/css-custom-data.json` to VS Code's
+`css.customData` setting.
+
+## Server-Rendered Pages
+
+Two more optional stylesheets lay out the native markup before the elements
+upgrade: `themes/components-base.css` imports every light-DOM component's
+structural styles, and `themes/pre-upgrade.css` gives each undefined shadow-DOM
+element its upgraded `display`. See the
+[server rendering guide](https://richardcarls.github.io/rc-webcomponents/guide/ssr).
+
+```css
+@import '@rcarls/rc-webcomponents/themes/components-base.css';
+@import '@rcarls/rc-webcomponents/themes/pre-upgrade.css';
+```
+
+## Framework Typings And Bindings
+
+Generated element typings for React, Solid, Vue, and Svelte, and Blazor event
+bindings, ship with this package:
+
+| Framework | Entry                                                                                     |
+| --------- | ----------------------------------------------------------------------------------------- |
+| React     | `/// <reference types="@rcarls/rc-webcomponents/react" />`                                |
+| Solid     | `/// <reference types="@rcarls/rc-webcomponents/solid" />`                                |
+| Vue       | `/// <reference types="@rcarls/rc-webcomponents/vue" />`                                  |
+| Svelte    | `/// <reference types="@rcarls/rc-webcomponents/svelte" />`                               |
+| Blazor    | `blazor/rc-webcomponents.lib.module.js` and `blazor/RcWebComponents.Events.cs` in the app |
+
+See the framework guides on the
+[docs site](https://richardcarls.github.io/rc-webcomponents/) for setup.
+
 ## Included Packages
 
 | Package               | Purpose                                                               |

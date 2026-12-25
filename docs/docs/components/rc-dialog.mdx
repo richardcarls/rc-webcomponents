@@ -1,12 +1,12 @@
 ---
 title: rc-dialog
+description: 'Draggable, resizable wrapper for a native <dialog>.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { DialogDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-dialog
 
@@ -29,26 +29,34 @@ Draggable, resizable wrapper for a native `<dialog>`, following the [WAI-ARIA Di
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
+<Install tag="rc-dialog" />
 
-```sh
-npm install @rcarls/rc-webcomponents
+## Usage
+
+Place a native `<dialog>` as the direct child and name it with `aria-labelledby` or
+`aria-label`. Open and close it through the `rc-dialog` element.
+
+```html
+<rc-dialog id="my-dialog">
+  <dialog aria-labelledby="dlg-title">
+    <h2 id="dlg-title">Hello</h2>
+    <p>Dialog content.</p>
+    <button type="button" onclick="document.querySelector('#my-dialog').close()">Close</button>
+  </dialog>
+</rc-dialog>
+<button
+  type="button"
+  aria-haspopup="dialog"
+  onclick="document.querySelector('#my-dialog').showModal()"
+>
+  Open
+</button>
 ```
 
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
-
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-dialog/define';
-```
+The `<rc-dialog>` element is `display: contents`, so it takes no space where you
+place it: a dialog beside its trigger in a flex or grid container adds no gap
+or cell. Style the inner `<dialog>` instead of the host; margins, padding, and
+borders on `<rc-dialog>` itself have no box to apply to.
 
 ## Fullscreen variant
 
@@ -90,9 +98,66 @@ size, background, start-corner radius, and shadow through `--rc-dialog-side-inli
 
 <DialogDemo />
 
+## Accessibility
+
+`rc-dialog` relies on the native `<dialog>`:
+
+- `showModal()` traps Tab and Shift+Tab inside the dialog and implies `aria-modal="true"`.
+- The element captures the focused element before opening and restores focus to it on close,
+  falling back to `document.body` if that element was removed.
+- Escape closes the dialog through `rc-dialog-request-close`, so close guards still apply.
+- The dialog needs `aria-labelledby` or `aria-label`; development builds warn when both are
+  missing. With `role="alertdialog"`, also point `aria-describedby` at the message.
+- Set `aria-haspopup="dialog"` on a button that opens the dialog, so a screen reader can say
+  so before it is pressed. The element doesn't know its opener and can't set this for you.
+
+See the [WAI-ARIA Dialog (Modal) pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/).
+
+## Guard unsaved changes
+
+Listen for `rc-dialog-request-close` to intercept Escape or a call to `requestClose()`.
+Cancel the event if the form has unsaved changes, then show a message. Call `close()`
+after saving or explicitly discarding changes to bypass the guard.
+
+```html
+<rc-dialog id="edit-note">
+  <dialog aria-labelledby="edit-note-title">
+    <h2 id="edit-note-title">Edit note</h2>
+    <label for="note">Note</label>
+    <textarea id="note"></textarea>
+    <p id="note-warning" role="alert" hidden>Save or discard your changes before closing.</p>
+    <button id="cancel-note" type="button">Cancel</button>
+    <button id="discard-note" type="button">Discard</button>
+  </dialog>
+</rc-dialog>
+<button id="open-note" type="button" aria-haspopup="dialog">Edit note</button>
+
+<script type="module">
+  const $dialog = document.querySelector('#edit-note');
+  const $note = document.querySelector('#note');
+  const $warning = document.querySelector('#note-warning');
+
+  document.querySelector('#open-note').onclick = () => $dialog.showModal();
+  document.querySelector('#cancel-note').onclick = () => $dialog.requestClose('cancel');
+  document.querySelector('#discard-note').onclick = () => {
+    $note.value = $note.defaultValue;
+    $dialog.close('discard');
+  };
+  $dialog.addEventListener('rc-dialog-request-close', (event) => {
+    if ($note.value !== $note.defaultValue) {
+      event.preventDefault();
+      $warning.hidden = false;
+    }
+  });
+  $dialog.addEventListener('rc-dialog-close', () => {
+    $warning.hidden = true;
+  });
+</script>
+```
+
 ## Theming
 
-The default demo mode shows the component without a package theme. Use the shared preview controls on this page to compare inherited, light, and dark color schemes or to apply the optional Material theme only inside the demo frames.
+Apply a theme to the surrounding scope so native controls in the dialog inherit it.
 
 Set `--rc-dialog-min-inline-size`, `--rc-dialog-max-inline-size`, and
 `--rc-dialog-max-block-size` on `<rc-dialog>` or a theme scope to bound the

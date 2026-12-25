@@ -60,8 +60,8 @@ when their presentation belongs to a themed menu, toolbar, or other component
 context. Add `data-rc-native="off"` to an element to opt it and its descendants
 out of the native layer. The
 opt-in `css-components.css` recipes cover `.rc-button`, `.rc-chip`,
-`.rc-chip-group`, `.rc-select`, `.rc-textarea`, `.rc-card`, `.rc-list`, and
-`details.rc-disclosure`; each is also exported as
+`.rc-chip-group`, `.rc-select`, `.rc-textarea`, `.rc-card`, `.rc-list`,
+`.rc-description-list`, and `details.rc-disclosure`; each is also exported as
 `css-components/<name>.css`. They provide appearance and CSS-visible states
 only, not behavior, events, popup replacement, or measured overflow.
 
@@ -118,21 +118,21 @@ on through `move-handle`:
     </header>
     <p>Save changes before closing?</p>
     <footer>
-      <rc-button data-rc-win31-default><button>OK</button></rc-button>
+      <rc-button class="rc-button--default"><button>OK</button></rc-button>
       <rc-button><button>Cancel</button></rc-button>
     </footer>
   </dialog>
 </rc-dialog>
 ```
 
-## Theme markers
+## Theme variants and markers
 
-Three authored markers are public API for this theme:
+These authored classes and marker are public API for this theme:
 
-| Marker                   | Applies to   | Effect                                         |
+| Class or marker          | Applies to   | Effect                                         |
 | ------------------------ | ------------ | ---------------------------------------------- |
-| `data-rc-win31-default`  | `rc-button`  | The heavier frame of a dialog's default button |
-| `data-rc-win31-toggle`   | `rc-switch`  | The sliding variant instead of the checkbox    |
+| `.rc-button--default`    | `rc-button`  | The heavier frame of a dialog's default button |
+| `.rc-switch--toggle`     | `rc-switch`  | The sliding variant instead of the checkbox    |
 | `data-rc-win31-inactive` | `rc-app-bar` | The muted inactive caption pair                |
 
 ## Fonts

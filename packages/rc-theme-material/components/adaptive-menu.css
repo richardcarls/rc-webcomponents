@@ -29,7 +29,7 @@
         calc(var(--md-sys-state-hover-state-layer-opacity, 0.08) * 100%),
       transparent
     );
-    --rc-adaptive-menu-icon-size: 1.5rem;
+    --rc-adaptive-menu-overflow-icon-size: 1.5rem;
     --rc-adaptive-menu-popup-min-inline-size: 7rem;
     --rc-adaptive-menu-item-min-block-size: 3rem;
     --rc-adaptive-menu-item-padding-block: 0;
@@ -37,10 +37,14 @@
     --rc-adaptive-menu-item-gap: 0.75rem;
   }
 
+  /*
+   * Only the action's own icon and label: a promoted rc-menu-button's popup
+   * items carry the same markers and must keep their labels.
+   */
   :where(.rc-theme-material, :host(.rc-theme-material))
     rc-adaptive-menu
-    > [data-rc-action-promoted]:has([data-rc-menu-leading])
-    [data-rc-menu-label] {
+    > [data-rc-action-promoted]:not([data-rc-action-show-label]):has([data-rc-icon]:not(rc-menu *))
+    [data-rc-label]:not(rc-menu *) {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;

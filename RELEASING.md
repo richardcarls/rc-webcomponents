@@ -3,7 +3,7 @@
 Releases use GitFlow, one synchronized Changesets version, and a protected `vX.Y.Z` tag. Yarn
 creates each workspace tarball so internal `workspace:*` dependencies become real versions. The
 npm CLI publishes those tarballs through [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
-and verifies the registry metadata and SLSA provenance before continuing.
+and, once every package is published, verifies each one's registry metadata and SLSA provenance.
 
 Important: Do not add `registry-url`, `.npmrc` credentials, `NODE_AUTH_TOKEN`, `NPM_TOKEN`, or
 `YARN_NPM_AUTH_TOKEN` to the release job. A configured credential would let npm fall back from
@@ -140,9 +140,14 @@ tag. Leave the provenance exception empty. The publisher verifies and skips corr
 then publishes only missing versions.
 
 Registry, authentication, parsing, or invalid immutable-version errors stop the run immediately.
-After a successful publish, provenance verification retries with exponentially increasing delays
-for roughly 12.5 minutes before treating a still-missing attestation as a transient failure. The
-workflow logs each scheduled retry; let that bounded wait finish before manually rerunning it.
+The one exception is a `TLOG_CREATE_ENTRY_ERROR` transparency log conflict: Sigstore recorded the
+provenance entry but npm's request failed, so nothing was published. When the version is still
+missing, the publisher waits 30 seconds and publishes that package once more before stopping.
+Provenance verification starts after the last package is published, so most attestations are
+already visible. A still-missing one is retried with exponentially increasing delays for roughly
+12.5 minutes before being treated as a transient failure. Verification continues through the
+remaining packages and the summary lists every unverified one. The workflow logs each scheduled
+retry; let that bounded wait finish before manually rerunning it.
 If an existing version contains incorrect metadata, it cannot be overwritten; correct the issue
 in a new patch release.
 
@@ -225,6 +230,10 @@ real package's source even exists in the repository.
 
 Never use a bypass-2FA token for the bootstrap publish.
 
+To list the names that need it, run `yarn publish:packages:dry-run`; it logs `npm package requires
+bootstrap` for each one and stops. The `@next` snapshot job runs the same check before it
+publishes, so a package that still needs it stops the snapshot too.
+
 ```bash
 yarn bootstrap:trusted-publisher @rcarls/<package-name>
 ```
@@ -238,11 +247,26 @@ This writes a placeholder `package.json` (version `0.0.0` by default; override w
 directory and prints the exact `npm publish` command. It never authenticates to npm or publishes
 anything itself.
 
-Run the printed command interactively and complete its 2FA prompt. Then:
+Run the printed command in a terminal and complete its 2FA prompt. npm waits for web approval
+only when it has a terminal; run from a script or CI, it fails at once with `EOTP`. One approval
+can cover several publishes in a row if you allow it to skip challenges for a few minutes. Then:
 
-1. Confirm the placeholder version is visible on npmjs.com.
+1. Confirm the placeholder is published. `npm access list packages @rcarls` shows the name as soon
+   as it is claimed; its public page and `npm view` can take several minutes to show it.
 1. Configure the trusted publisher with GitHub Actions, `richardcarls/rc-webcomponents`,
-   `release.yml`, the `npm` environment, and permission to run `npm publish`.
+   `release.yml`, the `npm` environment, and permission to publish and stage-publish, matching
+   the existing packages. Use the package's settings page on npmjs.com, or the CLI once the
+   package page is public:
+
+   ```bash
+   npm trust github @rcarls/<package-name> --file release.yml \
+     --repository richardcarls/rc-webcomponents --environment npm \
+     --allow-publish --allow-stage-publish --yes
+   ```
+
+   It asks for 2FA approval like the publish. `npm trust list @rcarls/<package-name>` should then
+   match `npm trust list @rcarls/rc-button` apart from the `id`.
+
 1. Leave the placeholder version published; do not `npm unpublish` it. Its `package.json` and README
    make its purpose clear to anyone who finds it, and it never satisfies the fixed group's version
    pattern, so it can never be mistaken for a real release by the tooling.

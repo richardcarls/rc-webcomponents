@@ -1891,6 +1891,64 @@
           }
         },
         {
+          "name": "color/computed/core-bar-chart-bar-color",
+          "type": "COLOR",
+          "scopes": [
+            "FRAME_FILL",
+            "SHAPE_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-bar-color)"
+          },
+          "cssVar": "--rc-bar-chart-bar-color",
+          "description": "Resolved from --rc-bar-chart-bar-color, which composes a color at use time.",
+          "values": {
+            "Light": {
+              "r": 0.403922,
+              "g": 0.313725,
+              "b": 0.643137,
+              "a": 1,
+              "hex": "#6750a4"
+            },
+            "Dark": {
+              "r": 0.603922,
+              "g": 0.509804,
+              "b": 0.858824,
+              "a": 1,
+              "hex": "#9a82db"
+            }
+          }
+        },
+        {
+          "name": "color/computed/core-page-turner-navigation-button-background",
+          "type": "COLOR",
+          "scopes": [
+            "FRAME_FILL",
+            "SHAPE_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-page-turner-navigation-button-background)"
+          },
+          "cssVar": "--rc-page-turner-navigation-button-background",
+          "description": "Resolved from --rc-page-turner-navigation-button-background, which composes a color at use time.",
+          "values": {
+            "Light": {
+              "r": 0.992157,
+              "g": 0.972549,
+              "b": 0.992157,
+              "a": 0.75,
+              "hex": "#fdf8fd"
+            },
+            "Dark": {
+              "r": 0.078431,
+              "g": 0.07451,
+              "b": 0.090196,
+              "a": 0.75,
+              "hex": "#141317"
+            }
+          }
+        },
+        {
           "name": "color/computed/core-popup-background",
           "type": "COLOR",
           "scopes": [
@@ -2226,14 +2284,14 @@
               "r": 0.109804,
               "g": 0.105882,
               "b": 0.121569,
-              "a": 0.12,
+              "a": 0.1,
               "hex": "#1c1b1f"
             },
             "Dark": {
               "r": 0.901961,
               "g": 0.882353,
               "b": 0.898039,
-              "a": 0.12,
+              "a": 0.1,
               "hex": "#e6e1e5"
             }
           }
@@ -5719,6 +5777,35 @@
           }
         },
         {
+          "name": "state/focus-indicator-outer-offset",
+          "type": "FLOAT",
+          "scopes": [
+            "GAP",
+            "WIDTH_HEIGHT"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--md-sys-state-focus-indicator-outer-offset)"
+          },
+          "cssVar": "--md-sys-state-focus-indicator-outer-offset",
+          "values": {
+            "Value": 2
+          }
+        },
+        {
+          "name": "state/focus-indicator-thickness",
+          "type": "FLOAT",
+          "scopes": [
+            "WIDTH_HEIGHT"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--md-sys-state-focus-indicator-thickness)"
+          },
+          "cssVar": "--md-sys-state-focus-indicator-thickness",
+          "values": {
+            "Value": 3
+          }
+        },
+        {
           "name": "state/focus-state-layer-opacity",
           "type": "FLOAT",
           "scopes": [
@@ -5729,7 +5816,7 @@
           },
           "cssVar": "--md-sys-state-focus-state-layer-opacity",
           "values": {
-            "Value": 0.11999999731779099
+            "Value": 0.10000000149011612
           }
         },
         {
@@ -5757,7 +5844,7 @@
           },
           "cssVar": "--md-sys-state-pressed-state-layer-opacity",
           "values": {
-            "Value": 0.11999999731779099
+            "Value": 0.10000000149011612
           }
         }
       ]
@@ -5796,20 +5883,6 @@
           "cssVar": "--rc-adaptive-menu-gap",
           "values": {
             "Value": 0
-          }
-        },
-        {
-          "name": "adaptive-menu/icon-size",
-          "type": "FLOAT",
-          "scopes": [
-            "WIDTH_HEIGHT"
-          ],
-          "codeSyntax": {
-            "WEB": "var(--rc-adaptive-menu-icon-size)"
-          },
-          "cssVar": "--rc-adaptive-menu-icon-size",
-          "values": {
-            "Value": 24
           }
         },
         {
@@ -5868,6 +5941,20 @@
           "cssVar": "--rc-adaptive-menu-item-padding-inline",
           "values": {
             "Value": 12
+          }
+        },
+        {
+          "name": "adaptive-menu/overflow-icon-size",
+          "type": "FLOAT",
+          "scopes": [
+            "WIDTH_HEIGHT"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-adaptive-menu-overflow-icon-size)"
+          },
+          "cssVar": "--rc-adaptive-menu-overflow-icon-size",
+          "values": {
+            "Value": 24
           }
         },
         {
@@ -6406,7 +6493,10 @@
           },
           "cssVar": "--rc-button-focus-state-layer-opacity",
           "values": {
-            "Value": 0.12
+            "Value": {
+              "alias": "state/focus-state-layer-opacity",
+              "collection": "State"
+            }
           }
         },
         {
@@ -6481,7 +6571,10 @@
           },
           "cssVar": "--rc-button-pressed-state-layer-opacity",
           "values": {
-            "Value": 0.12
+            "Value": {
+              "alias": "state/pressed-state-layer-opacity",
+              "collection": "State"
+            }
           }
         },
         {
@@ -6691,7 +6784,10 @@
           },
           "cssVar": "--rc-card-pressed-state-layer-opacity",
           "values": {
-            "Value": 0.12
+            "Value": {
+              "alias": "state/pressed-state-layer-opacity",
+              "collection": "State"
+            }
           }
         },
         {
@@ -7465,6 +7561,32 @@
           }
         },
         {
+          "name": "chip/touch-target-overlap-block-end",
+          "type": "FLOAT",
+          "scopes": [],
+          "codeSyntax": {
+            "WEB": "var(--rc-chip-touch-target-overlap-block-end)"
+          },
+          "cssVar": "--rc-chip-touch-target-overlap-block-end",
+          "description": "Applied where rc-field is themed.",
+          "values": {
+            "Value": 8
+          }
+        },
+        {
+          "name": "chip/touch-target-overlap-block-start",
+          "type": "FLOAT",
+          "scopes": [],
+          "codeSyntax": {
+            "WEB": "var(--rc-chip-touch-target-overlap-block-start)"
+          },
+          "cssVar": "--rc-chip-touch-target-overlap-block-start",
+          "description": "Applied where rc-field is themed.",
+          "values": {
+            "Value": 8
+          }
+        },
+        {
           "name": "combobox/chip-padding-block",
           "type": "FLOAT",
           "scopes": [
@@ -7530,6 +7652,22 @@
           }
         },
         {
+          "name": "combobox/padding-block",
+          "type": "FLOAT",
+          "scopes": [
+            "GAP",
+            "WIDTH_HEIGHT"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-combobox-padding-block)"
+          },
+          "cssVar": "--rc-combobox-padding-block",
+          "description": "Applied where rc-field is themed.",
+          "values": {
+            "Value": 0
+          }
+        },
+        {
           "name": "combobox/padding-inline",
           "type": "FLOAT",
           "scopes": [
@@ -7579,6 +7717,248 @@
           }
         },
         {
+          "name": "core/bar-chart-bar-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-bar-color)"
+          },
+          "cssVar": "--rc-bar-chart-bar-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/computed/core-bar-chart-bar-color",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-baseline-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-baseline-color)"
+          },
+          "cssVar": "--rc-bar-chart-baseline-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/outline",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-crosshair-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-crosshair-color)"
+          },
+          "cssVar": "--rc-bar-chart-crosshair-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface-variant",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-font-size",
+          "type": "FLOAT",
+          "scopes": [
+            "FONT_SIZE"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-font-size)"
+          },
+          "cssVar": "--rc-bar-chart-font-size",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": 11
+          }
+        },
+        {
+          "name": "core/bar-chart-grid-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-grid-color)"
+          },
+          "cssVar": "--rc-bar-chart-grid-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/outline-variant",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-label-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-label-color)"
+          },
+          "cssVar": "--rc-bar-chart-label-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface-variant",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-reference-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-reference-color)"
+          },
+          "cssVar": "--rc-bar-chart-reference-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface-variant",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-reference-label-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-reference-label-color)"
+          },
+          "cssVar": "--rc-bar-chart-reference-label-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-tooltip-background",
+          "type": "COLOR",
+          "scopes": [
+            "FRAME_FILL",
+            "SHAPE_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-tooltip-background)"
+          },
+          "cssVar": "--rc-bar-chart-tooltip-background",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/surface-container-highest",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-tooltip-border",
+          "type": "FLOAT",
+          "scopes": [],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-tooltip-border)"
+          },
+          "cssVar": "--rc-bar-chart-tooltip-border",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": 0
+          }
+        },
+        {
+          "name": "core/bar-chart-tooltip-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-tooltip-color)"
+          },
+          "cssVar": "--rc-bar-chart-tooltip-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-tooltip-detail-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-tooltip-detail-color)"
+          },
+          "cssVar": "--rc-bar-chart-tooltip-detail-color",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface-variant",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/bar-chart-tooltip-font-size",
+          "type": "FLOAT",
+          "scopes": [
+            "FONT_SIZE"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-tooltip-font-size)"
+          },
+          "cssVar": "--rc-bar-chart-tooltip-font-size",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": 12
+          }
+        },
+        {
+          "name": "core/bar-chart-tooltip-radius",
+          "type": "FLOAT",
+          "scopes": [
+            "CORNER_RADIUS"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-bar-chart-tooltip-radius)"
+          },
+          "cssVar": "--rc-bar-chart-tooltip-radius",
+          "description": "Applied where rc-bar-chart is themed.",
+          "values": {
+            "Value": {
+              "alias": "shape/corner-small",
+              "collection": "Shape"
+            }
+          }
+        },
+        {
           "name": "core/border-color",
           "type": "COLOR",
           "scopes": [
@@ -7591,6 +7971,57 @@
           "values": {
             "Value": {
               "alias": "color/outline",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/breadcrumbs-current-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-breadcrumbs-current-color)"
+          },
+          "cssVar": "--rc-breadcrumbs-current-color",
+          "description": "Applied where rc-breadcrumbs is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/breadcrumbs-gap",
+          "type": "FLOAT",
+          "scopes": [
+            "GAP"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-breadcrumbs-gap)"
+          },
+          "cssVar": "--rc-breadcrumbs-gap",
+          "description": "Applied where rc-breadcrumbs is themed.",
+          "values": {
+            "Value": 4
+          }
+        },
+        {
+          "name": "core/breadcrumbs-separator-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-breadcrumbs-separator-color)"
+          },
+          "cssVar": "--rc-breadcrumbs-separator-color",
+          "description": "Applied where rc-breadcrumbs is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface-variant",
               "collection": "Color"
             }
           }
@@ -7671,6 +8102,53 @@
           }
         },
         {
+          "name": "core/data-table-cell-padding-block",
+          "type": "FLOAT",
+          "scopes": [
+            "GAP",
+            "WIDTH_HEIGHT"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-data-table-cell-padding-block)"
+          },
+          "cssVar": "--rc-data-table-cell-padding-block",
+          "description": "Applied where rc-data-table is themed.",
+          "values": {
+            "Value": 0
+          }
+        },
+        {
+          "name": "core/data-table-cell-padding-inline",
+          "type": "FLOAT",
+          "scopes": [
+            "GAP",
+            "WIDTH_HEIGHT"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-data-table-cell-padding-inline)"
+          },
+          "cssVar": "--rc-data-table-cell-padding-inline",
+          "description": "Applied where rc-data-table is themed.",
+          "values": {
+            "Value": 16
+          }
+        },
+        {
+          "name": "core/data-table-sort-indicator-gap",
+          "type": "FLOAT",
+          "scopes": [
+            "GAP"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-data-table-sort-indicator-gap)"
+          },
+          "cssVar": "--rc-data-table-sort-indicator-gap",
+          "description": "Applied where rc-data-table is themed.",
+          "values": {
+            "Value": 8
+          }
+        },
+        {
           "name": "core/disabled-opacity",
           "type": "FLOAT",
           "scopes": [
@@ -7699,7 +8177,10 @@
           },
           "cssVar": "--rc-focus-ring-offset",
           "values": {
-            "Value": 2
+            "Value": {
+              "alias": "state/focus-indicator-outer-offset",
+              "collection": "State"
+            }
           }
         },
         {
@@ -7906,6 +8387,169 @@
           "cssVar": "--rc-line-height",
           "values": {
             "Value": 20
+          }
+        },
+        {
+          "name": "core/meter-fill-background",
+          "type": "COLOR",
+          "scopes": [
+            "FRAME_FILL",
+            "SHAPE_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-fill-background)"
+          },
+          "cssVar": "--rc-meter-fill-background",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/primary",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/meter-mark-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-mark-color)"
+          },
+          "cssVar": "--rc-meter-mark-color",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface-variant",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/meter-mark-label-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-mark-label-color)"
+          },
+          "cssVar": "--rc-meter-mark-label-color",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface-variant",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/meter-poor-fill-background",
+          "type": "COLOR",
+          "scopes": [
+            "FRAME_FILL",
+            "SHAPE_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-poor-fill-background)"
+          },
+          "cssVar": "--rc-meter-poor-fill-background",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/error",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/meter-suboptimal-fill-background",
+          "type": "COLOR",
+          "scopes": [
+            "FRAME_FILL",
+            "SHAPE_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-suboptimal-fill-background)"
+          },
+          "cssVar": "--rc-meter-suboptimal-fill-background",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/tertiary",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/meter-track-background",
+          "type": "COLOR",
+          "scopes": [
+            "FRAME_FILL",
+            "SHAPE_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-track-background)"
+          },
+          "cssVar": "--rc-meter-track-background",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/primary-container",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/meter-track-opacity",
+          "type": "FLOAT",
+          "scopes": [
+            "OPACITY"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-track-opacity)"
+          },
+          "cssVar": "--rc-meter-track-opacity",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": 1
+          }
+        },
+        {
+          "name": "core/meter-track-radius",
+          "type": "FLOAT",
+          "scopes": [
+            "CORNER_RADIUS"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-track-radius)"
+          },
+          "cssVar": "--rc-meter-track-radius",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "shape/corner-full",
+              "collection": "Shape"
+            }
+          }
+        },
+        {
+          "name": "core/meter-value-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-meter-value-color)"
+          },
+          "cssVar": "--rc-meter-value-color",
+          "description": "Applied where rc-meter is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface-variant",
+              "collection": "Color"
+            }
           }
         },
         {
@@ -8161,6 +8805,229 @@
               "alias": "core/motion-spatial-easing-fast",
               "collection": "RC Contract"
             }
+          }
+        },
+        {
+          "name": "core/page-turner-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-page-turner-color)"
+          },
+          "cssVar": "--rc-page-turner-color",
+          "description": "Applied where rc-page-turner is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/page-turner-duration",
+          "type": "FLOAT",
+          "scopes": [],
+          "codeSyntax": {
+            "WEB": "var(--rc-page-turner-duration)"
+          },
+          "cssVar": "--rc-page-turner-duration",
+          "description": "Applied where rc-page-turner is themed.",
+          "values": {
+            "Value": {
+              "alias": "core/motion-spatial-duration-default",
+              "collection": "RC Contract"
+            }
+          }
+        },
+        {
+          "name": "core/page-turner-easing",
+          "type": "STRING",
+          "scopes": [],
+          "codeSyntax": {
+            "WEB": "var(--rc-page-turner-easing)"
+          },
+          "cssVar": "--rc-page-turner-easing",
+          "description": "Applied where rc-page-turner is themed.",
+          "values": {
+            "Value": {
+              "alias": "core/motion-spatial-easing-default",
+              "collection": "RC Contract"
+            }
+          }
+        },
+        {
+          "name": "core/page-turner-navigation-button-background",
+          "type": "COLOR",
+          "scopes": [
+            "FRAME_FILL",
+            "SHAPE_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-page-turner-navigation-button-background)"
+          },
+          "cssVar": "--rc-page-turner-navigation-button-background",
+          "description": "Applied where rc-page-turner is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/computed/core-page-turner-navigation-button-background",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/page-turner-navigation-button-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-page-turner-navigation-button-color)"
+          },
+          "cssVar": "--rc-page-turner-navigation-button-color",
+          "description": "Applied where rc-page-turner is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/page-turner-page-back-background",
+          "type": "COLOR",
+          "scopes": [
+            "FRAME_FILL",
+            "SHAPE_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-page-turner-page-back-background)"
+          },
+          "cssVar": "--rc-page-turner-page-back-background",
+          "description": "Applied where rc-page-turner is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/surface-container",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/page-turner-page-background",
+          "type": "COLOR",
+          "scopes": [
+            "FRAME_FILL",
+            "SHAPE_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-page-turner-page-background)"
+          },
+          "cssVar": "--rc-page-turner-page-background",
+          "description": "Applied where rc-page-turner-page is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/surface-container",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/page-turner-page-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-page-turner-page-color)"
+          },
+          "cssVar": "--rc-page-turner-page-color",
+          "description": "Applied where rc-page-turner-page is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/pagination-gap",
+          "type": "FLOAT",
+          "scopes": [
+            "GAP"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-pagination-gap)"
+          },
+          "cssVar": "--rc-pagination-gap",
+          "description": "Applied where rc-pagination is themed.",
+          "values": {
+            "Value": 4
+          }
+        },
+        {
+          "name": "core/pagination-item-min-inline-size",
+          "type": "FLOAT",
+          "scopes": [
+            "WIDTH_HEIGHT"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-pagination-item-min-inline-size)"
+          },
+          "cssVar": "--rc-pagination-item-min-inline-size",
+          "description": "Applied where rc-pagination is themed.",
+          "values": {
+            "Value": 40
+          }
+        },
+        {
+          "name": "core/popover-color",
+          "type": "COLOR",
+          "scopes": [
+            "TEXT_FILL"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-popover-color)"
+          },
+          "cssVar": "--rc-popover-color",
+          "description": "Applied where rc-popover is themed.",
+          "values": {
+            "Value": {
+              "alias": "color/on-surface-variant",
+              "collection": "Color"
+            }
+          }
+        },
+        {
+          "name": "core/popover-padding-block",
+          "type": "FLOAT",
+          "scopes": [
+            "GAP",
+            "WIDTH_HEIGHT"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-popover-padding-block)"
+          },
+          "cssVar": "--rc-popover-padding-block",
+          "description": "Applied where rc-popover is themed.",
+          "values": {
+            "Value": 12
+          }
+        },
+        {
+          "name": "core/popover-padding-inline",
+          "type": "FLOAT",
+          "scopes": [
+            "GAP",
+            "WIDTH_HEIGHT"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-popover-padding-inline)"
+          },
+          "cssVar": "--rc-popover-padding-inline",
+          "description": "Applied where rc-popover is themed.",
+          "values": {
+            "Value": 16
           }
         },
         {
@@ -9397,6 +10264,21 @@
               "alias": "color/computed/field-color",
               "collection": "Color"
             }
+          }
+        },
+        {
+          "name": "field/control-gap",
+          "type": "FLOAT",
+          "scopes": [
+            "GAP"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-field-control-gap)"
+          },
+          "cssVar": "--rc-field-control-gap",
+          "description": "Applied where rc-field is themed.",
+          "values": {
+            "Value": 12
           }
         },
         {
@@ -12517,6 +13399,21 @@
           }
         },
         {
+          "name": "search-bar/icon-size",
+          "type": "FLOAT",
+          "scopes": [
+            "WIDTH_HEIGHT"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-search-bar-icon-size)"
+          },
+          "cssVar": "--rc-search-bar-icon-size",
+          "description": "Applied where rc-search-bar is themed.",
+          "values": {
+            "Value": 24
+          }
+        },
+        {
           "name": "search-bar/input-font-size",
           "type": "FLOAT",
           "scopes": [
@@ -12911,6 +13808,22 @@
           "description": "Applied where rc-select is themed.",
           "values": {
             "Value": 56
+          }
+        },
+        {
+          "name": "select/padding-block",
+          "type": "FLOAT",
+          "scopes": [
+            "GAP",
+            "WIDTH_HEIGHT"
+          ],
+          "codeSyntax": {
+            "WEB": "var(--rc-select-padding-block)"
+          },
+          "cssVar": "--rc-select-padding-block",
+          "description": "Applied where rc-field is themed.",
+          "values": {
+            "Value": 0
           }
         },
         {
@@ -13876,22 +14789,6 @@
           }
         },
         {
-          "name": "textarea/padding-block",
-          "type": "FLOAT",
-          "scopes": [
-            "GAP",
-            "WIDTH_HEIGHT"
-          ],
-          "codeSyntax": {
-            "WEB": "var(--rc-textarea-padding-block)"
-          },
-          "cssVar": "--rc-textarea-padding-block",
-          "description": "Applied where rc-textarea is themed.",
-          "values": {
-            "Value": 16
-          }
-        },
-        {
           "name": "textarea/padding-inline",
           "type": "FLOAT",
           "scopes": [
@@ -13902,7 +14799,7 @@
             "WEB": "var(--rc-textarea-padding-inline)"
           },
           "cssVar": "--rc-textarea-padding-inline",
-          "description": "Applied where rc-textarea is themed.",
+          "description": "Applied where rc-field is themed.",
           "values": {
             "Value": 16
           }
@@ -14632,6 +15529,11 @@
         "reason": "aliases a composite shorthand"
       },
       {
+        "property": "--rc-breadcrumbs-separator",
+        "raw": "'\\203A'",
+        "name": "core/breadcrumbs-separator"
+      },
+      {
         "property": "--rc-button-font",
         "raw": "500 var(--md-sys-typescale-label-large-size, 0.875rem) / var(--md-sys-typescale-label-large-line-height, 1.25rem) var(--rc-font-family)",
         "name": "button/font"
@@ -14844,7 +15746,7 @@
       },
       {
         "property": "--rc-focus-ring",
-        "raw": "2px solid var(--md-sys-color-primary, Highlight)",
+        "raw": "var(--md-sys-state-focus-indicator-thickness, 3px) solid var(--md-sys-color-secondary, Highlight)",
         "name": "core/focus-ring"
       },
       {
@@ -14967,6 +15869,11 @@
         "property": "--rc-navigation-rail-item-text-decoration",
         "raw": "none",
         "name": "navigation-rail/item-text-decoration"
+      },
+      {
+        "property": "--rc-popover-max-inline-size",
+        "raw": "min(20rem, 100dvi - 1rem)",
+        "name": "core/popover-max-inline-size"
       },
       {
         "property": "--rc-popover-shadow",
@@ -15155,6 +16062,11 @@
         "property": "--rc-textarea-gutter-border",
         "raw": "1px solid var(--md-sys-color-outline-variant, ButtonBorder)",
         "name": "textarea/gutter-border"
+      },
+      {
+        "property": "--rc-textarea-padding-block",
+        "raw": "0 0.5rem",
+        "name": "textarea/padding-block"
       },
       {
         "property": "--rc-theme-material-disclosure-easing",

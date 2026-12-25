@@ -3,6 +3,7 @@ import { afterEach, expect, test } from 'vitest';
 import '@rcarls/rc-button/define';
 import '@rcarls/rc-card/define';
 import '@rcarls/rc-chip/define';
+import '@rcarls/rc-data-table/define';
 import '@rcarls/rc-adaptive-menu/define';
 import '@rcarls/rc-dialog/define';
 import '@rcarls/rc-fab/define';
@@ -50,6 +51,7 @@ const OWNED = `
   <rc-toolbar aria-label="Format"><button type="button">Toolbar button</button></rc-toolbar>
   <rc-chip variant="filter"><label><input type="checkbox">Chip</label></rc-chip>
   <rc-menu><div><button role="menuitem" type="button">Nested menu item</button></div></rc-menu>
+  <rc-data-table><table><thead><tr><th scope="col" data-rc-sort-key="name"><button type="button">Sort header</button></th></tr></thead></table></rc-data-table>
 `;
 
 let nativeSheet: HTMLStyleElement | undefined;
@@ -218,8 +220,8 @@ test('data-rc-native="off" opts a subtree out', async () => {
 
 test('native styles preserve an overflowed adaptive-menu row after its marker is assigned', async () => {
   const markup = `<rc-adaptive-menu max-shown="1" style="--rc-adaptive-menu-item-gap: 17px">
-    <button type="button" id="promoted" data-priority="10">Promoted action</button>
-    <button type="button" id="overflowed" data-priority="1">Overflow action</button>
+    <button type="button" id="promoted" data-rc-action-priority="10">Promoted action</button>
+    <button type="button" id="overflowed" data-rc-action-priority="1">Overflow action</button>
   </rc-adaptive-menu>`;
   const unstyled = themed(markup);
 
@@ -278,7 +280,7 @@ test('native styles preserve FAB-menu triggers and grouped field controls', asyn
 
 test('native menu protection preserves authored active and current states', async () => {
   const markup = `<rc-menu style="--rc-menu-item-gap: 13px">
-    <button id="active" type="button" role="menuitem" data-active>Active</button>
+    <button id="active" type="button" role="menuitem" data-rc-active>Active</button>
     <button id="current" type="button" role="menuitem" aria-current="true">Current</button>
   </rc-menu>`;
   const unstyled = themed(markup);
@@ -327,8 +329,8 @@ test('a themed shadow root gets native styles and keeps the RC boundary', async 
     <button type="button" id="shadow-plain">Plain</button>
     <rc-menu><button role="menuitem" type="button" id="shadow-owned">Owned</button></rc-menu>
     <rc-adaptive-menu max-shown="1">
-      <button data-priority="10" type="button">Promoted</button>
-      <button data-priority="1" type="button" id="shadow-overflowed">Overflow</button>
+      <button data-rc-action-priority="10" type="button">Promoted</button>
+      <button data-rc-action-priority="1" type="button" id="shadow-overflowed">Overflow</button>
     </rc-adaptive-menu>
   `;
 

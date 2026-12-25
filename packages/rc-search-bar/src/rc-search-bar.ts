@@ -4,10 +4,14 @@ import { classMap } from 'lit/directives/class-map.js';
 
 import {
   cssText,
-  keyInteraction,
+  defineLightDomBaseStyles,
+  HydrationController,
   MessagesController,
   NativeChildController,
   warnMissingDirectChild,
+  includeDefaults,
+  MorphRecoveryController,
+  rcToken,
 } from '@rcarls/rc-common';
 
 import searchBarStyles from './rc-search-bar.styles.js';
@@ -36,6 +40,12 @@ const LIGHT_DOM_CSS = cssText`
     box-shadow: none;
   }
 
+  /* :host(:has()) is not supported in Chromium or Firefox, so the light DOM draws the ring. */
+  rc-search-bar:has(:focus-visible)::part(root) {
+    outline: ${rcToken('--rc-focus-ring')};
+    outline-offset: ${rcToken('--rc-focus-ring-offset')};
+  }
+
   rc-search-bar:not([allow-native-clear])
     > input[type='search']::-webkit-search-cancel-button {
     -webkit-appearance: none;
@@ -43,6 +53,8 @@ const LIGHT_DOM_CSS = cssText`
   }
 }
 `;
+
+const ensureLightDomBaseStyles = defineLightDomBaseStyles('rc-search-bar', LIGHT_DOM_CSS);
 
 declare global {
   interface HTMLElementTagNameMap {
@@ -93,7 +105,7 @@ export const DEFAULT_SEARCH_BAR_MESSAGES: Readonly<RCSearchBarMessages> = Object
 });
 
 declare module '@rcarls/rc-common' {
-  interface RcMessageCatalog {
+  interface RCMessageCatalog {
     'rc-search-bar': RCSearchBarMessages;
   }
 }
@@ -122,7 +134,7 @@ declare module '@rcarls/rc-common' {
  * @slot - The required native `<input type="search">`
  * @slot leading - Decorative leading icon; mark it `aria-hidden="true"`
  * @slot trailing - Optional trailing content after the clear button
- * @slot clear-icon - Optional glyph replacing the default clear glyph
+ * @slot clear-icon - Optional icon replacing the default clear icon
  * @slot suggestions - Rich search view suggestions; takes precedence over
  *   datalist-derived suggestions.
  *
@@ -150,11 +162,14 @@ declare module '@rcarls/rc-common' {
  * @cssprop [--rc-search-bar-bg=Field] - Wrapper background
  * @cssprop [--rc-search-bar-color=FieldText] - Wrapper text color
  * @cssprop [--rc-search-bar-icon-color=GrayText] - Leading icon color
- * @cssprop [--rc-search-bar-clear-color=GrayText] - Clear button glyph color
- * @cssprop [--rc-search-bar-radius=var(--rc-control-radius,0.125em)] - Wrapper border radius
- * @cssprop [--rc-search-bar-height=var(--rc-control-block-size,2.5rem)] - Wrapper block size
- * @cssprop [--rc-search-bar-padding-inline=var(--rc-control-padding-inline,0.75rem)] - Wrapper horizontal padding
- * @cssprop [--rc-search-bar-gap=var(--rc-control-gap,0.25em)] - Gap between icon, input, and clear button
+ * @cssprop [--rc-search-bar-icon-size] - Leading slot font size, so `1em` icons size to it (inherits when unset)
+ * @cssprop [--rc-search-bar-clear-color=GrayText] - Clear button icon color
+ * @cssprop {<length>} [--rc-search-bar-clear-icon-size=1.25em] - Clear icon box size. The built-in icon
+ *   fills it, and a slotted `clear-icon` is centered and clipped to it.
+ * @cssprop [--rc-search-bar-radius=var(--rc-control-radius)] - Wrapper border radius
+ * @cssprop [--rc-search-bar-height=var(--rc-control-block-size)] - Wrapper block size
+ * @cssprop [--rc-search-bar-padding-inline=var(--rc-control-padding-inline)] - Wrapper horizontal padding
+ * @cssprop [--rc-search-bar-gap=var(--rc-control-gap)] - Gap between icon, input, and clear button
  * @cssprop [--rc-search-bar-input-font-size] - Input font size (inherits when unset)
  * @cssprop [--rc-search-bar-input-font-family] - Input font family (inherits when unset)
  * @cssprop [--rc-search-bar-input-color] - Input text color (inherits when unset)
@@ -177,6 +192,21 @@ declare module '@rcarls/rc-common' {
  * @csspart suggestion - Datalist-derived suggestion button
  */
 export class RCSearchBar extends LitElement {
+  /** Writes the element's attributes again after a DOM morph removes them. */
+  protected readonly _morphRecovery = new MorphRecoveryController(this, {
+    attributes: ['placeholder'],
+    resync: () => {
+      const $input = this._$inputRef?.deref();
+
+      if ($input) {
+        this._applyPlaceholder($input);
+      }
+    },
+  });
+
+  // Re-syncs slot state after hydrating a server-rendered shadow root.
+  protected readonly _hydration = new HydrationController(this);
+
   static styles = [searchBarStyles];
 
   /** Built-in text overrides; unset keys fall back to registered text, then English. */
@@ -192,29 +222,12 @@ export class RCSearchBar extends LitElement {
     },
   );
 
-  private static readonly _styledRoots = new Set<Document | ShadowRoot>();
-
   private static _ensureBaseStyles(root: Document | ShadowRoot): void {
-    if (RCSearchBar._styledRoots.has(root)) {
-      return;
-    }
-
-    RCSearchBar._styledRoots.add(root);
-
-    const style = document.createElement('style');
-
-    style.setAttribute('data-rc-light-dom-base', 'rc-search-bar');
-    style.textContent = LIGHT_DOM_CSS;
-
-    if (root instanceof Document) {
-      root.head.append(style);
-    } else {
-      root.append(style);
-    }
+    ensureLightDomBaseStyles(root);
   }
 
   /** Presentation mode: docked search bar or expandable search view. */
-  @property({ type: String, reflect: true })
+  @property({ type: String, reflect: true, useDefault: true })
   variant: RCSearchBarVariant = 'bar';
 
   /** Debounce window in ms for `rc-search-bar-input`; `0` dispatches synchronously. */
@@ -346,16 +359,30 @@ export class RCSearchBar extends LitElement {
     );
   }
 
-  private readonly _disabledObserver = new MutationObserver(() => {
-    const $input = this._$input();
+  private _disabledObserverInstance: MutationObserver | undefined;
 
-    if ($input) {
-      this._inputDisabled = $input.disabled;
-      this._syncDataListSuggestions($input);
-    }
-  });
+  // Created on first use, so constructing the element without a DOM (a
+  // server render) cannot throw.
+  private get _disabledObserver(): MutationObserver {
+    return (this._disabledObserverInstance ??= new MutationObserver(() => {
+      const $input = this._$input();
 
-  private readonly _dataListObserver = new MutationObserver(() => this._syncDataListSuggestions());
+      if ($input) {
+        this._inputDisabled = $input.disabled;
+        this._syncDataListSuggestions($input);
+      }
+    }));
+  }
+
+  private _dataListObserverInstance: MutationObserver | undefined;
+
+  // Created on first use, so constructing the element without a DOM (a
+  // server render) cannot throw.
+  private get _dataListObserver(): MutationObserver {
+    return (this._dataListObserverInstance ??= new MutationObserver(() =>
+      this._syncDataListSuggestions(),
+    ));
+  }
 
   private readonly _inputController = new NativeChildController<HTMLInputElement>(this, {
     selector: ':scope > input[type="search"]',
@@ -480,6 +507,10 @@ export class RCSearchBar extends LitElement {
 
     this._disabledObserver.disconnect();
     this._dataListObserver.disconnect();
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    includeDefaults(this, changed);
   }
 
   protected override updated(changed: PropertyValues<this>): void {
@@ -764,17 +795,15 @@ export class RCSearchBar extends LitElement {
   }
 
   protected override render() {
+    // The server cannot see the native input, so hydrate as if it were absent first.
+    const hasInput = this._hasInput && !this._hydration.serverView;
+
     return html`
-      <div
-        id="root"
-        part="root"
-        class=${classMap({ empty: !this._hasInput })}
-        ${keyInteraction({ attributeTarget: this })}
-      >
+      <div id="root" part="root" class=${classMap({ empty: !hasInput })}>
         <span
           id="leading"
           part="leading"
-          class=${classMap({ empty: !this._hasLeading || !this._hasInput })}
+          class=${classMap({ empty: !this._hasLeading || !hasInput })}
         >
           <slot name="leading" @slotchange=${this._onLeadingSlotChange}></slot>
         </span>
@@ -786,12 +815,21 @@ export class RCSearchBar extends LitElement {
           part="clear"
           type="button"
           aria-label=${this._messages.value.clear}
-          ?hidden=${!this._hasInput}
-          ?inert=${this._hasInput && !this._hasValue && !(this.showClearOnFocus && this._focused)}
+          ?hidden=${!hasInput}
+          ?inert=${hasInput && !this._hasValue && !(this.showClearOnFocus && this._focused)}
           ?disabled=${this._inputDisabled}
           @click=${this._handleClear}
         >
-          <slot name="clear-icon"><span aria-hidden="true">&#10005;</span></slot>
+          <span id="clear-icon" aria-hidden="true">
+            <slot name="clear-icon">
+              <svg viewBox="0 0 24 24" focusable="false">
+                <path
+                  fill="currentColor"
+                  d="M6.4 5 5 6.4l5.6 5.6L5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6Z"
+                />
+              </svg>
+            </slot>
+          </span>
         </button>
 
         <span id="trailing" part="trailing" class=${classMap({ empty: !this._hasTrailing })}>

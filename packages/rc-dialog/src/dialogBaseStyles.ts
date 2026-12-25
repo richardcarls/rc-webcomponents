@@ -1,4 +1,4 @@
-import { cssText } from '@rcarls/rc-common';
+import { cssText, defineLightDomBaseStyles, rcToken } from '@rcarls/rc-common';
 
 /**
  * Light-DOM base styles for the dialog surface.
@@ -14,6 +14,15 @@ import { cssText } from '@rcarls/rc-common';
  */
 export const DIALOG_BASE_CSS = cssText`
 @layer rc-base {
+  /*
+   * The host renders nothing of its own: a closed dialog has no box and an
+   * open modal one sits in the top layer. Without a box, the host takes no
+   * flex or grid slot, so a dialog placed beside its trigger adds no gap.
+   */
+  rc-dialog {
+    display: contents;
+  }
+
   rc-dialog > dialog {
     box-sizing: border-box;
     inline-size: var(--rc-dialog-inline-size, fit-content);
@@ -41,6 +50,16 @@ export const DIALOG_BASE_CSS = cssText`
 
   rc-dialog > dialog::backdrop {
     background: var(--rc-dialog-scrim, color-mix(in srgb, CanvasText 32%, transparent));
+  }
+
+  /*
+   * A non-modal closed-by="none" dialog opens without the native open state
+   * (see the closedBy property), so it shows here instead of through
+   * [open]. The consumer's own display for the dialog still wins.
+   */
+  rc-dialog:state(detached) > dialog:not([open]) {
+    display: block;
+    opacity: 1;
   }
 
   /*
@@ -74,19 +93,19 @@ export const DIALOG_BASE_CSS = cssText`
     rc-dialog > dialog[open] {
       opacity: 1;
       transition:
-        opacity var(--rc-motion-effects-duration-default, 200ms)
-          var(--rc-motion-effects-easing-enter, ease-out),
-        overlay var(--rc-motion-effects-duration-default, 200ms) allow-discrete,
-        display var(--rc-motion-effects-duration-default, 200ms) allow-discrete;
+        opacity ${rcToken('--rc-motion-effects-duration-default')}
+          ${rcToken('--rc-motion-effects-easing-enter')},
+        overlay ${rcToken('--rc-motion-effects-duration-default')} allow-discrete,
+        display ${rcToken('--rc-motion-effects-duration-default')} allow-discrete;
     }
 
     rc-dialog > dialog:not([open]) {
       opacity: 0;
       transition:
-        opacity var(--rc-motion-effects-duration-default, 200ms)
-          var(--rc-motion-effects-easing-exit, ease-in),
-        overlay var(--rc-motion-effects-duration-default, 200ms) allow-discrete,
-        display var(--rc-motion-effects-duration-default, 200ms) allow-discrete;
+        opacity ${rcToken('--rc-motion-effects-duration-default')}
+          ${rcToken('--rc-motion-effects-easing-exit')},
+        overlay ${rcToken('--rc-motion-effects-duration-default')} allow-discrete,
+        display ${rcToken('--rc-motion-effects-duration-default')} allow-discrete;
     }
 
     @starting-style {
@@ -98,14 +117,14 @@ export const DIALOG_BASE_CSS = cssText`
     /* The scrim fades in step with the surface, not instantly. */
     rc-dialog > dialog[open]::backdrop {
       opacity: 1;
-      transition: opacity var(--rc-motion-effects-duration-default, 200ms)
-        var(--rc-motion-effects-easing-enter, ease-out);
+      transition: opacity ${rcToken('--rc-motion-effects-duration-default')}
+        ${rcToken('--rc-motion-effects-easing-enter')};
     }
 
     rc-dialog > dialog:not([open])::backdrop {
       opacity: 0;
-      transition: opacity var(--rc-motion-effects-duration-default, 200ms)
-        var(--rc-motion-effects-easing-exit, ease-in);
+      transition: opacity ${rcToken('--rc-motion-effects-duration-default')}
+        ${rcToken('--rc-motion-effects-easing-exit')};
     }
 
     @starting-style {
@@ -185,27 +204,21 @@ export const DIALOG_BASE_CSS = cssText`
     resize: none;
     transform: none;
   }
+
+  @supports not (height: 100dvh) {
+    /* No logical viewport units either: assume horizontal writing. */
+    rc-dialog > dialog {
+      max-block-size: var(--rc-dialog-max-block-size, calc(100vh - 2rem));
+    }
+
+    rc-dialog[variant='side'] > dialog {
+      block-size: 100vh;
+      max-block-size: none;
+    }
+  }
 }
 `;
 
-const styledRoots = new WeakSet<Document | ShadowRoot>();
-
 /** Installs the dialog surface styles once per containing root. */
-export function ensureDialogBaseStyles(root: Document | ShadowRoot): void {
-  if (styledRoots.has(root)) {
-    return;
-  }
-
-  styledRoots.add(root);
-
-  const $style = (root instanceof Document ? root : root.ownerDocument).createElement('style');
-
-  $style.setAttribute('data-rc-light-dom-base', 'rc-dialog');
-  $style.textContent = DIALOG_BASE_CSS;
-
-  if (root instanceof Document) {
-    root.head.append($style);
-  } else {
-    root.append($style);
-  }
-}
+export const ensureDialogBaseStyles: (root: Document | ShadowRoot) => void =
+  defineLightDomBaseStyles('rc-dialog', DIALOG_BASE_CSS);

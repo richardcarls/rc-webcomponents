@@ -7,7 +7,13 @@ import { fromMarkdown } from 'mdast-util-from-markdown';
 import { gfmStrikethroughFromMarkdown } from 'mdast-util-gfm-strikethrough';
 import { visit } from 'unist-util-visit';
 
-import { MessagesController, cssZoom, isPhysicalReversed, resolveFlow } from '@rcarls/rc-common';
+import {
+  MessagesController,
+  cssZoom,
+  isPhysicalReversed,
+  nativeLabelText,
+  resolveFlow,
+} from '@rcarls/rc-common';
 import type { RCTextarea, RCTextareaPluginAPI, DecorationInput } from '@rcarls/rc-textarea';
 import type {
   ActiveFormats,
@@ -23,9 +29,7 @@ import { rmeStyles } from './rc-markdown-editor.styles.js';
 // Syntax-highlight stylesheet for the source editor, injected into rc-textarea's
 // shadow via adoptStyleSheet. CSS custom properties inherit through the shadow
 // boundary so consumers can override individual colors.
-const _sourceHighlightSheet = new CSSStyleSheet();
-
-_sourceHighlightSheet.replaceSync(`
+const SOURCE_HIGHLIGHT_CSS = `
   .rme-heading-h1,
   .rme-heading-h2,
   .rme-heading-h3,
@@ -61,7 +65,24 @@ _sourceHighlightSheet.replaceSync(`
   .rme-underline {
     text-decoration: underline;
   }
-`);
+`;
+
+let sourceHighlightSheetInstance: CSSStyleSheet | undefined;
+
+// Built on first use and shared by every instance. Constructing it lazily keeps
+// the module importable where `CSSStyleSheet` does not exist (a server render).
+function sourceHighlightSheet(): CSSStyleSheet | string {
+  if (typeof CSSStyleSheet !== 'function' || !CSSStyleSheet.prototype.replaceSync) {
+    return SOURCE_HIGHLIGHT_CSS;
+  }
+
+  if (!sourceHighlightSheetInstance) {
+    sourceHighlightSheetInstance = new CSSStyleSheet();
+    sourceHighlightSheetInstance.replaceSync(SOURCE_HIGHLIGHT_CSS);
+  }
+
+  return sourceHighlightSheetInstance;
+}
 
 // preserves <u> underline passthrough; renders ~~text~~ as <del>
 const MICROMARK_OPTIONS = {
@@ -227,7 +248,7 @@ export const DEFAULT_MARKDOWN_EDITOR_MESSAGES: Readonly<RCMarkdownEditorMessages
 });
 
 declare module '@rcarls/rc-common' {
-  interface RcMessageCatalog {
+  interface RCMessageCatalog {
     'rc-markdown-editor': RCMarkdownEditorMessages;
   }
 }
@@ -268,7 +289,7 @@ declare module '@rcarls/rc-common' {
  * @csspart toolbar - The `<rc-editor-toolbar>` element.
  * @csspart rich-view - The contenteditable rich-text view.
  *
- * @attr toolbar - Show the formatting toolbar.
+ * @attr hide-toolbar - Hides the formatting toolbar.
  * @attr source-mode - Controlled: show the markdown source editor.
  * @attr default-source-mode - Uncontrolled initial source-mode state.
  * @attr read-only - Make the editor read-only.
@@ -322,7 +343,7 @@ declare module '@rcarls/rc-common' {
  * @cssprop [--rc-markdown-editor-src-list-color=light-dark(#7a5c0a, #d4ac48)] - Source-mode list marker token color
  * @cssprop [--rc-markdown-editor-src-dim-color=GrayText] - Source-mode strikethrough token color
  */
-export class RcMarkdownEditor extends LitElement {
+export class RCMarkdownEditor extends LitElement {
   static override styles = rmeStyles;
 
   /** Built-in text overrides; unset keys fall back to registered text, then English. */
@@ -409,8 +430,8 @@ export class RcMarkdownEditor extends LitElement {
     this.requestUpdate('sourceMode', old);
   }
 
-  /** Show the formatting toolbar. */
-  @property({ type: Boolean, reflect: true }) toolbar = true;
+  /** Hides the formatting toolbar. */
+  @property({ type: Boolean, attribute: 'hide-toolbar', reflect: true }) hideToolbar = false;
 
   /** Make the editor read-only. */
   @property({ type: Boolean, reflect: true, attribute: 'read-only' }) readOnly = false;
@@ -450,11 +471,24 @@ export class RcMarkdownEditor extends LitElement {
   @state()
   protected _linkPopoverHref = '';
 
+  private _$labels: HTMLLabelElement[] = [];
+  private _$formRoot: Node | null = null;
+
   override connectedCallback() {
     super.connectedCallback();
     document.addEventListener('selectionchange', this._onSelectionChange);
     document.addEventListener('click', this._onDocumentClick);
     this.addEventListener('keydown', this._onKeyDown);
+    this.addEventListener('focusout', this._flushRichView);
+    // On the root, to follow the textarea when its form owner changes. Capture
+    // updates the textarea before the form's own handlers read it.
+    this._$formRoot = this.getRootNode();
+    this._$formRoot.addEventListener('submit', this._onFormSubmit, true);
+    this._$formRoot.addEventListener('formdata', this._onFormData, true);
+
+    if (this.hasUpdated) {
+      this._connectLabel();
+    }
   }
 
   override disconnectedCallback() {
@@ -462,8 +496,13 @@ export class RcMarkdownEditor extends LitElement {
     document.removeEventListener('selectionchange', this._onSelectionChange);
     document.removeEventListener('click', this._onDocumentClick);
     this.removeEventListener('keydown', this._onKeyDown);
+    this.removeEventListener('focusout', this._flushRichView);
+    this._$formRoot?.removeEventListener('submit', this._onFormSubmit, true);
+    this._$formRoot?.removeEventListener('formdata', this._onFormData, true);
+    this._$formRoot = null;
     this._$richView?.removeEventListener('click', this._onRichViewClick);
     this._observer?.disconnect();
+    this._disconnectLabels();
 
     if (this._syncTimer !== null) {
       clearTimeout(this._syncTimer);
@@ -549,7 +588,7 @@ export class RcMarkdownEditor extends LitElement {
     return html`
       <slot></slot>
 
-      ${this.toolbar
+      ${!this.hideToolbar
         ? html`<rc-editor-toolbar
             part="toolbar"
             lang=${this.getAttribute('lang') ?? nothing}
@@ -677,6 +716,10 @@ export class RcMarkdownEditor extends LitElement {
       return;
     }
 
+    this._commitRichView();
+  }
+
+  private _commitRichView(): void {
     const md = _turndown.turndown(this._$richView.innerHTML);
 
     if (md === this.value) {
@@ -688,27 +731,69 @@ export class RcMarkdownEditor extends LitElement {
     this._dispatchChange(md);
   }
 
+  /**
+   * Commits a rich edit that is still waiting for its delayed sync, including
+   * one the observer has not reported yet.
+   */
+  private readonly _flushRichView = (): void => {
+    const unreported = this._observer?.takeRecords().length;
+
+    if (this._syncTimer !== null) {
+      clearTimeout(this._syncTimer);
+      this._syncTimer = null;
+    } else if (!unreported) {
+      return;
+    }
+
+    // Only an edit made in the rich view is pending, even when a mode change
+    // has already set `sourceMode`.
+    if (this._renderedMode === 'rich') {
+      this._commitRichView();
+    }
+  };
+
+  private readonly _onFormSubmit = (e: Event): void => {
+    if (e.target === this.querySelector('textarea')?.form) {
+      this._flushRichView();
+    }
+  };
+
+  /**
+   * Covers `form.submit()` and `new FormData(form)`, which fire no `submit`.
+   * The entries were collected before this event, so update ours in place.
+   */
+  private readonly _onFormData = (e: Event): void => {
+    const $textarea = this.querySelector('textarea');
+
+    if (!$textarea || e.target !== $textarea.form) {
+      return;
+    }
+
+    const { formData } = e as FormDataEvent;
+    const { name, value } = $textarea;
+    const entries = formData.getAll(name);
+    const index = entries.indexOf(value);
+
+    this._flushRichView();
+
+    if (index < 0 || $textarea.value === value || $textarea.matches(':disabled')) {
+      return;
+    }
+
+    entries[index] = $textarea.value;
+    formData.delete(name);
+
+    for (const entry of entries) {
+      formData.append(name, entry);
+    }
+  };
+
   protected _switchToSource() {
     if (!this._$richView || !this._$sourceEditor) {
       return;
     }
 
-    // Flush any pending rich-view sync. _syncMarkdownFromRichView() guards on
-    // `this.sourceMode`, which is already `true` by the time updated() calls
-    // this method, so it would bail immediately — inline the flush instead.
-    if (this._syncTimer !== null) {
-      clearTimeout(this._syncTimer);
-      this._syncTimer = null;
-
-      const md = _turndown.turndown(this._$richView.innerHTML);
-
-      if (md !== this.value) {
-        this._value = md;
-        this._syncNativeTextarea();
-        this._dispatchChange(md);
-      }
-    }
-
+    this._flushRichView();
     this._$sourceEditor.value = this.value;
     // Reset undo history so the first Ctrl+Z undoes to the pre-edit state
     // rather than to the end of a previous source-mode session.
@@ -731,7 +816,7 @@ export class RcMarkdownEditor extends LitElement {
     this._$sourceEditor.usePlugin({
       mount: (api: RCTextareaPluginAPI) => {
         this._pluginApi = api;
-        api.adoptStyleSheet(_sourceHighlightSheet);
+        api.adoptStyleSheet(sourceHighlightSheet());
 
         api.onCursorMove((start: number, end: number) => {
           if (!this.sourceMode) {
@@ -1399,30 +1484,46 @@ export class RcMarkdownEditor extends LitElement {
   }
 
   protected _connectLabel() {
+    this._disconnectLabels();
+
     const $textarea = this.querySelector<HTMLTextAreaElement>('textarea');
 
     if (!$textarea) {
       return;
     }
 
-    // Mirror label text to the rich view for accessibility
-    const $label = $textarea.id
-      ? this.querySelector<HTMLLabelElement>(`label[for="${CSS.escape($textarea.id)}"]`)
-      : null;
+    // Name the rich view from every label of the native textarea, wherever the label sits.
+    const label = nativeLabelText($textarea);
 
-    if ($label && this._$richView) {
-      this._$richView.setAttribute('aria-label', $label.textContent?.trim() ?? '');
+    if (label) {
+      this._$richView?.setAttribute('aria-label', label);
+    } else {
+      this._$richView?.removeAttribute('aria-label');
     }
 
-    // Forward label click to the active editor surface
-    $label?.addEventListener('click', () => {
-      if (this.sourceMode) {
-        this._$sourceEditor?.focus();
-      } else {
-        this._$richView?.focus();
-      }
-    });
+    // Forward label clicks to the active editor surface
+    this._$labels = Array.from($textarea.labels ?? []);
+
+    for (const $label of this._$labels) {
+      $label.addEventListener('click', this._onLabelClick);
+    }
   }
+
+  private _disconnectLabels(): void {
+    for (const $label of this._$labels) {
+      $label.removeEventListener('click', this._onLabelClick);
+    }
+
+    this._$labels = [];
+  }
+
+  protected _onLabelClick = () => {
+    if (this.sourceMode) {
+      this._$sourceEditor?.focus();
+    } else {
+      this._$richView?.focus();
+    }
+  };
 
   protected _onRichViewClick = (e: MouseEvent) => {
     if (!e.ctrlKey && !e.metaKey) {

@@ -1,0 +1,7 @@
+@layer rc-theme-material.components {
+  /* Axis and reference labels take label-small, the tooltip body-small. */
+  :where(.rc-theme-material, :host(.rc-theme-material)) rc-bar-chart {
+    --rc-bar-chart-font-size: var(--md-sys-typescale-label-small-size, 0.6875rem);
+    --rc-bar-chart-tooltip-font-size: var(--md-sys-typescale-body-small-size, 0.75rem);
+  }
+}

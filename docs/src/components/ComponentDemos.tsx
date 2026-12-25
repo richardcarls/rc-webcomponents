@@ -4,38 +4,46 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import hljs from 'highlight.js/lib/core';
 import rust from 'highlight.js/lib/languages/rust';
 
-import type { RCVirtualScrollerRef } from '@rcarls/rc-webcomponents/react';
+import type { RCAppBar } from '@rcarls/rc-webcomponents/rc-app-bar';
 import type {
-  RCAppBarRef,
-  RCBottomSheetRef,
+  RCBottomSheet,
   RCBottomSheetSnapDetail,
-  RCButtonRef,
-  RCButtonToggleDetail,
-  RCDialogRef,
-  RCDisclosureRef,
-  RCFieldRef,
-  RCListboxRef,
-  RCMenuActivateDetail,
-  RCMenuRef,
-  RCNavigationRailRef,
+} from '@rcarls/rc-webcomponents/rc-bottom-sheet';
+import type { RCButton, RCButtonToggleDetail } from '@rcarls/rc-webcomponents/rc-button';
+import type { RCDialog } from '@rcarls/rc-webcomponents/rc-dialog';
+import type { RCDisclosure } from '@rcarls/rc-webcomponents/rc-disclosure';
+import type { RCField } from '@rcarls/rc-webcomponents/rc-field';
+import type { RCListbox } from '@rcarls/rc-webcomponents/rc-listbox';
+import type { RCMenu, RCMenuActivateEvent } from '@rcarls/rc-webcomponents/rc-menu';
+import type {
+  RCNavigationRail,
   RCNavigationRailToggleDetail,
-  RCProgressRef,
-  RCRangeSliderRef,
-  RCSearchBarRef,
-  RCSegmentedButtonChangeDetail,
-  RCSliderRef,
+} from '@rcarls/rc-webcomponents/rc-navigation-rail';
+import type { RCProgress } from '@rcarls/rc-webcomponents/rc-progress';
+import type { RCRangeSlider } from '@rcarls/rc-webcomponents/rc-range-slider';
+import type { RCSearchBar } from '@rcarls/rc-webcomponents/rc-search-bar';
+import type { RCSegmentedButtonChangeDetail } from '@rcarls/rc-webcomponents/rc-segmented-button';
+import type { RCSlider } from '@rcarls/rc-webcomponents/rc-slider';
+import type {
+  RCSnackbar,
   RCSnackbarActionDetail,
   RCSnackbarCloseDetail,
-  RCSnackbarRef,
-  RCSwitchChangeDetail,
-  RCTextareaRef,
-  RCTransferListChangeDetail,
-  RCTransferListRef,
-  RCVirtualCanvasRef,
-  RCVirtualCanvasRenderDetail,
-  RCVirtualCanvasPointerDetail,
+} from '@rcarls/rc-webcomponents/rc-snackbar';
+import type { RCSwitchChangeDetail } from '@rcarls/rc-webcomponents/rc-switch';
+import type { RCTextarea } from '@rcarls/rc-webcomponents/rc-textarea';
+import type {
+  RCTransferList,
+  RCTransferListChangeEvent,
+} from '@rcarls/rc-webcomponents/rc-transfer-list';
+import type {
+  RCVirtualCanvas,
+  RCVirtualCanvasPointerInit,
+  RCVirtualCanvasRenderInit,
+} from '@rcarls/rc-webcomponents/rc-virtual-canvas';
+import type {
+  RCVirtualScroller,
   RCVirtualScrollerRangeDetail,
-} from '@rcarls/rc-webcomponents/react';
+} from '@rcarls/rc-webcomponents/rc-virtual-scroller';
 import type { RCTextareaPluginAPI } from '@rcarls/rc-textarea';
 import { FoldingActionController } from '@rcarls/rc-textarea/folding';
 
@@ -90,7 +98,7 @@ function EventLog({
 }
 
 export function BottomSheetDemo() {
-  const [sheetEl, setSheetEl] = useState<RCBottomSheetRef | null>(null);
+  const [sheetEl, setSheetEl] = useState<RCBottomSheet | null>(null);
   const log = useEventLog<RCBottomSheetSnapDetail>(
     sheetEl,
     'rc-bottom-sheet-snap',
@@ -101,7 +109,7 @@ export function BottomSheetDemo() {
   return (
     <DemoFrame>
       <rc-button>
-        <button type="button" onClick={() => sheetEl?.showModal()}>
+        <button type="button" aria-haspopup="dialog" onClick={() => sheetEl?.showModal()}>
           Open filter sheet
         </button>
       </rc-button>
@@ -148,13 +156,13 @@ export function BottomSheetDemo() {
 }
 
 export function ButtonDemo() {
-  const [buttonEl, setButtonEl] = useState<RCButtonRef | null>(null);
+  const [buttonEl, setButtonEl] = useState<RCButton | null>(null);
   const [selected, setSelected] = useState(false);
   const [pending, setPending] = useState(false);
   const [progress, setProgress] = useState(false);
   const [progressValue, setProgressValue] = useState(0);
   const setButtonRef = useCallback(
-    (element: HTMLElement | null) => setButtonEl(element as RCButtonRef | null),
+    (element: HTMLElement | null) => setButtonEl(element as RCButton | null),
     [],
   );
 
@@ -204,22 +212,22 @@ export function ButtonDemo() {
           progress-value={progress ? progressValue : undefined}
         >
           <button type="button">
-            <span data-rc-button-icon className="material-symbols-outlined" aria-hidden="true">
+            <span data-rc-icon className="material-symbols-outlined" aria-hidden="true">
               favorite_border
             </span>
             <span
-              data-rc-button-selected-icon
+              data-rc-icon="selected"
               className="material-symbols-outlined material-symbols-filled"
               aria-hidden="true"
             >
               favorite
             </span>
-            <span data-rc-button-label>Save recipe</span>
+            <span data-rc-label>Save recipe</span>
           </button>
         </rc-button>
         <rc-button icon-only>
           <button type="button" aria-label="Share recipe">
-            <span data-rc-button-icon className="material-symbols-outlined" aria-hidden="true">
+            <span data-rc-icon className="material-symbols-outlined" aria-hidden="true">
               share
             </span>
           </button>
@@ -343,7 +351,8 @@ const SCROLLER_DEMO_CSS = `
   padding-block: 1rem;
 }
 
-.scroller-demo > [data-rc-scroller-span='fullbleed'] {
+.scroller-demo > .fullbleed {
+  grid-column: fullbleed;
   padding-inline: 1rem;
   background: color-mix(in srgb, Highlight 12%, Canvas);
 }
@@ -363,7 +372,7 @@ export function ScrollerDemo() {
         role="region"
         aria-label="Recipe collection"
       >
-        <header data-rc-scroller-span="fullbleed">
+        <header className="fullbleed">
           <strong>Recipes</strong>
         </header>
         {['Apple pie', 'Mushroom risotto', 'Lentil soup', 'Lemon tart', 'Tomato galette'].map(
@@ -413,7 +422,7 @@ const VIRTUAL_SCROLLER_DEMO_CSS = `
 const VIRTUAL_SCROLLER_DEMO_COUNT = 2000;
 
 export function VirtualScrollerDemo() {
-  const [$host, setHost] = useState<RCVirtualScrollerRef | null>(null);
+  const [$host, setHost] = useState<RCVirtualScroller | null>(null);
   const [range, setRange] = useState({ start: 0, end: 0 });
   const [layout, setLayout] = useState('list');
   const [expanded, setExpanded] = useState(false);
@@ -551,7 +560,7 @@ export function ListDemo() {
               </span>
               <span className="list-demo-copy">
                 Apple pie
-                <small data-rc-list-supporting>Updated yesterday</small>
+                <small>Updated yesterday</small>
               </span>
               <span slot="trailing">42 min</span>
             </rc-list-item>
@@ -561,7 +570,7 @@ export function ListDemo() {
               </span>
               <span className="list-demo-copy">
                 Mushroom risotto with roasted garlic
-                <small data-rc-list-supporting>Updated Friday</small>
+                <small>Updated Friday</small>
               </span>
               <span slot="trailing">35 min</span>
             </rc-list-item>
@@ -666,11 +675,11 @@ export function CardDemo() {
                   );
                 }}
               >
-                <span data-rc-button-icon className="material-symbols-outlined" aria-hidden="true">
+                <span data-rc-icon className="material-symbols-outlined" aria-hidden="true">
                   favorite_border
                 </span>
                 <span
-                  data-rc-button-selected-icon
+                  data-rc-icon="selected"
                   className="material-symbols-outlined material-symbols-filled"
                   aria-hidden="true"
                 >
@@ -768,6 +777,72 @@ export function CarouselDemo() {
       <p className="carousel-demo-status" aria-live="polite">
         {status}
       </p>
+    </DemoFrame>
+  );
+}
+
+const PAGE_TURNER_DEMO_CSS = `
+.page-turner-demo {
+  inline-size: 100%;
+  max-inline-size: 24rem;
+  block-size: 14rem;
+  margin-inline: auto;
+}
+
+.page-turner-demo-page {
+  display: grid;
+  align-content: center;
+  gap: 0.75rem;
+  block-size: 100%;
+  box-sizing: border-box;
+  padding: 1.5rem 3.5rem;
+  font: 1rem/1.4 sans-serif;
+}
+
+.page-turner-demo-page h3 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.page-turner-demo-page p {
+  margin: 0;
+}
+`;
+
+const PAGE_TURNER_DEMO_STEPS = [
+  'Heat the oven to 350°F and butter a loaf pan.',
+  'Mash the bananas, then stir in the melted butter.',
+  'Fold in the flour, sugar, and baking soda until just combined.',
+  'Bake for 55 minutes, until a skewer comes out clean.',
+];
+
+export function PageTurnerDemo() {
+  const [status, setStatus] = useState('Step 1 of 4.');
+
+  return (
+    <DemoFrame defaultTheme="material">
+      <style>{PAGE_TURNER_DEMO_CSS}</style>
+      <rc-page-turner
+        className="page-turner-demo"
+        navigation
+        aria-label="Banana bread steps"
+        onrc-page-turner-change={(event: CustomEvent<{ index: number; trigger: string }>) => {
+          setStatus(`Step ${event.detail.index + 1} of ${PAGE_TURNER_DEMO_STEPS.length}.`);
+        }}
+      >
+        {PAGE_TURNER_DEMO_STEPS.map((step, index) => (
+          <rc-page-turner-page key={step}>
+            <div className="page-turner-demo-page">
+              <h3>Step {index + 1}</h3>
+              <p>{step}</p>
+              <label>
+                <input type="checkbox" /> Done
+              </label>
+            </div>
+          </rc-page-turner-page>
+        ))}
+      </rc-page-turner>
+      <p aria-hidden="true">{status}</p>
     </DemoFrame>
   );
 }
@@ -873,7 +948,7 @@ export function ChipGroupDemo() {
 
 export function FabMenuDemo() {
   const [menuEl, setMenuEl] = useState<HTMLElement | null>(null);
-  const log = useEventLog<RCMenuActivateDetail>(
+  const log = useEventLog<RCMenuActivateEvent>(
     menuEl,
     'rc-menu-activate',
     ({ value }) => `rc-menu-activate -> ${value}`,
@@ -933,11 +1008,7 @@ export function NavigationBarDemo() {
                 setActive(href);
               }}
             >
-              <span
-                data-rc-navigation-icon
-                className="material-symbols-outlined"
-                aria-hidden="true"
-              >
+              <span data-rc-icon className="material-symbols-outlined" aria-hidden="true">
                 {icon}
               </span>
               <span>{label}</span>
@@ -953,7 +1024,7 @@ export function NavigationBarDemo() {
 }
 
 export function NavigationRailDemo() {
-  const [railEl, setRailEl] = useState<RCNavigationRailRef | null>(null);
+  const [railEl, setRailEl] = useState<RCNavigationRail | null>(null);
   const [active, setActive] = useState('#library');
   const [expanded, setExpanded] = useState(false);
   const log = useEventLog<RCNavigationRailToggleDetail>(
@@ -982,17 +1053,11 @@ export function NavigationRailDemo() {
         <rc-navigation-rail ref={setRailEl} expanded={expanded} style={{ minBlockSize: '22rem' }}>
           <rc-button slot="toggle" icon-only>
             <button type="button" aria-label="Toggle navigation">
-              <span
-                data-rc-button-icon
-                data-rc-navigation-expand-icon
-                className="material-symbols-outlined"
-                aria-hidden="true"
-              >
+              <span data-rc-icon className="material-symbols-outlined" aria-hidden="true">
                 menu
               </span>
               <span
-                data-rc-button-selected-icon
-                data-rc-navigation-collapse-icon
+                data-rc-icon="selected"
                 className="material-symbols-outlined"
                 aria-hidden="true"
               >
@@ -1011,11 +1076,7 @@ export function NavigationRailDemo() {
               }}
             >
               <span data-rc-navigation-indicator>
-                <span
-                  data-rc-navigation-icon
-                  className="material-symbols-outlined"
-                  aria-hidden="true"
-                >
+                <span data-rc-icon className="material-symbols-outlined" aria-hidden="true">
                   {icon}
                 </span>
                 <span>{label}</span>
@@ -1049,7 +1110,7 @@ export function AdaptiveNavigationDemo() {
   const renderLinks = (forRail: boolean) =>
     navigationDestinations.map(({ href, label, icon }) => {
       const iconElement = (
-        <span data-rc-navigation-icon className="material-symbols-outlined" aria-hidden="true">
+        <span data-rc-icon className="material-symbols-outlined" aria-hidden="true">
           {icon}
         </span>
       );
@@ -1102,11 +1163,7 @@ export function AdaptiveNavigationDemo() {
                 style={{ '--rc-fab-position': 'static' } as CSSProperties}
               >
                 <button type="button" aria-label="New note">
-                  <span
-                    data-rc-button-icon
-                    className="material-symbols-outlined"
-                    aria-hidden="true"
-                  >
+                  <span data-rc-icon className="material-symbols-outlined" aria-hidden="true">
                     add
                   </span>
                 </button>
@@ -1148,7 +1205,7 @@ export function AdaptiveNavigationDemo() {
               }
             >
               <button type="button" aria-label="New note">
-                <span data-rc-button-icon className="material-symbols-outlined" aria-hidden="true">
+                <span data-rc-icon className="material-symbols-outlined" aria-hidden="true">
                   add
                 </span>
               </button>
@@ -1213,7 +1270,7 @@ export function SegmentedButtonDemo() {
 }
 
 export function SnackbarDemo() {
-  const [snackbarEl, setSnackbarEl] = useState<RCSnackbarRef | null>(null);
+  const [snackbarEl, setSnackbarEl] = useState<RCSnackbar | null>(null);
   const actionLog = useEventLog<RCSnackbarActionDetail>(
     snackbarEl,
     'rc-snackbar-action',
@@ -1327,7 +1384,7 @@ export function SwitchDemo() {
 }
 
 export function AppBarDemo() {
-  const [barEl, setBarEl] = useState<RCAppBarRef | null>(null);
+  const [barEl, setBarEl] = useState<RCAppBar | null>(null);
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -1490,8 +1547,8 @@ export function ComboboxDemo() {
 }
 
 export function DialogDemo() {
-  const [dialogEl, setDialogEl] = useState<RCDialogRef | null>(null);
-  const [confirmEl, setConfirmEl] = useState<RCDialogRef | null>(null);
+  const [dialogEl, setDialogEl] = useState<RCDialog | null>(null);
+  const [confirmEl, setConfirmEl] = useState<RCDialog | null>(null);
   const log = useEventLog<{ returnValue: string }>(
     dialogEl,
     'rc-dialog-close',
@@ -1507,18 +1564,18 @@ export function DialogDemo() {
     <DemoFrame defaultTheme="substrate">
       <p style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', margin: 0 }}>
         <rc-button>
-          <button type="button" onClick={() => dialogEl?.showModal()}>
+          <button type="button" aria-haspopup="dialog" onClick={() => dialogEl?.showModal()}>
             Open draggable dialog
           </button>
         </rc-button>
         <rc-button>
-          <button type="button" onClick={() => confirmEl?.showModal()}>
+          <button type="button" aria-haspopup="dialog" onClick={() => confirmEl?.showModal()}>
             Open confirm dialog
           </button>
         </rc-button>
       </p>
       <rc-dialog
-        ref={(el) => setDialogEl(el as RCDialogRef | null)}
+        ref={(el) => setDialogEl(el as RCDialog | null)}
         movable
         move-handle="[data-titlebar]"
         resize="both"
@@ -1530,7 +1587,7 @@ export function DialogDemo() {
             </strong>
             <rc-button icon-only>
               <button type="button" aria-label="Close" onClick={() => dialogEl?.close('dismiss')}>
-                <span data-rc-button-icon className="material-symbols-outlined" aria-hidden="true">
+                <span data-rc-icon className="material-symbols-outlined" aria-hidden="true">
                   close
                 </span>
               </button>
@@ -1546,7 +1603,7 @@ export function DialogDemo() {
           </div>
         </dialog>
       </rc-dialog>
-      <rc-dialog ref={(el) => setConfirmEl(el as RCDialogRef | null)}>
+      <rc-dialog ref={(el) => setConfirmEl(el as RCDialog | null)}>
         <dialog aria-label="Confirm delete" style={{ maxInlineSize: '24rem' }}>
           <p style={{ marginBlockStart: 0 }}>
             This will permanently delete the document. Continue?
@@ -1571,7 +1628,7 @@ export function DialogDemo() {
 }
 
 export function DisclosureDemo() {
-  const disclosureRef = useRef<RCDisclosureRef>(null);
+  const disclosureRef = useRef<RCDisclosure>(null);
 
   return (
     <DemoFrame>
@@ -1684,8 +1741,8 @@ export function FabDemo() {
 }
 
 export function ListboxDemo() {
-  const [listboxEl, setListboxEl] = useState<RCListboxRef | null>(null);
-  const seedListbox = useCallback((listbox: RCListboxRef | null) => {
+  const [listboxEl, setListboxEl] = useState<RCListbox | null>(null);
+  const seedListbox = useCallback((listbox: RCListbox | null) => {
     setListboxEl(listbox);
 
     if (!listbox) {
@@ -1813,7 +1870,7 @@ export function MarkdownEditorDemo() {
 
 export function MenuDemo() {
   const [menuEl, setMenuEl] = useState<HTMLElement | null>(null);
-  const setMenuRef = useCallback((element: RCMenuRef | null) => {
+  const setMenuRef = useCallback((element: RCMenu | null) => {
     setMenuEl(element as HTMLElement | null);
   }, []);
   const log = useEventLog<{ value?: string }>(
@@ -1866,7 +1923,7 @@ export function MenuButtonDemo() {
         <rc-menu label="Actions">
           <button type="button" value="edit">
             <span>Edit</span>
-            <span data-menu-shortcut>Ctrl+E</span>
+            <kbd>Ctrl+E</kbd>
           </button>
           <button type="button" value="share">
             Share
@@ -1891,7 +1948,7 @@ export function MenuButtonDemo() {
 export function TooltipDemo() {
   return (
     <DemoFrame>
-      <rc-tooltip placement="block-end">
+      <rc-tooltip>
         <button slot="trigger" type="button">
           Hover or focus me
         </button>
@@ -1904,7 +1961,7 @@ export function TooltipDemo() {
 export function PopoverDemo() {
   return (
     <DemoFrame>
-      <rc-popover data-rc-material-rich-tooltip open-on-hover open-on-focus>
+      <rc-popover className="rc-popover--rich" open-on-hover open-on-focus>
         <button
           slot="trigger"
           type="button"
@@ -1953,11 +2010,11 @@ export function MenubarDemo() {
           <rc-menu label="File">
             <button type="button" value="new">
               <span>New</span>
-              <span data-menu-shortcut>Ctrl+N</span>
+              <kbd>Ctrl+N</kbd>
             </button>
             <button type="button" value="open">
               <span>Open</span>
-              <span data-menu-shortcut>Ctrl+O</span>
+              <kbd>Ctrl+O</kbd>
             </button>
             <hr />
             <button type="button" value="close" disabled>
@@ -1972,11 +2029,11 @@ export function MenubarDemo() {
           <rc-menu label="Edit">
             <button type="button" value="undo">
               <span>Undo</span>
-              <span data-menu-shortcut>Ctrl+Z</span>
+              <kbd>Ctrl+Z</kbd>
             </button>
             <button type="button" value="redo">
               <span>Redo</span>
-              <span data-menu-shortcut>Ctrl+Y</span>
+              <kbd>Ctrl+Y</kbd>
             </button>
           </rc-menu>
         </rc-menu-button>
@@ -1997,7 +2054,7 @@ export function MenubarDemo() {
               Compact layout
             </button>
             <div role="group" aria-label="Sort order">
-              <div data-group-label>Sort order</div>
+              <div data-rc-label>Sort order</div>
               <button type="button" role="menuitemradio" aria-checked="true" value="sort-recent">
                 Recent
               </button>
@@ -2014,7 +2071,7 @@ export function MenubarDemo() {
 }
 
 export function RangeSliderDemo() {
-  const [sliderEl, setSliderEl] = useState<RCRangeSliderRef | null>(null);
+  const [sliderEl, setSliderEl] = useState<RCRangeSlider | null>(null);
   const log = useEventLog<{ value: [number, number] }>(
     sliderEl,
     'rc-range-slider-change',
@@ -2033,7 +2090,7 @@ export function RangeSliderDemo() {
 }
 
 export function SearchBarDemo() {
-  const [searchEl, setSearchEl] = useState<RCSearchBarRef | null>(null);
+  const [searchEl, setSearchEl] = useState<RCSearchBar | null>(null);
   const [log, setLog] = useState<string[]>([]);
 
   useEffect(() => {
@@ -2096,7 +2153,7 @@ export function SearchBarDemo() {
 }
 
 export function FieldDemo() {
-  const [titleField, setTitleField] = useState<RCFieldRef | null>(null);
+  const [titleField, setTitleField] = useState<RCField | null>(null);
 
   return (
     <DemoFrame>
@@ -2151,25 +2208,188 @@ export function FieldDemo() {
 }
 
 export function SliderDemo() {
-  const [sliderEl, setSliderEl] = useState<RCSliderRef | null>(null);
-  const log = useEventLog<{ value: number }>(
-    sliderEl,
-    'rc-slider-change',
-    ({ value }) => `rc-slider-change -> ${value}`,
+  const sliderRef = useRef<RCSlider>(null);
+  const [output, setOutput] = useState(
+    'Submit or reset to compare the slider value with form data.',
   );
+
+  const report = ($form: HTMLFormElement) => {
+    const data = new FormData($form);
+
+    setOutput(
+      `Slider value: ${sliderRef.current?.value}\nFormData: ${JSON.stringify(Array.from(data.entries()))}`,
+    );
+  };
 
   return (
     <DemoFrame>
-      <rc-slider ref={setSliderEl} display="inline-end">
-        <input type="range" min="0" max="100" defaultValue="64" aria-label="Priority" />
-      </rc-slider>
-      <EventLog entries={log} />
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          report(event.currentTarget);
+        }}
+        onReset={(event) => {
+          const $form = event.currentTarget;
+
+          setTimeout(() => report($form), 0);
+        }}
+      >
+        <label htmlFor="slider-demo-priority">Priority</label>
+        <rc-slider ref={sliderRef} display="inline-end">
+          <input
+            id="slider-demo-priority"
+            type="range"
+            name="priority"
+            min="0"
+            max="100"
+            defaultValue="64"
+          />
+        </rc-slider>
+        <button type="submit">Show form data</button>
+        <button type="reset">Reset</button>
+      </form>
+      <pre className="demo-form-output" role="status">
+        {output}
+      </pre>
+    </DemoFrame>
+  );
+}
+
+export function MeterDemo() {
+  const [requests, setRequests] = useState(1240);
+  const cap = 2000;
+  const warning = 1000;
+  const critical = 1600;
+  const reading = `${requests.toLocaleString('en')} of ${cap.toLocaleString('en')}`;
+
+  return (
+    <DemoFrame>
+      <label htmlFor="meter-demo-requests">Requests today</label>
+      <rc-meter display="inline-end" value-text={reading}>
+        <meter
+          id="meter-demo-requests"
+          value={requests}
+          max={cap}
+          low={warning}
+          high={critical}
+          optimum={0}
+          aria-valuetext={reading}
+        ></meter>
+        <datalist>
+          <option value={warning} label="Warning"></option>
+          <option value={critical} label="Critical"></option>
+        </datalist>
+      </rc-meter>
+      <p>
+        <label>
+          Simulate requests{' '}
+          <input
+            type="range"
+            min="0"
+            max={cap}
+            step="20"
+            value={requests}
+            onChange={(event) => setRequests(Number(event.currentTarget.value))}
+          />
+        </label>
+      </p>
+      <label htmlFor="meter-demo-disk">Disk health</label>
+      <rc-meter display="inline-end">
+        <meter id="meter-demo-disk" value={0.35} low={0.4} high={0.7} optimum={1}></meter>
+      </rc-meter>
+    </DemoFrame>
+  );
+}
+
+const BAR_CHART_DAYS = [
+  ['Nov 19', 1290, 'Normal'],
+  ['Nov 20', 1120, 'Normal'],
+  ['Nov 21', 980, 'Normal'],
+  ['Nov 22', 1410, 'Normal'],
+  ['Nov 23', null, ''],
+  ['Nov 24', 1735, 'Busy'],
+  ['Nov 25', 365, 'Normal'],
+  ['Nov 26', 436, 'Normal'],
+  ['Nov 27', 1952, 'Busy'],
+  ['Nov 28', 992, 'Normal'],
+  ['Nov 29', 844, 'Normal'],
+  ['Nov 30', 1669, 'Busy'],
+  ['Dec 1', 2165, 'Over limit'],
+] as const;
+
+export function BarChartDemo() {
+  const [today, setToday] = useState(869);
+  const [fixed, setFixed] = useState(false);
+  const status = (value: number) =>
+    value > 2000 ? 'Over limit' : value > 1500 ? 'Busy' : 'Normal';
+
+  return (
+    <DemoFrame>
+      <rc-bar-chart max={fixed ? 5000 : undefined}>
+        <table>
+          <caption>Daily requests, last two weeks</caption>
+          <thead>
+            <tr>
+              <th>Day</th>
+              <th>Requests</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {BAR_CHART_DAYS.map(([day, requests, label]) => (
+              <tr key={day}>
+                <th scope="row">{day}</th>
+                <td>
+                  {requests === null ? null : (
+                    <data value={requests}>{requests.toLocaleString('en')}</data>
+                  )}
+                </td>
+                <td>{label}</td>
+              </tr>
+            ))}
+            <tr data-rc-partial="">
+              <th scope="row">Dec 2</th>
+              <td>
+                <data value={today}>{today.toLocaleString('en')}</data>
+              </td>
+              <td>{status(today)}</td>
+            </tr>
+          </tbody>
+        </table>
+        <datalist>
+          <option value="1500" label="Busy"></option>
+          <option value="2000" label="Limit"></option>
+        </datalist>
+      </rc-bar-chart>
+      <p>
+        <label>
+          Today so far{' '}
+          <input
+            type="range"
+            min="0"
+            max="3000"
+            step="25"
+            value={today}
+            onChange={(event) => setToday(Number(event.currentTarget.value))}
+          />
+        </label>
+      </p>
+      <p>
+        <label>
+          <input
+            type="checkbox"
+            checked={fixed}
+            onChange={(event) => setFixed(event.currentTarget.checked)}
+          />{' '}
+          Fix the axis at 5,000 with <code>max</code>
+        </label>
+      </p>
     </DemoFrame>
   );
 }
 
 export function ProgressDemo() {
-  const [progressEl, setProgressEl] = useState<RCProgressRef | null>(null);
+  const [progressEl, setProgressEl] = useState<RCProgress | null>(null);
   const log = useEventLog<Record<string, never>>(
     progressEl,
     'rc-progress-complete',
@@ -2229,7 +2449,7 @@ export function TextareaDemo() {
 }
 
 export function TextareaDisclosureDemo() {
-  const [editor, setEditor] = useState<RCTextareaRef | null>(null);
+  const [editor, setEditor] = useState<RCTextarea | null>(null);
 
   useEffect(() => {
     if (!editor) {
@@ -2369,7 +2589,7 @@ const MARKDOWN_SEED =
   '# Shopping list\n\n- **Carrots** — 1 bunch\n- *Ginger* — 2 cm piece\n- Garlic — 4 cloves\n\n> Buy organic where possible.';
 
 export function TextareaMarkdownDemo() {
-  const [editor, setEditor] = useState<RCTextareaRef | null>(null);
+  const [editor, setEditor] = useState<RCTextarea | null>(null);
   const [preview, setPreview] = useState('');
 
   useEffect(() => {
@@ -2467,7 +2687,7 @@ const HLJS_DEMO_CSS = `
 `;
 
 export function TextareaHljsDemo() {
-  const [editor, setEditor] = useState<RCTextareaRef | null>(null);
+  const [editor, setEditor] = useState<RCTextarea | null>(null);
 
   useEffect(() => {
     if (!editor) {
@@ -2520,14 +2740,14 @@ export function ToolbarDemo() {
       <rc-toolbar label="Formatting">
         <rc-button icon-only>
           <button type="button" aria-label="Bold" onClick={() => setClicked('Bold')}>
-            <span data-rc-button-icon className="material-symbols-outlined" aria-hidden="true">
+            <span data-rc-icon className="material-symbols-outlined" aria-hidden="true">
               format_bold
             </span>
           </button>
         </rc-button>
         <rc-button icon-only>
           <button type="button" aria-label="Italic" onClick={() => setClicked('Italic')}>
-            <span data-rc-button-icon className="material-symbols-outlined" aria-hidden="true">
+            <span data-rc-icon className="material-symbols-outlined" aria-hidden="true">
               format_italic
             </span>
           </button>
@@ -2535,7 +2755,7 @@ export function ToolbarDemo() {
         <hr />
         <rc-button icon-only>
           <button type="button" aria-label="Link" onClick={() => setClicked('Link')}>
-            <span data-rc-button-icon className="material-symbols-outlined" aria-hidden="true">
+            <span data-rc-icon className="material-symbols-outlined" aria-hidden="true">
               link
             </span>
           </button>
@@ -2551,12 +2771,12 @@ export function AdaptiveMenuDemo() {
   const [maxShown, setMaxShown] = useState(3);
 
   const action = (label: string, icon: string, priority: number) => (
-    <rc-button icon-only className="rc-icon-button--standard" data-priority={priority}>
+    <rc-button icon-only className="rc-icon-button--standard" data-rc-action-priority={priority}>
       <button type="button" aria-label={label} onClick={() => setClicked(label)}>
-        <span data-rc-menu-leading className="material-symbols-outlined" aria-hidden="true">
+        <span data-rc-icon className="material-symbols-outlined" aria-hidden="true">
           {icon}
         </span>
-        <span data-rc-menu-label>{label}</span>
+        <span data-rc-label>{label}</span>
       </button>
     </rc-button>
   );
@@ -2582,10 +2802,10 @@ export function AdaptiveMenuDemo() {
           {action('Share', 'share', 10)}
           <rc-button className="rc-button--text" slot="overflow">
             <button type="button" onClick={() => setClicked('Delete')}>
-              <span data-rc-menu-leading className="material-symbols-outlined" aria-hidden="true">
+              <span data-rc-icon className="material-symbols-outlined" aria-hidden="true">
                 delete
               </span>
-              <span data-rc-menu-label>Delete</span>
+              <span data-rc-label>Delete</span>
             </button>
           </rc-button>
         </rc-adaptive-menu>
@@ -2596,9 +2816,9 @@ export function AdaptiveMenuDemo() {
 }
 
 export function TransferListDemo() {
-  const [transferEl, setTransferEl] = useState<RCTransferListRef | null>(null);
+  const [transferEl, setTransferEl] = useState<RCTransferList | null>(null);
   const [compact, setCompact] = useState(false);
-  const log = useEventLog<RCTransferListChangeDetail>(
+  const log = useEventLog<RCTransferListChangeEvent>(
     transferEl,
     'rc-transfer-list-change',
     ({ selected }) =>
@@ -2645,13 +2865,13 @@ export function VirtualCanvasDemo() {
       return;
     }
 
-    const vc = vcEl as RCVirtualCanvasRef;
+    const vc = vcEl as RCVirtualCanvas;
 
     vc.contentWidth = VC_CONTENT_W;
     vc.contentHeight = VC_CONTENT_H;
 
     function drawGrid(e: Event) {
-      const { viewRect } = (e as CustomEvent<RCVirtualCanvasRenderDetail>).detail;
+      const { viewRect } = (e as CustomEvent<RCVirtualCanvasRenderInit>).detail;
       const canvas = canvasRef.current;
 
       if (!canvas) {
@@ -2743,7 +2963,7 @@ export function VirtualCanvasDemo() {
     }
 
     function handlePointer(e: Event) {
-      const { type, contentX, contentY } = (e as CustomEvent<RCVirtualCanvasPointerDetail>).detail;
+      const { type, contentX, contentY } = (e as CustomEvent<RCVirtualCanvasPointerInit>).detail;
 
       if (overlayRef.current) {
         overlayRef.current.textContent = `${Math.round(contentX)}, ${Math.round(contentY)}`;

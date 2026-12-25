@@ -1,4 +1,4 @@
-import { LitElement, html } from 'lit';
+import { LitElement, html, type PropertyValues } from 'lit';
 import { property, query } from 'lit/decorators.js';
 
 import {
@@ -11,6 +11,11 @@ import {
   keyNavigation,
   PopoverController,
   renderedOrientation,
+  defineLightDomBaseStyles,
+  includeDefaults,
+  setCustomState,
+  rcToken,
+  optionalInternals,
 } from '@rcarls/rc-common';
 
 import adaptiveMenuStyles from './rc-adaptive-menu.styles.js';
@@ -59,12 +64,12 @@ const LIGHT_DOM_CSS = cssText`
   rc-adaptive-menu > :is(button, a[href])[data-rc-action-overflowed] {
     display: flex;
     align-items: center;
-    gap: var(--rc-adaptive-menu-item-gap, var(--rc-item-gap, 0.5em));
+    gap: var(--rc-adaptive-menu-item-gap, ${rcToken('--rc-item-gap')});
     box-sizing: border-box;
     inline-size: 100%;
     min-block-size: var(--rc-adaptive-menu-item-min-block-size, 2.5em);
-    padding: var(--rc-adaptive-menu-item-padding-block, var(--rc-item-padding-block, 0.3em))
-      var(--rc-adaptive-menu-item-padding-inline, var(--rc-item-padding-inline, 0.75em));
+    padding: var(--rc-adaptive-menu-item-padding-block, ${rcToken('--rc-item-padding-block')})
+      var(--rc-adaptive-menu-item-padding-inline, ${rcToken('--rc-item-padding-inline')});
     border: none;
     border-radius: 0;
     background: transparent;
@@ -87,8 +92,8 @@ const LIGHT_DOM_CSS = cssText`
     --rc-button-icon-size: 100%;
     --rc-button-touch-target-inline-size: 100%;
     --rc-button-touch-target-block-size: var(--rc-adaptive-menu-item-min-block-size, 2.5em);
-    --rc-button-padding-inline: var(--rc-adaptive-menu-item-padding-inline, var(--rc-item-padding-inline, 0.75em));
-    --rc-button-padding-block: var(--rc-adaptive-menu-item-padding-block, var(--rc-item-padding-block, 0.3em));
+    --rc-button-padding-inline: var(--rc-adaptive-menu-item-padding-inline, ${rcToken('--rc-item-padding-inline')});
+    --rc-button-padding-block: var(--rc-adaptive-menu-item-padding-block, ${rcToken('--rc-item-padding-block')});
     --rc-button-radius: 0;
     --rc-button-bg: transparent;
     --rc-button-color: currentColor;
@@ -105,9 +110,9 @@ const LIGHT_DOM_CSS = cssText`
     --rc-menu-button-icon-size: 100%;
     --rc-menu-button-touch-target-inline-size: 100%;
     --rc-menu-button-touch-target-block-size: var(--rc-adaptive-menu-item-min-block-size, 2.5em);
-    --rc-menu-button-trigger-padding-block: var(--rc-adaptive-menu-item-padding-block, var(--rc-item-padding-block, 0.3em));
-    --rc-menu-button-trigger-padding-inline: var(--rc-adaptive-menu-item-padding-inline, var(--rc-item-padding-inline, 0.75em));
-    --rc-menu-button-trigger-gap: var(--rc-adaptive-menu-item-gap, var(--rc-item-gap, 0.5em));
+    --rc-menu-button-trigger-padding-block: var(--rc-adaptive-menu-item-padding-block, ${rcToken('--rc-item-padding-block')});
+    --rc-menu-button-trigger-padding-inline: var(--rc-adaptive-menu-item-padding-inline, ${rcToken('--rc-item-padding-inline')});
+    --rc-menu-button-trigger-gap: var(--rc-adaptive-menu-item-gap, ${rcToken('--rc-item-gap')});
     --rc-menu-button-trigger-radius: 0;
     --rc-menu-button-trigger-border: 0;
     --rc-menu-button-trigger-background: transparent;
@@ -122,39 +127,39 @@ const LIGHT_DOM_CSS = cssText`
     min-inline-size: 100%;
   }
 
-  rc-adaptive-menu [data-rc-menu-leading],
-  rc-adaptive-menu [data-rc-menu-trailing] {
+  rc-adaptive-menu [data-rc-icon],
+  rc-adaptive-menu [data-rc-label] ~ * {
     flex: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
   }
 
-  rc-adaptive-menu > [data-rc-action-overflowed] [data-rc-menu-leading] {
-    font-size: var(--rc-item-icon-size, inherit);
-    line-height: var(--rc-item-icon-size, inherit);
+  rc-adaptive-menu > [data-rc-action-overflowed] [data-rc-icon] {
+    font-size: ${rcToken('--rc-item-icon-size', 'inherit')};
+    line-height: ${rcToken('--rc-item-icon-size', 'inherit')};
   }
 
-  rc-adaptive-menu [data-rc-menu-label] {
+  rc-adaptive-menu [data-rc-label] {
     flex: 1 1 auto;
     min-inline-size: 0;
   }
 
-  rc-adaptive-menu > [data-rc-action-overflowed] [data-rc-menu-label] {
-    font-family: var(--rc-item-font-family, inherit);
-    font-size: var(--rc-item-font-size, inherit);
-    font-weight: var(--rc-item-font-weight, inherit);
-    line-height: var(--rc-item-line-height, inherit);
-    letter-spacing: var(--rc-item-letter-spacing, inherit);
+  rc-adaptive-menu > [data-rc-action-overflowed] [data-rc-label] {
+    font-family: ${rcToken('--rc-item-font-family')};
+    font-size: ${rcToken('--rc-item-font-size')};
+    font-weight: ${rcToken('--rc-item-font-weight', 'inherit')};
+    line-height: ${rcToken('--rc-item-line-height')};
+    letter-spacing: ${rcToken('--rc-item-letter-spacing', 'inherit')};
   }
 
-  rc-adaptive-menu [data-rc-menu-trailing],
-  rc-adaptive-menu [data-rc-menu-shortcut],
-  rc-adaptive-menu [data-menu-shortcut] {
+  rc-adaptive-menu kbd {
     margin-inline-start: auto;
   }
 }
 `;
+
+const ensureLightDomBaseStyles = defineLightDomBaseStyles('rc-adaptive-menu', LIGHT_DOM_CSS);
 
 /** Built-in text of `rc-adaptive-menu`. */
 export interface RCAdaptiveMenuMessages {
@@ -170,7 +175,7 @@ export const DEFAULT_ADAPTIVE_MENU_MESSAGES: Readonly<RCAdaptiveMenuMessages> = 
 });
 
 declare module '@rcarls/rc-common' {
-  interface RcMessageCatalog {
+  interface RCMessageCatalog {
     'rc-adaptive-menu': RCAdaptiveMenuMessages;
   }
 }
@@ -186,15 +191,20 @@ declare module '@rcarls/rc-common' {
  *
  * Direct native buttons and links are supported. `rc-button`, `rc-chip`, and
  * `rc-menu-button` wrappers participate through their direct native trigger.
- * DOM order is the default priority; a numeric `data-priority` promotes larger
+ * An action's `[data-rc-icon]` icon and `[data-rc-label]` text
+ * lay out as an overflow menu item; a theme may show a promoted action with
+ * an icon as icon-only. Author the boolean `data-rc-action-show-label` on an
+ * action to keep its label visible while promoted, such as a pane's primary
+ * action on a wide screen. It has no effect once the action overflows.
+ * DOM order is the default priority; a numeric `data-rc-action-priority` promotes larger
  * values first. Authoring `slot="overflow"` keeps an action overflow-only. A
- * negative `data-priority` has the same effect: the action always overflows,
+ * negative `data-rc-action-priority` has the same effect: the action always overflows,
  * regardless of `max-shown`. The overflow menu itself renders in authored DOM
  * order (native slot distribution, not JS-ordered), so author negative-priority
  * actions after normal-priority ones to have them appear last.
  *
  * This is a purely declarative computation from authored state (`max-shown`,
- * `data-priority`, and authored `slot`) re-evaluated whenever that authored
+ * `data-rc-action-priority`, and authored `slot`) re-evaluated whenever that authored
  * state changes. The component performs no runtime size measurement: it does
  * not observe its own or its children's rendered size, and `max-shown`
  * actions are promoted regardless of whether they visually fit the available
@@ -226,6 +236,8 @@ declare module '@rcarls/rc-common' {
  *   `aria-orientation` and the arrow keys follow the orientation actually rendered, which turns
  *   over in vertical writing modes.
  *
+ * @cssstate overflow - While at least one action is in the overflow menu.
+ *
  * @csspart root - Toolbar container.
  * @csspart overflow-trigger - Button that opens the overflow menu.
  * @csspart popup - Overflow menu popover.
@@ -256,7 +268,8 @@ declare module '@rcarls/rc-common' {
  * @cssprop [--rc-item-line-height=inherit] - Overflow action label line height; shared with menu and listbox items.
  * @cssprop [--rc-item-letter-spacing=inherit] - Overflow action label letter spacing; shared with menu and listbox items.
  * @cssprop [--rc-item-icon-size=inherit] - Overflow action leading icon size; shared with menu items.
- * @cssprop [--rc-adaptive-menu-icon-size=1.5em] - Default overflow icon size.
+ * @cssprop {<length>} [--rc-adaptive-menu-overflow-icon-size=1.5em] - Overflow icon box size. The built-in
+ *   icon fills it, and a slotted `overflow-icon` is centered and clipped to it.
  * @cssprop [--rc-adaptive-menu-popup-min-inline-size=10em] - Overflow popup minimum inline size.
  * @cssprop [--rc-adaptive-menu-popup-max-inline-size=calc(100dvi - 0.5rem)] - Overflow popup viewport-aware inline limit.
  * @cssprop [--rc-adaptive-menu-popup-max-block-size=calc(100dvb - 0.5rem)] - Overflow popup viewport-aware block limit.
@@ -274,6 +287,11 @@ declare module '@rcarls/rc-common' {
 export class RCAdaptiveMenu extends LitElement {
   static override styles = adaptiveMenuStyles;
 
+  private readonly _internals = optionalInternals(this);
+
+  /** Whether at least one action is in the overflow menu; mirrored as `:state(overflow)`. */
+  private _hasOverflow = false;
+
   /** Built-in text overrides; unset keys fall back to registered text, then English. */
   @property({ attribute: false })
   messages: Partial<RCAdaptiveMenuMessages> | undefined;
@@ -286,8 +304,6 @@ export class RCAdaptiveMenu extends LitElement {
       overrides: () => this.messages,
     },
   );
-
-  private static readonly _styledRoots = new WeakSet<Document | ShadowRoot>();
 
   /** Accessible label for the toolbar. Defaults to the `label` message. */
   @property({ type: String })
@@ -343,7 +359,7 @@ export class RCAdaptiveMenu extends LitElement {
   }
 
   /** Toolbar layout and arrow-key navigation axis. */
-  @property({ type: String, reflect: true })
+  @property({ type: String, reflect: true, useDefault: true })
   orientation: 'horizontal' | 'vertical' = 'horizontal';
 
   /** Keeps the exposed aria-orientation on the orientation actually rendered. */
@@ -367,10 +383,13 @@ export class RCAdaptiveMenu extends LitElement {
     placement: 'block-end-end',
     offset: 4,
     shadowHost: () => this,
-    disabled: () => !this.open || !this.hasAttribute('data-overflow'),
+    disabled: () => !this.open || !this._hasOverflow,
   });
 
-  private readonly _popover = new PopoverController(this, { element: () => this._$popup });
+  private readonly _popover = new PopoverController(this, {
+    element: () => this._$popup,
+    onCloseRequest: () => this._requestUserOpen(false, true),
+  });
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -383,7 +402,7 @@ export class RCAdaptiveMenu extends LitElement {
       this._mutationObserver = new MutationObserver(this._onMutation);
 
       this._mutationObserver.observe(this, {
-        attributeFilter: ['aria-disabled', 'data-priority', 'disabled', 'slot'],
+        attributeFilter: ['aria-disabled', 'data-rc-action-priority', 'disabled', 'slot'],
         childList: true,
         subtree: true,
       });
@@ -414,6 +433,10 @@ export class RCAdaptiveMenu extends LitElement {
 
     this._authored.clear();
     super.disconnectedCallback();
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    includeDefaults(this, changed);
   }
 
   protected override firstUpdated(): void {
@@ -461,7 +484,7 @@ export class RCAdaptiveMenu extends LitElement {
 
   /** Opens the overflow popup silently and optionally focuses an edge action. */
   openMenu(focus: 'first' | 'last' | 'none' = 'first'): void {
-    if (!this.hasAttribute('data-overflow')) {
+    if (!this._hasOverflow) {
       return;
     }
 
@@ -475,7 +498,7 @@ export class RCAdaptiveMenu extends LitElement {
 
   /** Toggles the overflow popup silently. */
   toggleMenu(focus: 'first' | 'last' | 'none' = 'first'): void {
-    if (!this.open && !this.hasAttribute('data-overflow')) {
+    if (!this.open && !this._hasOverflow) {
       return;
     }
 
@@ -513,13 +536,15 @@ export class RCAdaptiveMenu extends LitElement {
             })}
             @click=${this._onTriggerClick}
           >
-            <slot name="overflow-icon">
-              <svg id="overflow-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="5" r="2"></circle>
-                <circle cx="12" cy="12" r="2"></circle>
-                <circle cx="12" cy="19" r="2"></circle>
-              </svg>
-            </slot>
+            <span id="overflow-icon-box">
+              <slot name="overflow-icon">
+                <svg id="overflow-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="5" r="2"></circle>
+                  <circle cx="12" cy="12" r="2"></circle>
+                  <circle cx="12" cy="19" r="2"></circle>
+                </svg>
+              </slot>
+            </span>
           </button>
         </span>
       </div>
@@ -541,22 +566,7 @@ export class RCAdaptiveMenu extends LitElement {
   }
 
   private static _ensureBaseStyles(root: Document | ShadowRoot): void {
-    if (RCAdaptiveMenu._styledRoots.has(root)) {
-      return;
-    }
-
-    RCAdaptiveMenu._styledRoots.add(root);
-
-    const $style = (root instanceof Document ? root : root.ownerDocument).createElement('style');
-
-    $style.setAttribute('data-rc-light-dom-base', 'rc-adaptive-menu');
-    $style.textContent = LIGHT_DOM_CSS;
-
-    if (root instanceof Document) {
-      root.head.append($style);
-    } else {
-      root.append($style);
-    }
+    ensureLightDomBaseStyles(root);
   }
 
   private _onSlotChange = (): void => {
@@ -584,9 +594,9 @@ export class RCAdaptiveMenu extends LitElement {
       return;
     }
 
-    // A data-priority change reorders which actions are promoted; other
+    // A data-rc-action-priority change reorders which actions are promoted; other
     // watched attributes (aria-disabled, disabled) don't affect slotting.
-    if (records.some((record) => record.attributeName === 'data-priority')) {
+    if (records.some((record) => record.attributeName === 'data-rc-action-priority')) {
       this._applySlots();
 
       return;
@@ -668,19 +678,19 @@ export class RCAdaptiveMenu extends LitElement {
 
   /**
    * Assigns each authored action to the default (promoted) or overflow slot.
-   * A purely declarative computation from `max-shown`, `data-priority`, and
+   * A purely declarative computation from `max-shown`, `data-rc-action-priority`, and
    * authored `slot` — no size measurement of any kind.
    */
   private _applySlots(): void {
     const entries = this._entriesInDomOrder();
 
     const priorityOf = (action: HTMLElement): number => {
-      const parsedPriority = Number(action.dataset.priority ?? 0);
+      const parsedPriority = Number(action.dataset.rcActionPriority ?? 0);
 
       return Number.isFinite(parsedPriority) ? parsedPriority : 0;
     };
 
-    // A negative data-priority forces overflow, the same as an authored
+    // A negative data-rc-action-priority forces overflow, the same as an authored
     // `slot="overflow"`, regardless of max-shown.
     const isForcedOverflow = ([action, state]: [HTMLElement, AuthoredState]): boolean =>
       state.forcedOverflow || priorityOf(action) < 0;
@@ -706,7 +716,8 @@ export class RCAdaptiveMenu extends LitElement {
       ([, state]) => state.focusTarget === this.ownerDocument.activeElement,
     )?.[0];
 
-    this.toggleAttribute('data-overflow', overflowed.length > 0);
+    this._hasOverflow = overflowed.length > 0;
+    setCustomState(this._internals, 'overflow', this._hasOverflow);
 
     if (focusedAction && overflowed.includes(focusedAction)) {
       this._$trigger.focus();
@@ -760,7 +771,7 @@ export class RCAdaptiveMenu extends LitElement {
       .map(([, state]) => state.focusTarget)
       .filter(($target) => isFocusable($target));
 
-    if (this.hasAttribute('data-overflow')) {
+    if (this._hasOverflow) {
       targets.push(this._$trigger);
     }
 
@@ -850,7 +861,16 @@ export class RCAdaptiveMenu extends LitElement {
   };
 
   private _onDocumentPointerDown = (event: PointerEvent): void => {
-    if (this.open && !event.composedPath().includes(this)) {
+    if (!this.open) {
+      return;
+    }
+
+    // A promoted action is the host's own child, so test against the popup
+    // and its trigger: pressing a promoted action, such as another menu
+    // button, must dismiss the overflow menu like any outside press.
+    const path = event.composedPath();
+
+    if (!path.includes(this._$popup) && !path.includes(this._$trigger)) {
       this._requestUserOpen(false, false);
     }
   };
@@ -947,7 +967,7 @@ export class RCAdaptiveMenu extends LitElement {
       return;
     }
 
-    if (this.open && this.hasAttribute('data-overflow')) {
+    if (this.open && this._hasOverflow) {
       this._popover.sync(true);
       this._$trigger.setAttribute('aria-expanded', 'true');
       this._anchor.update();

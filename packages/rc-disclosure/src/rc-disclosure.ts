@@ -1,3 +1,6 @@
+import { ReactiveElement } from 'lit';
+
+import { randomId } from '@rcarls/rc-common';
 import { ensureDisclosureBaseStyles } from './disclosureBaseStyles.js';
 
 export interface RCDisclosureToggleEvent {
@@ -5,13 +8,16 @@ export interface RCDisclosureToggleEvent {
   open: boolean;
 }
 
-const TOGGLE_EVENT = 'rc-disclosure-toggle';
 const DETAILS_SELECTOR = ':scope > details';
 const SUMMARY_SELECTOR = ':scope > summary';
 
 declare global {
   interface HTMLElementTagNameMap {
     'rc-disclosure': RCDisclosure;
+  }
+
+  interface HTMLElementEventMap {
+    'rc-disclosure-toggle': CustomEvent<RCDisclosureToggleEvent>;
   }
 }
 
@@ -50,7 +56,7 @@ declare global {
  * @cssprop [--rc-disclosure-summary-marker-color=currentColor] - Native disclosure marker color.
  *   A theme that replaces the marker with its own affordance should hide `::marker` itself.
  * @cssprop [--rc-disclosure-summary-hover-background=transparent] - Summary hover background.
- * @cssprop [--rc-disclosure-focus-ring=var(--rc-focus-ring, 2px solid Highlight)] - Summary
+ * @cssprop [--rc-disclosure-focus-ring=var(--rc-focus-ring)] - Summary
  *   focus-visible outline.
  * @cssprop [--rc-disclosure-focus-ring-offset=0] - Summary focus-visible outline offset.
  * @cssprop [--rc-disclosure-content-padding-block=0] - Content block padding.
@@ -62,8 +68,10 @@ declare global {
  *   runs on `::details-content` where that is supported and is skipped entirely where it is not.
  * @cssprop [--rc-disclosure-easing=ease] - Open and close transition easing.
  */
-export class RCDisclosure extends HTMLElement {
-  private _observer = new MutationObserver(() => this._setupDetails());
+export class RCDisclosure extends ReactiveElement {
+  // Created on connect rather than construction, so constructing the element
+  // where `MutationObserver` does not exist (a server render) cannot throw.
+  private _observer: MutationObserver | undefined;
 
   private _$details: HTMLDetailsElement | null = null;
 
@@ -76,8 +84,8 @@ export class RCDisclosure extends HTMLElement {
   private _reflectingOpen = false;
   private _suppressNextToggle = false;
 
-  static get observedAttributes(): string[] {
-    return ['open', 'default-open'];
+  static override get observedAttributes(): string[] {
+    return [...super.observedAttributes, 'open', 'default-open'];
   }
 
   /** Current open state. Host writes are silent; assign `undefined` to release control. */
@@ -111,21 +119,35 @@ export class RCDisclosure extends HTMLElement {
     }
   }
 
-  connectedCallback(): void {
+  /** Renders nothing: the consumer's native `<details>` stays the element's only content. */
+  protected override createRenderRoot(): HTMLElement {
+    return this;
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
     ensureDisclosureBaseStyles(this.getRootNode() as Document | ShadowRoot);
+    this._observer ??= new MutationObserver(() => this._setupDetails());
     this._observer.observe(this, { childList: true });
-    window.addEventListener('hashchange', this._onHashChange);
+    this.ownerDocument.defaultView?.addEventListener('hashchange', this._onHashChange);
     this._setupDetails();
   }
 
-  disconnectedCallback(): void {
-    this._observer.disconnect();
-    window.removeEventListener('hashchange', this._onHashChange);
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._observer?.disconnect();
+    this.ownerDocument.defaultView?.removeEventListener('hashchange', this._onHashChange);
     cancelAnimationFrame(this._scrollFrame);
     this._teardownDetails();
   }
 
-  attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void {
+  override attributeChangedCallback(
+    name: string,
+    oldValue: string | null,
+    newValue: string | null,
+  ): void {
+    super.attributeChangedCallback(name, oldValue, newValue);
+
     if (oldValue === newValue) {
       return;
     }
@@ -166,7 +188,7 @@ export class RCDisclosure extends HTMLElement {
     }
 
     if (!$details.id) {
-      $details.id = crypto.randomUUID();
+      $details.id = randomId();
     }
 
     const $summary = $details.querySelector<HTMLElement>(SUMMARY_SELECTOR);
@@ -234,7 +256,7 @@ export class RCDisclosure extends HTMLElement {
     }
 
     this.dispatchEvent(
-      new CustomEvent<RCDisclosureToggleEvent>(TOGGLE_EVENT, {
+      new CustomEvent<RCDisclosureToggleEvent>('rc-disclosure-toggle', {
         bubbles: true,
         composed: true,
         detail: { open: requestedOpen },
@@ -247,11 +269,19 @@ export class RCDisclosure extends HTMLElement {
   };
 
   private _openForCurrentHash(): void {
-    if (!location.hash) {
+    const hash = this.ownerDocument.defaultView?.location.hash;
+
+    if (!hash) {
       return;
     }
 
-    const targetId = decodeURIComponent(location.hash.slice(1));
+    let targetId = hash.slice(1);
+
+    try {
+      targetId = decodeURIComponent(targetId);
+    } catch {
+      // Treat a malformed escape as literal text, as with an unencoded ID.
+    }
 
     if (!targetId) {
       return;
@@ -271,7 +301,7 @@ export class RCDisclosure extends HTMLElement {
       this._reflectOpen(true);
     } else {
       this.dispatchEvent(
-        new CustomEvent<RCDisclosureToggleEvent>(TOGGLE_EVENT, {
+        new CustomEvent<RCDisclosureToggleEvent>('rc-disclosure-toggle', {
           bubbles: true,
           composed: true,
           detail: { open: true },
@@ -290,7 +320,9 @@ export class RCDisclosure extends HTMLElement {
     cancelAnimationFrame(this._scrollFrame);
 
     this._scrollFrame = requestAnimationFrame(() => {
-      document.getElementById(targetId)?.scrollIntoView();
+      if (this.contains($target)) {
+        $target.scrollIntoView();
+      }
     });
   }
 }

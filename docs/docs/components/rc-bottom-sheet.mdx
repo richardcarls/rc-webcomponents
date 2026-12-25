@@ -1,12 +1,12 @@
 ---
 title: rc-bottom-sheet
+description: 'Modal bottom-sheet wrapper for a native <dialog>.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { BottomSheetDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-bottom-sheet
 
@@ -34,26 +34,7 @@ Modal bottom-sheet wrapper for a native `<dialog>`, built on `rc-dialog`.
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
-
-```sh
-npm install @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
-
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-bottom-sheet/define';
-```
+<Install tag="rc-bottom-sheet" />
 
 ## Usage
 
@@ -61,18 +42,20 @@ Place a `<dialog>` element directly inside `<rc-bottom-sheet>`. The inner
 dialog must have `aria-labelledby` or `aria-label`.
 
 ```html
+<button id="open-filters" type="button" aria-haspopup="dialog">Filters</button>
 <rc-bottom-sheet id="filters" snap-points="40dvh 70dvh 100dvh">
   <dialog aria-label="Filter projects">
-    <button
-      type="button"
-      data-rc-bottom-sheet-handle
-      data-rc-dialog-resize-axis="y"
-      data-rc-dialog-resize-origin="top"
-      aria-label="Resize sheet"
-    ></button>
-    <button value="done" formmethod="dialog">Done</button>
+    <button type="button" data-rc-bottom-sheet-handle aria-label="Resize sheet"></button>
+    <form method="dialog">
+      <button value="done">Done</button>
+    </form>
   </dialog>
 </rc-bottom-sheet>
+
+<script type="module">
+  document.querySelector('#open-filters').onclick = () =>
+    document.querySelector('#filters').showModal();
+</script>
 ```
 
 The element inherits `rc-dialog` methods and events, including `showModal()`,
@@ -82,7 +65,14 @@ top-origin resize, downward swipe-dismiss, and fixed positioning at the
 viewport's bottom edge. Add an optional
 `[data-rc-bottom-sheet-handle]` element inside the dialog for a themed resize
 handle. Use `snap-points` to snap the sheet to declared CSS heights after
-resize gestures. Set `resize="none"` to hold the sheet at its current snap
+resize gestures. Activating the handle without dragging it, with a click, tap,
+Enter, or Space, moves the sheet to the next snap point, continuing in the
+direction it last moved and turning back at the first or last point. A single
+snap point pairs with the sheet's natural height, its content height capped by
+its CSS block-size limits, so a peek can expand to fit; a drag or tap then moves
+between the two. Without snap points, a drag resizes freely and a tap does
+nothing. Read `nextActivationIndex` after `rc-bottom-sheet-snap` to label the
+handle with the direction it moves next, such as "Expand" or "Collapse". Set `resize="none"` to hold the sheet at its current snap
 point; the option is reactive, so restoring `resize="vertical"` re-enables
 dragging.
 
@@ -107,11 +97,12 @@ container, set `--rc-bottom-sheet-position: absolute`, and open it with
 the viewport.
 
 Declare snap points as CSS heights in ascending order. Any length works,
-including `calc()` and `var()`. Each point is resolved inside the sheet when a
-snap applies, so a custom property the page sets or animates, for example from
-a scroll timeline, is read at its current value. Percentages are of the viewport
-height. Slow releases settle at the nearest point. A decisive upward or downward swipe (`500` pixels per second
-by default) settles at the last or first point, respectively. When
+including `calc()`, `var()`, and container query units. Each point is resolved
+inside the sheet when a snap applies, so a custom property the page sets or
+animates, for example from a scroll timeline, is read at its current value.
+Percentages are of the viewport height. Slow releases settle at the nearest
+point. A decisive upward or downward swipe (`500` pixels per second by default)
+settles at the next point beyond the release height in its direction. When
 `swipe-dismiss` is enabled, dragging downward by at least `96` pixels requests
 close before velocity-based snapping applies.
 
@@ -166,7 +157,24 @@ so its 48 pixel target reaches the sheet's top edge.
 `rc-dialog` supplies keyboard resizing for the authored handle, so pointer
 dragging is not the only way to resize the sheet.
 
+A sheet without a handle gets a small grip at its top edge, named “Resize”. It comes last in the
+dialog's tab order and shows only while focused from the keyboard. Screen readers find it too. It
+takes the same keys as a handle, and a tap moves the sheet to its next snap point. Translate its name with [registered text](../guide/localization.mdx) under
+`resize`. Set `resize="none"` for a sheet that shouldn't resize.
+
+| Key (on the handle or grip) | Action                                                                                        |
+| --------------------------- | --------------------------------------------------------------------------------------------- |
+| Enter, Space                | Moves to the next snap point, continuing in the last direction and turning back at an end     |
+| Arrow keys                  | Resize the sheet in steps (from `rc-dialog`); with snap points it settles back to the nearest |
+
+A consumer that steps the sheet itself from the handle's click calls
+`preventDefault()` in a listener on the handle, which the sheet then leaves
+alone.
+
 ## Theming
+
+The `<rc-bottom-sheet>` element is `display: contents`, so it takes no space in
+the element that contains it. Style the inner `<dialog>` instead of the host.
 
 The component docks the dialog to the bottom edge and centers authored
 `[data-rc-bottom-sheet-handle]` handles by default. `rc-theme-material`

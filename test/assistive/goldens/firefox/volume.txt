@@ -1,0 +1,6 @@
+Tab~             80, Volume, Slider
+ArrowRight       90, Volume, Slider
+ArrowRight       100, Volume, Slider
+ArrowRight       100, Volume, Slider
+Home             0, Volume, Slider
+End              100, Volume, Slider

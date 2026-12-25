@@ -3,7 +3,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Aggregate package that re-exports and defines the rc-webcomponents collection.",
   "repository": {
     "type": "git",
@@ -14,9 +14,13 @@
   "license": "MIT",
   "type": "module",
   "files": [
+    "blazor/*.cs",
+    "blazor/*.js",
     "dist",
     "src/solid.d.ts",
     "src/react.d.ts",
+    "src/svelte.d.ts",
+    "src/vue.d.ts",
     "themes"
   ],
   "module": "./dist/rc-webcomponents.js",
@@ -33,19 +37,36 @@
         "default": "./dist/rc-webcomponents-define.js"
       }
     },
+    "./hydrate-support": {
+      "import": {
+        "types": "./dist/types/hydrate-support.d.ts",
+        "default": "./dist/hydrate-support.js"
+      }
+    },
     "./solid": {
       "types": "./src/solid.d.ts"
     },
     "./react": {
       "types": "./src/react.d.ts"
     },
+    "./vue": {
+      "types": "./src/vue.d.ts"
+    },
+    "./svelte": {
+      "types": "./src/svelte.d.ts"
+    },
+    "./blazor/rc-webcomponents.lib.module.js": "./blazor/rc-webcomponents.lib.module.js",
+    "./blazor/RcWebComponents.Events.cs": "./blazor/RcWebComponents.Events.cs",
     "./themes/base.css": "./themes/base.css",
+    "./css-custom-data.json": "./dist/css-custom-data.json",
     "./rc-textarea/folding": {
       "import": {
         "types": "./dist/types/rc-textarea/folding.d.ts",
         "default": "./dist/rc-textarea/folding.js"
       }
     },
+    "./themes/components-base.css": "./themes/components-base.css",
+    "./themes/pre-upgrade.css": "./dist/pre-upgrade.css",
     "./rc-accordion": {
       "import": {
         "types": "./dist/types/rc-accordion/index.d.ts",
@@ -82,6 +103,18 @@
         "default": "./dist/rc-app-bar/define.js"
       }
     },
+    "./rc-bar-chart": {
+      "import": {
+        "types": "./dist/types/rc-bar-chart/index.d.ts",
+        "default": "./dist/rc-bar-chart/index.js"
+      }
+    },
+    "./rc-bar-chart/define": {
+      "import": {
+        "types": "./dist/types/rc-bar-chart/define.d.ts",
+        "default": "./dist/rc-bar-chart/define.js"
+      }
+    },
     "./rc-bottom-sheet": {
       "import": {
         "types": "./dist/types/rc-bottom-sheet/index.d.ts",
@@ -92,6 +125,18 @@
       "import": {
         "types": "./dist/types/rc-bottom-sheet/define.d.ts",
         "default": "./dist/rc-bottom-sheet/define.js"
+      }
+    },
+    "./rc-breadcrumbs": {
+      "import": {
+        "types": "./dist/types/rc-breadcrumbs/index.d.ts",
+        "default": "./dist/rc-breadcrumbs/index.js"
+      }
+    },
+    "./rc-breadcrumbs/define": {
+      "import": {
+        "types": "./dist/types/rc-breadcrumbs/define.d.ts",
+        "default": "./dist/rc-breadcrumbs/define.js"
       }
     },
     "./rc-button": {
@@ -164,6 +209,18 @@
       "import": {
         "types": "./dist/types/rc-combobox/define.d.ts",
         "default": "./dist/rc-combobox/define.js"
+      }
+    },
+    "./rc-data-table": {
+      "import": {
+        "types": "./dist/types/rc-data-table/index.d.ts",
+        "default": "./dist/rc-data-table/index.js"
+      }
+    },
+    "./rc-data-table/define": {
+      "import": {
+        "types": "./dist/types/rc-data-table/define.d.ts",
+        "default": "./dist/rc-data-table/define.js"
       }
     },
     "./rc-dialog": {
@@ -298,6 +355,18 @@
         "default": "./dist/rc-menubar/define.js"
       }
     },
+    "./rc-meter": {
+      "import": {
+        "types": "./dist/types/rc-meter/index.d.ts",
+        "default": "./dist/rc-meter/index.js"
+      }
+    },
+    "./rc-meter/define": {
+      "import": {
+        "types": "./dist/types/rc-meter/define.d.ts",
+        "default": "./dist/rc-meter/define.js"
+      }
+    },
     "./rc-navigation-bar": {
       "import": {
         "types": "./dist/types/rc-navigation-bar/index.d.ts",
@@ -320,6 +389,30 @@
       "import": {
         "types": "./dist/types/rc-navigation-rail/define.d.ts",
         "default": "./dist/rc-navigation-rail/define.js"
+      }
+    },
+    "./rc-page-turner": {
+      "import": {
+        "types": "./dist/types/rc-page-turner/index.d.ts",
+        "default": "./dist/rc-page-turner/index.js"
+      }
+    },
+    "./rc-page-turner/define": {
+      "import": {
+        "types": "./dist/types/rc-page-turner/define.d.ts",
+        "default": "./dist/rc-page-turner/define.js"
+      }
+    },
+    "./rc-pagination": {
+      "import": {
+        "types": "./dist/types/rc-pagination/index.d.ts",
+        "default": "./dist/rc-pagination/index.js"
+      }
+    },
+    "./rc-pagination/define": {
+      "import": {
+        "types": "./dist/types/rc-pagination/define.d.ts",
+        "default": "./dist/rc-pagination/define.js"
       }
     },
     "./rc-popover": {
@@ -531,22 +624,29 @@
   "sideEffects": [
     "./dist/rc-webcomponents-define.js",
     "./dist/*/define.js",
-    "./themes/*.css"
+    "./themes/*.css",
+    "./dist/pre-upgrade.css",
+    "./dist/hydrate-support.js"
   ],
   "scripts": {
-    "build": "tsc && vite build"
+    "test:typings": "vue-tsc -p typings/tsconfig.vue.json && svelte-check --workspace typings/svelte --tsconfig ./tsconfig.json --fail-on-warnings",
+    "build": "tsc && vite build && node ../../scripts/emit-pre-upgrade-css.mjs && node ../../scripts/generate-css-custom-data.mjs"
   },
   "dependencies": {
+    "@lit-labs/ssr-client": "^1.1.8",
     "@rcarls/rc-accordion": "workspace:*",
     "@rcarls/rc-adaptive-menu": "workspace:*",
     "@rcarls/rc-app-bar": "workspace:*",
+    "@rcarls/rc-bar-chart": "workspace:*",
     "@rcarls/rc-bottom-sheet": "workspace:*",
+    "@rcarls/rc-breadcrumbs": "workspace:*",
     "@rcarls/rc-button": "workspace:*",
     "@rcarls/rc-card": "workspace:*",
     "@rcarls/rc-carousel": "workspace:*",
     "@rcarls/rc-chip": "workspace:*",
     "@rcarls/rc-chip-group": "workspace:*",
     "@rcarls/rc-combobox": "workspace:*",
+    "@rcarls/rc-data-table": "workspace:*",
     "@rcarls/rc-dialog": "workspace:*",
     "@rcarls/rc-disclosure": "workspace:*",
     "@rcarls/rc-fab": "workspace:*",
@@ -558,8 +658,11 @@
     "@rcarls/rc-menu": "workspace:*",
     "@rcarls/rc-menu-button": "workspace:*",
     "@rcarls/rc-menubar": "workspace:*",
+    "@rcarls/rc-meter": "workspace:*",
     "@rcarls/rc-navigation-bar": "workspace:*",
     "@rcarls/rc-navigation-rail": "workspace:*",
+    "@rcarls/rc-page-turner": "workspace:*",
+    "@rcarls/rc-pagination": "workspace:*",
     "@rcarls/rc-popover": "workspace:*",
     "@rcarls/rc-progress": "workspace:*",
     "@rcarls/rc-range-slider": "workspace:*",
@@ -582,9 +685,15 @@
     "lit": "^3.0.0"
   },
   "devDependencies": {
+    "@types/react": "^19.2.0",
     "lit": "^3.0.0",
+    "solid-js": "^1.9.0",
+    "svelte": "^5.40.0",
+    "svelte-check": "^4.3.0",
     "typescript": "~5.9.3",
     "vite": "^7.1.7",
-    "vite-plugin-dts": "^4.5.4"
+    "vite-plugin-dts": "^4.5.4",
+    "vue": "^3.5.0",
+    "vue-tsc": "^3.1.0"
   }
 }

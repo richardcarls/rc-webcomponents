@@ -5,13 +5,20 @@ import {
   ActiveDescendantController,
   AnchorController,
   bidiIsolate,
+  DEFAULT_INTERACTIVE_SELECTOR,
+  FormResetController,
+  LiveAnnouncer,
+  HydrationController,
   MessagesController,
   PopoverController,
   inlineArrowKeys,
   NativeChildController,
+  nativeLabelText,
   numberFormat,
+  refocusForReader,
   resolveFlow,
   warnMissingDirectChild,
+  TOUCH_POINTER_QUERY,
 } from '@rcarls/rc-common';
 import type {
   RCListbox,
@@ -41,7 +48,11 @@ function defineChips(): Promise<unknown> {
 }
 
 export type RCSelectValue = string | string[];
-export type RCSelectPopupMode = 'popover' | 'dialog';
+export type RCSelectPopupMode = 'auto' | 'popover' | 'dialog' | 'native';
+/** A popup mode once `auto` is resolved. */
+export type RCSelectResolvedPopupMode = Exclude<RCSelectPopupMode, 'auto'>;
+/** The popup modes that open an enhanced popup; `native` uses the select's own picker. */
+export type RCSelectOpenPopupMode = Exclude<RCSelectResolvedPopupMode, 'native'>;
 
 export interface RCSelectChangeEvent {
   /** Updated value after the change. */
@@ -58,6 +69,12 @@ declare global {
   interface HTMLElementTagNameMap {
     'rc-select': RCSelect;
   }
+
+  interface HTMLElementEventMap {
+    'rc-select-open': CustomEvent<null>;
+    'rc-select-close': CustomEvent<null>;
+    'rc-select-change': CustomEvent<RCSelectChangeEvent>;
+  }
 }
 
 /** Built-in text of `rc-select`. */
@@ -68,26 +85,40 @@ export interface RCSelectMessages {
   selectedItems: string;
   /** Accessible name of a selected-value chip. */
   remove: (label: string) => string;
+  /** Accessible name of a selected-value chip whose option is `created`. */
+  removeCreated: (label: string) => string;
   /** Compact trigger text for several selected values. */
   summary: (first: string, more: number, locale?: string) => string;
-  /** Dialog confirmation action. */
+  /** Confirmation action of a multiple-select dialog. */
   done: string;
   /** Accessible name of the leading dialog cancel action. */
   cancel: string;
+  /** Status spoken when an option is selected in an open multiple-select popup. */
+  optionSelected: (label: string) => string;
+  /** Status spoken when an option is deselected in an open multiple-select popup. */
+  optionNotSelected: (label: string) => string;
+  /** Description of a dialog-mode trigger whose select is `required`. */
+  required: string;
 }
+
+export { TOUCH_POINTER_QUERY };
 
 export const DEFAULT_SELECT_MESSAGES: Readonly<RCSelectMessages> = Object.freeze({
   options: 'Options',
   selectedItems: 'Selected items',
   remove: (label: string) => `Remove ${bidiIsolate(label)}`,
+  removeCreated: (label: string) => `Remove new item ${bidiIsolate(label)}`,
   summary: (first: string, more: number, locale?: string) =>
     `${bidiIsolate(first)}, +${numberFormat(locale, { useGrouping: false }).format(more)} more`,
   done: 'Done',
   cancel: 'Cancel',
+  optionSelected: (label: string) => `${bidiIsolate(label)}, selected`,
+  optionNotSelected: (label: string) => `${bidiIsolate(label)}, not selected`,
+  required: 'Required',
 });
 
 declare module '@rcarls/rc-common' {
-  interface RcMessageCatalog {
+  interface RCMessageCatalog {
     'rc-select': RCSelectMessages;
   }
 }
@@ -105,6 +136,11 @@ declare module '@rcarls/rc-common' {
  * ships neither. Importing `@rcarls/rc-select/define` therefore no longer
  * registers `rc-dialog` or `rc-chip-group` by itself.
  *
+ * Built-in text (chip names, the dialog actions, the compact summary) follows
+ * the element's own `lang`, else `<html lang>`: per element through `messages`,
+ * or for every select through `registerMessages()` from `@rcarls/rc-common`
+ * under `rc-select`.
+ *
  * @see {@link https://richardcarls.github.io/rc-webcomponents/components/rc-select rc-select docs}
  * @see {@link https://www.w3.org/WAI/ARIA/apg/patterns/combobox/ WAI-ARIA Combobox pattern}
  *
@@ -114,20 +150,20 @@ declare module '@rcarls/rc-common' {
  * @slot toggle-indicator - Optional. Replaces the default chevron indicator. Accepts any
  *   element(s); the container shifts to inline-start in RTL via flex direction.
  *
- * Built-in text (chip names, the dialog actions, the compact summary) follows
- * the element's own `lang`, else `<html lang>`: per element through
- * `messages`, or for every select through `registerMessages()` from
- * `@rcarls/rc-common` under `rc-select`.
- *
  * @fires rc-select-change - When user interaction changes selection.
  *   `detail: { value, selectedValues, selectedOptions }`
  * @fires rc-select-open - When the popup opens.
  * @fires rc-select-close - When the popup closes.
  *
  * @csspart anchor - The flex container wrapping chips and trigger.
- * @csspart trigger - The combobox trigger element (div).
+ * @csspart trigger - The field box: the combobox trigger in popover mode; in dialog mode, the
+ *   trigger button, or with chips the box holding them and `trigger-button`. Style focus with
+ *   `:focus-within`.
+ * @csspart trigger-button - Dialog mode's trigger button, beside any chips in the field.
  * @csspart chips - The chips group container (when multiple).
  * @csspart chip - Individual chip (when multiple).
+ * @csspart chip-created - A chip whose option is `created`, alongside `chip`.
+ * @csspart chip-created-icon - Decorative plus icon before a created chip's label.
  * @csspart chip-label - Text label inside a chip.
  * @csspart chip-remove - Remove button inside a chip.
  * @csspart value-display - The text label showing selected value(s).
@@ -139,20 +175,23 @@ declare module '@rcarls/rc-common' {
  * @csspart dialog-cancel-icon - Decorative close icon inside the cancel button.
  * @csspart dialog-title - Visible dialog title.
  * @csspart dialog-selected - Scrollable pending-selection chip region.
- * @csspart dialog-actions - Dialog confirmation action group.
- * @csspart dialog-confirm - Commits pending changes and closes the dialog.
+ * @csspart dialog-actions - Confirmation action group of a multiple select's dialog.
+ * @csspart dialog-confirm - Commits a multiple select's pending changes and closes the dialog.
  * @csspart dialog-listbox - Dialog option list.
  *
  * @attr open - Reflects whether the popup listbox is open.
  * @attr multiple - Enables selection of multiple options simultaneously.
  * @attr disabled - Disables the trigger and prevents the popup from opening.
  * @attr required - Reflects the slotted native `<select>`'s own `required`, for `aria-required`
- *   on the trigger. Set `required` on the slotted `<select>` itself, not here.
+ *   on the trigger, or its description in dialog mode. Set `required` on the slotted `<select>`
+ *   itself, not here.
  * @attr placeholder - Text shown in the trigger when no value is selected.
  * @attr display - Controls how selected values appear in the trigger: `'auto'`,
  *   `'chips'`, or `'compact'`.
- * @attr popup-mode - Presents options in an anchored `popover` (default) or transactional
- *   modal `dialog`.
+ * @attr popup-mode - Presents options in an anchored `popover`, a transactional modal
+ *   `dialog`, or the `native` select and its own picker. `auto` (default) picks `popover` for a
+ *   mouse or touchpad; on a touch screen (`TOUCH_POINTER_QUERY`) it picks `native` for a single
+ *   select and `dialog` for a multiple one.
  * @attr dialog-cancel-button - Shows or hides the leading cancel action.
  * @attr [has-value] - Present when one or more options are selected. Use with CSS
  *   selectors (e.g. `rc-select[has-value]`) for floating-label wrappers.
@@ -175,16 +214,23 @@ declare module '@rcarls/rc-common' {
  * @cssprop [--rc-select-chip-padding-block=0.1em] - Multi-select chip block-axis padding.
  * @cssprop [--rc-select-chip-padding-inline-start=0.3em] - Multi-select chip leading padding.
  * @cssprop [--rc-select-chip-padding-inline-end=calc(var(--rc-chip-remove-target-size, 1.5rem) + var(--rc-chip-remove-offset-inline, 0.125rem))] - Multi-select chip trailing padding, including the remove affordance.
- * @cssprop [--rc-select-chip-gap=calc(var(--rc-control-gap, 0.25em) * 0.8)] - Gap between chip
+ * @cssprop [--rc-select-chip-gap=calc(var(--rc-control-gap) * 0.8)] - Gap between chip
  *   content items.
  * @cssprop [--rc-select-chip-border=var(--rc-border)] - Multi-select chip border.
+ * @cssprop {*} [--rc-select-chip-created-border=1px dashed var(--rc-accent)] - Border of a chip
+ *   whose option is `created`.
+ * @cssprop {*} [--rc-select-chip-created-background=var(--rc-button-bg)] - Background of a chip
+ *   whose option is `created`.
+ * @cssprop {<color>} [--rc-select-chip-created-text=var(--rc-accent)] - Text and icon color of a chip
+ *   whose option is `created`.
  * @cssprop [--rc-chip-remove-target-size=1.5rem] - Inherited remove-target width reserved by
  *   generated multi-select chips.
  * @cssprop [--rc-chip-remove-offset-inline=0.125rem] - Inherited edge offset reserved by
  *   generated multi-select chips.
  * @cssprop [--rc-chip-touch-target-overlap-block-start=0px] - Space returned between wrapped chip rows after a touch target overlaps the field's leading padding.
  * @cssprop [--rc-chip-touch-target-overlap-block-end=0px] - Space returned between wrapped chip rows after a touch target overlaps the field's trailing padding.
- * @cssprop [--rc-select-toggle-indicator-size=1.1em] - Inline size of the toggle indicator container.
+ * @cssprop {<length>} [--rc-select-toggle-indicator-size=1.1em] - Toggle indicator box size. The built-in
+ *   chevron fills it, and a slotted `toggle-indicator` is centered and clipped to it.
  * @cssprop [--rc-select-dialog-gap=1rem] - Gap between fullscreen dialog regions.
  * @cssprop [--rc-select-dialog-header-gap=0.5rem] - Gap between fullscreen dialog header slots.
  */
@@ -197,6 +243,15 @@ export class RCSelect extends LitElement {
 
   private readonly _messages = new MessagesController(this, 'rc-select', DEFAULT_SELECT_MESSAGES, {
     overrides: () => this.messages,
+  });
+
+  // The open modal popup makes everything outside it inert, the page's body included.
+  protected readonly _announcer = new LiveAnnouncer(this, {
+    root: () => {
+      const $dialog = this.renderRoot?.querySelector<HTMLDialogElement>('#dialog');
+
+      return $dialog?.open ? $dialog : null;
+    },
   });
 
   /** The resolved built-in text. Subclasses with more text resolve their own scope. */
@@ -238,12 +293,15 @@ export class RCSelect extends LitElement {
   @property()
   display: 'auto' | 'chips' | 'compact' = 'auto';
 
-  /** Presents options in an anchored popover or transactional modal dialog. */
-  @property({ attribute: 'popup-mode', reflect: true })
-  popupMode: RCSelectPopupMode = 'popover';
+  /**
+   * Presents options in an anchored popover, a transactional modal dialog, or the native
+   * select's own picker. `auto` resolves per pointer; see `_resolvePopupMode`.
+   */
+  @property({ attribute: 'popup-mode', reflect: true, useDefault: true })
+  popupMode: RCSelectPopupMode = 'auto';
 
   /** Whether the leading dialog cancel action is visible. */
-  @property({ attribute: 'dialog-cancel-button', reflect: true })
+  @property({ attribute: 'dialog-cancel-button', reflect: true, useDefault: true })
   dialogCancelButton: 'visible' | 'hidden' = 'visible';
 
   /** Flex container used by `_anchorCtrl` as the positioning reference for the popup. */
@@ -282,7 +340,67 @@ export class RCSelect extends LitElement {
   @state()
   protected _accessibleName = '';
 
-  protected _activePopupMode: RCSelectPopupMode = 'popover';
+  protected _activePopupMode: RCSelectOpenPopupMode = 'popover';
+
+  /** Whether `TOUCH_POINTER_QUERY` matches; resolves `popup-mode="auto"`. */
+  @state()
+  protected _touchPointer = false;
+
+  private _pointerQuery: MediaQueryList | undefined;
+
+  private readonly _onPointerQueryChange = (e: MediaQueryListEvent): void => {
+    this._touchPointer = e.matches;
+  };
+
+  private _lastResolvedPopupMode: RCSelectResolvedPopupMode | undefined;
+
+  private _warnedPopover = false;
+
+  /** `popupMode` with `auto` resolved for the current pointer and selection mode. */
+  protected get _resolvedPopupMode(): RCSelectResolvedPopupMode {
+    // Hydration keeps the server's markup, rendered without a pointer; resolve as it did,
+    // then re-resolve in the update that follows.
+    return this._resolvePopupMode(
+      this.popupMode,
+      !this._hydration.serverView && this._touchPointer,
+    );
+  }
+
+  /** The mode on screen: the open popup's mode, or the resolved one while closed. */
+  protected get _presentedPopupMode(): RCSelectResolvedPopupMode {
+    return this.open ? this._activePopupMode : this._resolvedPopupMode;
+  }
+
+  /**
+   * Resolves `auto`. A mouse or touchpad gets the anchored popover. A touch screen gets the
+   * native select and its OS picker for a single select, and the dialog for a multiple
+   * one, which keeps chips and staged selection.
+   */
+  protected _resolvePopupMode(mode: RCSelectPopupMode, touch: boolean): RCSelectResolvedPopupMode {
+    if (mode !== 'auto') {
+      return mode;
+    }
+
+    if (!touch) {
+      return 'popover';
+    }
+
+    return this.multiple ? 'dialog' : 'native';
+  }
+
+  /**
+   * Warns when an author forces the popover. Its select-only combobox trigger is skipped
+   * by TalkBack in Firefox for Android, so touch users should get `auto`, `dialog`, or
+   * `native`.
+   */
+  protected _warnExplicitPopover(): void {
+    console.warn(
+      '[rc-select] popup-mode="popover" uses a select-only combobox trigger, which TalkBack ' +
+        'in Firefox for Android does not reach. Use popup-mode="auto" (the default), ' +
+        '"dialog", or "native" unless every user has a mouse or touchpad.',
+      this,
+    );
+  }
 
   /**
    * Index into the chip button array for roving-tabindex chip navigation.
@@ -302,6 +420,9 @@ export class RCSelect extends LitElement {
 
   /** WeakRef to the slotted `<select>`. Refreshed on every `slotchange`; `null` when absent. */
   protected _$selectRef: WeakRef<HTMLSelectElement> | null = null;
+
+  /** Holds the first update over a server-rendered shadow root to the server's view. */
+  protected readonly _hydration = new HydrationController(this);
 
   protected readonly _selectController = new NativeChildController<HTMLSelectElement>(this, {
     selector: ':scope > select',
@@ -324,11 +445,23 @@ export class RCSelect extends LitElement {
    */
   protected _mutationObserver: MutationObserver | null = null;
 
+  /** Observes associated labels so the trigger name follows label text changes. */
+  protected _labelObserver: MutationObserver | null = null;
+
   private _defaultValue: RCSelectValue | undefined;
 
   private _propertyOptions: ListboxOption[] | undefined;
 
   private _value: RCSelectValue | undefined;
+
+  /** Last trigger label written by the component; a different value is author-owned. */
+  private readonly _$triggerLabels = new WeakMap<HTMLElement, string>();
+
+  /** Trigger node used for the last accessible-name synchronization. */
+  private _$lastTrigger: HTMLElement | undefined;
+
+  /** Placeholder or built-in text last written as the trigger's name, while no label names it. */
+  private _triggerFallback: string | undefined;
 
   private _selectionInitialized = false;
 
@@ -340,6 +473,12 @@ export class RCSelect extends LitElement {
 
   /** Form currently carrying the picker guard's `formdata` listener. */
   protected _pickerGuardForm: HTMLFormElement | null = null;
+
+  /** Adopts the native selection after an uncanceled reset of the select's form. */
+  protected readonly _formReset = new FormResetController(this, {
+    control: () => this._$selectRef?.deref(),
+    onReset: () => this._adoptResetSelection(),
+  });
 
   /** Accumulated printable characters for type-ahead matching; cleared after 500 ms idle. */
   protected _typeAheadBuffer = '';
@@ -366,24 +505,111 @@ export class RCSelect extends LitElement {
     disabled: () => !this.open || this._activePopupMode === 'dialog',
   });
 
-  protected _popoverCtrl = new PopoverController(this, { element: () => this._$listbox ?? null });
+  private _listboxPointerEvent: Event | undefined;
+
+  /**
+   * Captures the event whose dispatch can activate an option. Mouse, touch, and assistive
+   * technology activate on pointerdown, pointerup, and click respectively.
+   */
+  protected readonly _onListboxPointer = {
+    handleEvent: (e: Event) => {
+      this._listboxPointerEvent = e.isTrusted ? e : undefined;
+
+      // Closing can render the option out of the list, so its touchend no longer reaches the list.
+      // The list's own listener stays, so browsers know beforehand that touchend can be canceled.
+      if (e.type === 'pointerup' && (e as PointerEvent).pointerType === 'touch') {
+        e.composedPath()[0]?.addEventListener('touchend', this._onListboxTouchEnd, {
+          once: true,
+          passive: false,
+        });
+      }
+    },
+    capture: true,
+  };
+
+  /**
+   * A touch picks on pointerup and closes the popup before the browser sends the tap's mouse
+   * events and click, which would then land on the page underneath. Canceling touchend stops them.
+   */
+  protected readonly _onListboxTouchEnd = {
+    handleEvent: (e: Event) => {
+      if (!this.open && e.cancelable) {
+        e.preventDefault();
+      }
+    },
+    passive: false,
+  };
+
+  private _dialogKeyEvent: KeyboardEvent | undefined;
+
+  /** Captures the key whose dispatch can change the dialog list's selection. */
+  private readonly _onDialogKey = {
+    handleEvent: (e: KeyboardEvent) => {
+      this._dialogKeyEvent = e;
+    },
+    capture: true,
+  };
+
+  /**
+   * Whether the current list change only stages a single choice: arrow keys select as they move,
+   * and a held key may have opened the dialog. Every other change is a deliberate pick.
+   */
+  private get _isStagingKey(): boolean {
+    const key = this._dialogKeyEvent;
+
+    if (!key || key.eventPhase === Event.NONE) {
+      return false;
+    }
+
+    return key.repeat || (key.key !== 'Enter' && key.key !== ' ');
+  }
+
+  /** The native select while the browser may focus it to report it as invalid. */
+  private _reportedSelect: {
+    $select: HTMLSelectElement;
+    $slot: HTMLSlotElement;
+    tabindex: string | null;
+  } | null = null;
+
+  /** Whether the reported select passed its focus to the trigger, which still has it. */
+  private _reportedFocus = false;
+
+  /** True from a `_refocusTrigger()` blur until the trigger has focus again. */
+  protected _refocusingTrigger = false;
+
+  protected _popoverCtrl = new PopoverController(this, {
+    element: () => this._$listbox ?? null,
+    // Android Back closes the open list instead of leaving the page.
+    onCloseRequest: () => this.closePopup(),
+  });
 
   /** Element that owns `aria-activedescendant` for the currently rendered popup. */
   protected get _$activeDescendantHost(): HTMLElement | null {
     return this._$trigger ?? null;
   }
 
+  private _labelClickRoot: Node | undefined;
+
+  /** The trigger or native select when it had focus before the current render; see `updated()`. */
+  private _$focusedControl: HTMLElement | null = null;
+
   override connectedCallback() {
     super.connectedCallback();
 
+    this.addEventListener('focusout', this._onReportFocusOut);
     document.addEventListener('click', this._onDocClick, { capture: true });
     document.addEventListener('keydown', this._onDocKeyDown, { capture: true });
+    this._pointerQuery = window.matchMedia(TOUCH_POINTER_QUERY);
+    this._touchPointer = this._pointerQuery.matches;
+    this._pointerQuery.addEventListener('change', this._onPointerQueryChange);
+    this._labelClickRoot = this.getRootNode();
+    this._labelClickRoot.addEventListener('click', this._onGuardedLabelClick);
 
     // Reconnect keeps the same select (NativeChildController only re-fires on
-    // identity change), so re-attach the guard's formdata listener directly.
+    // identity change), so re-attach form listeners directly.
     const $select = this._$selectRef?.deref();
 
-    if ($select && this._pickerGuardActive) {
+    if ($select) {
       this._syncFormListeners($select.form);
     }
   }
@@ -397,16 +623,107 @@ export class RCSelect extends LitElement {
       capture: true,
     });
 
+    this._labelClickRoot?.removeEventListener('click', this._onGuardedLabelClick);
+    this._labelClickRoot = undefined;
+    this._pointerQuery?.removeEventListener('change', this._onPointerQueryChange);
+    this._pointerQuery = undefined;
+    this._listboxPointerEvent = undefined;
+
     this._mutationObserver?.disconnect();
+    this._labelObserver?.disconnect();
+    this.removeEventListener('focusout', this._onReportFocusOut);
+    this._hideReportedSelect();
     this._syncFormListeners(null);
+    this._announcer.dispose();
+  }
+
+  override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+
+    const $trigger = this._$trigger ?? null;
+    const $select = this._$selectRef?.deref();
+
+    this._$focusedControl = null;
+
+    if ($trigger && (this.renderRoot as ShadowRoot).activeElement === $trigger) {
+      this._$focusedControl = $trigger;
+    } else if ($select?.matches(':focus')) {
+      this._$focusedControl = $select;
+    }
+
+    // Name the popup in the first render: naming it once the trigger exists,
+    // in updated(), would schedule a second render.
+    if ($select && !this._$lastTrigger) {
+      this._accessibleName = nativeLabelText($select, this) ?? '';
+    }
   }
 
   override updated(changed: PropertyValues) {
     super.updated(changed);
+
     this.toggleAttribute('has-value', this._selectedValues.size > 0);
 
+    const $select = this._$selectRef?.deref();
+
+    if (
+      $select &&
+      (this._$trigger !== this._$lastTrigger ||
+        (this._triggerFallback !== undefined &&
+          this._triggerFallback !== (this.placeholder || this._text.options)))
+    ) {
+      // A new trigger, or a placeholder or locale change while the fallback names it.
+      this._syncAccessibleName($select);
+    }
+
+    const resolvedPopupMode = this._resolvedPopupMode;
+
+    if (resolvedPopupMode !== this._lastResolvedPopupMode) {
+      const previous = this._lastResolvedPopupMode;
+
+      this._lastResolvedPopupMode = resolvedPopupMode;
+
+      // The native select is the control in native mode, so it can't stay guarded. The
+      // first resolution is left to `_setupSelect`, which reads `disabled` before guarding.
+      if ($select && previous !== undefined) {
+        this._applyPickerGuard($select);
+      }
+    }
+
+    // In native mode the select is the control, so `disabled` on the host must reach it. Wait
+    // for `_setupSelect` to read the select's own state before writing it back.
+    if (
+      $select &&
+      this._mutationObserver &&
+      resolvedPopupMode === 'native' &&
+      $select.disabled !== this.disabled
+    ) {
+      $select.disabled = this.disabled;
+    }
+
+    // Chips appearing or going swap a dialog-mode trigger between a whole-field button and a
+    // button beside the chips, and a switch into or out of native mode swaps the trigger and
+    // the native select. Keep focus on the control when its element changes, once the picker
+    // guard has released a select that takes focus.
+    const $focusTarget = this._$focusTarget;
+
+    if (this._$focusedControl && $focusTarget && $focusTarget !== this._$focusedControl) {
+      $focusTarget.focus();
+    }
+
+    this._$focusedControl = null;
+
+    if (
+      import.meta.env.DEV &&
+      changed.has('popupMode') &&
+      this.popupMode === 'popover' &&
+      !this._warnedPopover
+    ) {
+      this._warnedPopover = true;
+      this._warnExplicitPopover();
+    }
+
     // Start loading before the first dialog open or chip render needs it.
-    if (this.popupMode === 'dialog') {
+    if (resolvedPopupMode === 'dialog') {
       void defineDialog();
     }
 
@@ -421,12 +738,19 @@ export class RCSelect extends LitElement {
    * control provider) would be a no-op.
    */
   override focus(options?: FocusOptions): void {
-    this._$trigger?.focus(options);
+    this._$focusTarget?.focus(options);
   }
 
   /** Forwards blur to the trigger; see `focus()`. */
   override blur(): void {
-    this._$trigger?.blur();
+    this._$focusTarget?.blur();
+  }
+
+  /** The trigger, or in native mode the native select itself. */
+  private get _$focusTarget(): HTMLElement | null {
+    return this._presentedPopupMode === 'native'
+      ? (this._$selectRef?.deref() ?? null)
+      : (this._$trigger ?? null);
   }
 
   /** Opens the popup listbox if not already open or disabled. */
@@ -435,7 +759,14 @@ export class RCSelect extends LitElement {
       return;
     }
 
-    this._activePopupMode = this.popupMode;
+    const popupMode = this._resolvedPopupMode;
+
+    // The native select opens its own picker.
+    if (popupMode === 'native') {
+      return;
+    }
+
+    this._activePopupMode = popupMode;
 
     if (this._activePopupMode === 'dialog') {
       this._pendingSelectedValues = new Set(this._selectedValues);
@@ -457,7 +788,7 @@ export class RCSelect extends LitElement {
           return;
         }
 
-        this._$listbox?.setSelectedValues(this._dialogSelectedValues);
+        this._showListboxSelection(this._dialogSelectedValues);
         $dialogHost.showModal();
         this._focusDialogContent();
         this.dispatchEvent(new CustomEvent('rc-select-open', { bubbles: true, composed: true }));
@@ -467,6 +798,9 @@ export class RCSelect extends LitElement {
     }
 
     this.open = true;
+    // A listbox rendered after a switch out of native mode has never seen the selection.
+    this._showListboxSelection(this.selectedValues);
+    this._activateSelectedOrFirst();
     this._popoverCtrl.sync(true);
     this._anchorCtrl.update();
 
@@ -581,11 +915,48 @@ export class RCSelect extends LitElement {
    *   external `sync()` call instead, the same as `rc-textarea`'s controlled-value contract)
    */
   protected _applySelection(values: string[], fromUser = false): void {
-    const selectedValues = this.multiple ? values : values.slice(0, 1);
+    this._setSelection(values);
+    this._syncNativeSelect(fromUser);
+  }
+
+  /**
+   * Whether an authored `<option value="">` is listed as a choice, as the native picker lists
+   * it. Choosing it clears the value. A multiple select lists none and never selects one.
+   */
+  protected get _offersEmptyOption(): boolean {
+    return !this.multiple;
+  }
+
+  /** Marks `values` selected in the listbox, or the empty option while a single select has none. */
+  protected _showListboxSelection(values: string[]): void {
+    this._$listbox?.setSelectedValues(
+      values.length === 0 && this._offersEmptyOption ? [''] : values,
+    );
+  }
+
+  /** Clears empty-value options a multiple select can't list, so the form doesn't submit them. */
+  private _dropEmptyMultipleSelection(): void {
+    const $select = this._$selectRef?.deref();
+
+    if (!$select?.multiple) {
+      return;
+    }
+
+    for (const $option of Array.from($select.selectedOptions)) {
+      if (!$option.value) {
+        $option.selected = false;
+      }
+    }
+  }
+
+  /** Updates presentation from a value list without changing native option flags. */
+  private _setSelection(values: string[]): void {
+    // An empty value is no selection; a listed empty option shows it.
+    const nonEmpty = values.filter((value) => value !== '');
+    const selectedValues = this.multiple ? nonEmpty : nonEmpty.slice(0, 1);
 
     this._selectedValues = new Set(selectedValues);
-    this._$listbox?.setSelectedValues(selectedValues);
-    this._syncNativeSelect(fromUser);
+    this._showListboxSelection(selectedValues);
 
     if (this.open && this._activePopupMode === 'dialog' && this._pendingSelectedValues) {
       this._pendingSelectedValues = new Set(selectedValues);
@@ -619,10 +990,146 @@ export class RCSelect extends LitElement {
   };
 
   /**
-   * Suppress the native `<select>`'s default click action
+   * Suppress the native `<select>`'s default click action. The hidden select is clicked when its
+   * `<label for>` is activated, by a tap or a screen reader, so focus the enhanced control as a
+   * native label would.
    */
   protected _onNativeSelectClick = (e: Event) => {
+    if (this._presentedPopupMode === 'native') {
+      return;
+    }
+
     e.preventDefault();
+
+    if (!this.disabled) {
+      this.focus();
+    }
+  };
+
+  /**
+   * Lets the browser report the hidden select. After `invalid`, a failed submit focuses the first
+   * invalid control and shows a message there, but skips one that can't take focus: the form
+   * would stay put with no explanation. The select stays out of the tab order meanwhile.
+   *
+   * A `multiple` select is disabled by the picker guard; see `_handleFormSubmit`.
+   */
+  protected _onNativeSelectInvalid = (): void => {
+    const $select = this._$selectRef?.deref();
+    const $slot = $select?.assignedSlot;
+
+    if (
+      !$select ||
+      !$slot ||
+      this._presentedPopupMode === 'native' ||
+      this._pickerGuardActive ||
+      this._reportedSelect
+    ) {
+      return;
+    }
+
+    this._reportedSelect = { $select, $slot, tabindex: $select.getAttribute('tabindex') };
+    $slot.classList.add('reporting');
+    $slot.setAttribute('aria-hidden', 'true');
+    $select.tabIndex = -1;
+
+    // checkValidity() and a canceled event never move focus here.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (!this.matches(':focus-within')) {
+          this._hideReportedSelect();
+        }
+      }),
+    );
+  };
+
+  /** Passes focus from the reported select to the trigger, without opening a combobox list. */
+  protected _onNativeSelectFocus = (): void => {
+    if (!this._reportedSelect) {
+      return;
+    }
+
+    this._refocusingTrigger = true;
+    this.focus();
+    this._refocusingTrigger = false;
+    this._reportedFocus = true;
+  };
+
+  /** The browser's message needs the select rendered until focus leaves the control. */
+  private readonly _onReportFocusOut = (event: FocusEvent): void => {
+    const $next = event.relatedTarget;
+
+    if (
+      !this._reportedSelect ||
+      ($next instanceof Node && (this.contains($next) || this.renderRoot.contains($next)))
+    ) {
+      return;
+    }
+
+    // Firefox keeps its message open, and doesn't focus the select for another failed submit,
+    // until it sees a blur. The real one came before it was watching.
+    if (this._reportedFocus) {
+      this._reportedFocus = false;
+      this._reportedSelect.$select.dispatchEvent(new FocusEvent('blur'));
+    }
+
+    this._hideReportedSelect();
+  };
+
+  private _hideReportedSelect($only?: HTMLSelectElement): void {
+    const reported = this._reportedSelect;
+
+    if (!reported || ($only && reported.$select !== $only)) {
+      return;
+    }
+
+    this._reportedSelect = null;
+    reported.$slot.classList.remove('reporting');
+    reported.$slot.removeAttribute('aria-hidden');
+
+    if (reported.tabindex === null) {
+      reported.$select.removeAttribute('tabindex');
+    } else {
+      reported.$select.setAttribute('tabindex', reported.tabindex);
+    }
+  }
+
+  /** In native mode the select is the control, so mirror the user's changes to it. */
+  protected _onNativeSelectChange = (): void => {
+    if (this._presentedPopupMode !== 'native') {
+      return;
+    }
+
+    this._setSelection(this._selectedValuesFromNativeSelect());
+    this._dropEmptyMultipleSelection();
+    this._selectionInitialized = true;
+    this._dispatchChange();
+  };
+
+  /** A guarded native select is disabled, so its label cannot forward a click to it. */
+  private readonly _onGuardedLabelClick = (e: Event): void => {
+    const $select = this._$selectRef?.deref();
+
+    if (!this._pickerGuardActive || !$select || this.disabled || e.defaultPrevented) {
+      return;
+    }
+
+    for (const entry of e.composedPath()) {
+      if (entry instanceof HTMLLabelElement) {
+        if (entry.control === $select) {
+          e.preventDefault();
+          this.focus();
+        }
+
+        return;
+      }
+
+      if (
+        entry === this ||
+        (entry instanceof Element && entry.matches(DEFAULT_INTERACTIVE_SELECTOR))
+      ) {
+        return;
+      }
+    }
   };
 
   /**
@@ -647,16 +1154,18 @@ export class RCSelect extends LitElement {
    * @see https://bugzilla.mozilla.org/show_bug.cgi?id=1475723
    */
   protected _applyPickerGuard($select: HTMLSelectElement): void {
-    if ($select.multiple && !this._pickerGuardActive) {
+    const guard = $select.multiple && this._resolvedPopupMode !== 'native';
+
+    if (guard && !this._pickerGuardActive) {
       this._pickerGuardActive = true;
       this._pickerGuardConsumerDisabled = $select.disabled;
 
       $select.disabled = true;
-    } else if (!$select.multiple && this._pickerGuardActive) {
+    } else if (!guard && this._pickerGuardActive) {
       this._pickerGuardActive = false;
 
       $select.disabled = this._pickerGuardConsumerDisabled;
-    } else if ($select.multiple && !$select.disabled) {
+    } else if (guard && !$select.disabled) {
       // The guard holds `disabled` present, so only the consumer removes it —
       // capture that as enable intent, mirror it on the host, and re-assert the
       // guard. (The reverse — consumer setting disabled while guarded — is a
@@ -669,15 +1178,11 @@ export class RCSelect extends LitElement {
       $select.disabled = true;
     }
 
-    this._syncFormListeners(this._pickerGuardActive ? $select.form : null);
+    this._syncFormListeners($select.form);
   }
 
-  /** Moves the picker guard's `formdata` and `submit` listeners to `$form`; pass `null` to detach. */
+  /** Moves form listeners to `$form`; pass `null` to detach. */
   protected _syncFormListeners($form: HTMLFormElement | null): void {
-    if ($form === this._pickerGuardForm) {
-      return;
-    }
-
     this._pickerGuardForm?.removeEventListener('formdata', this._handleFormData);
 
     this._pickerGuardForm?.removeEventListener('submit', this._handleFormSubmit, {
@@ -685,10 +1190,57 @@ export class RCSelect extends LitElement {
     });
 
     this._pickerGuardForm = $form;
+    this._formReset.setForm($form);
 
-    $form?.addEventListener('formdata', this._handleFormData);
-    // Capture so invalid submissions are cancelled before consumer submit handlers run.
-    $form?.addEventListener('submit', this._handleFormSubmit, { capture: true });
+    if (!$form) {
+      return;
+    }
+
+    if (!this._pickerGuardActive) {
+      return;
+    }
+
+    $form.addEventListener('formdata', this._handleFormData);
+    // Capture so invalid submissions are canceled before consumer submit handlers run.
+    $form.addEventListener('submit', this._handleFormSubmit, { capture: true });
+  }
+
+  /** Returns whether the guarded select would be a successful native form control. */
+  protected _isPickerFormEligible($select: HTMLSelectElement): boolean {
+    if (!this._pickerGuardActive || this.disabled || this._pickerGuardConsumerDisabled) {
+      return false;
+    }
+
+    for (let $ancestor = $select.parentElement; $ancestor; $ancestor = $ancestor.parentElement) {
+      if (!($ancestor instanceof HTMLFieldSetElement) || !$ancestor.disabled) {
+        continue;
+      }
+
+      const $firstLegend = Array.from($ancestor.children).find(
+        ($child): $child is HTMLLegendElement => $child instanceof HTMLLegendElement,
+      );
+
+      if (!$firstLegend?.contains($select)) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  /** Returns values of selected options that a native select would submit. */
+  protected _selectedFormValues($select: HTMLSelectElement): string[] {
+    return Array.from($select.selectedOptions)
+      .filter(($option) => {
+        if ($option.disabled) {
+          return false;
+        }
+
+        const $group = $option.parentElement;
+
+        return !($group instanceof HTMLOptGroupElement && $group.disabled);
+      })
+      .map(($option) => $option.value);
   }
 
   /**
@@ -702,15 +1254,56 @@ export class RCSelect extends LitElement {
    */
   protected _handleFormData = (e: FormDataEvent) => {
     const $select = this._$selectRef?.deref();
+    const $form = e.currentTarget;
 
-    if (!this._pickerGuardActive || !$select?.name) {
+    if (
+      !($form instanceof HTMLFormElement) ||
+      !$select ||
+      $select.form !== $form ||
+      !$select.name ||
+      !this._isPickerFormEligible($select)
+    ) {
       return;
     }
 
-    for (const value of this.selectedValues) {
+    for (const value of this._selectedFormValues($select)) {
       e.formData.append($select.name, value);
     }
   };
+
+  /** Adopts native values after an uncanceled form reset without dispatching change events. */
+  protected _adoptResetSelection(): void {
+    // A reset restores the browser's fallback choice along with the authored selection.
+    const discardFallback = !this._holdsImplicitSelection && this._hasImplicitNativeSelection();
+    const selectedValues = discardFallback ? [] : this._selectedValuesFromNativeSelect();
+    const oldValue = this._value;
+
+    if (this._value !== undefined) {
+      this._value = Array.isArray(this._value) ? [...selectedValues] : (selectedValues[0] ?? '');
+    }
+
+    this._selectionInitialized = true;
+
+    if (discardFallback) {
+      this._applySelection([]);
+    } else {
+      this._setSelection(selectedValues);
+      this._dropEmptyMultipleSelection();
+    }
+
+    if (this.open && this._activePopupMode === 'dialog') {
+      this._discardDialogSelection();
+    }
+
+    this._afterFormReset();
+
+    if (this._value !== oldValue) {
+      this.requestUpdate('value', oldValue);
+    }
+  }
+
+  /** Hook for subclasses to resynchronize state derived from the selection after reset. */
+  protected _afterFormReset(): void {}
 
   /**
    * Enforces the slotted select's constraints at submit time.
@@ -724,12 +1317,17 @@ export class RCSelect extends LitElement {
    */
   protected _handleFormSubmit = (e: SubmitEvent) => {
     const $select = this._$selectRef?.deref();
+    const $form = e.currentTarget;
 
-    if (!this._pickerGuardActive || !$select) {
+    if (
+      !($form instanceof HTMLFormElement) ||
+      !$select ||
+      $select.form !== $form ||
+      !this._isPickerFormEligible($select)
+    ) {
       return;
     }
 
-    const $form = e.currentTarget as HTMLFormElement;
     const $submitter = e.submitter as HTMLButtonElement | HTMLInputElement | null;
 
     if ($form.noValidate || $submitter?.formNoValidate) {
@@ -758,14 +1356,32 @@ export class RCSelect extends LitElement {
   }
 
   protected _setupSelect($select: HTMLSelectElement | null) {
+    if (this._hydration.serverView) {
+      // Hydration adopts the server markup as rendered from no select; read the
+      // select after that first update so its state renders as a change.
+      void this.updateComplete.then(() => {
+        if (this._selectController.child === $select) {
+          this._setupSelect($select);
+        }
+      });
+
+      return;
+    }
+
     // Disconnect synchronously so the old observer stops immediately.
     this._mutationObserver?.disconnect();
     this._mutationObserver = null;
+    this._labelObserver?.disconnect();
+    this._labelObserver = null;
 
     const $previous = this._$selectRef?.deref();
 
     if ($previous) {
       $previous.removeEventListener('click', this._onNativeSelectClick);
+      $previous.removeEventListener('change', this._onNativeSelectChange);
+      $previous.removeEventListener('invalid', this._onNativeSelectInvalid);
+      $previous.removeEventListener('focus', this._onNativeSelectFocus);
+      this._hideReportedSelect($previous);
 
       if (this._pickerGuardActive) {
         $previous.disabled = this._pickerGuardConsumerDisabled;
@@ -782,6 +1398,9 @@ export class RCSelect extends LitElement {
     }
 
     $select.addEventListener('click', this._onNativeSelectClick);
+    $select.addEventListener('change', this._onNativeSelectChange);
+    $select.addEventListener('invalid', this._onNativeSelectInvalid);
+    $select.addEventListener('focus', this._onNativeSelectFocus);
 
     // Defer all DOM reads/mutations so this handler is instantaneous when
     // slotchange fires synchronously inside a framework reactive update pass
@@ -817,11 +1436,13 @@ export class RCSelect extends LitElement {
 
         if (this._propertyOptions !== undefined) {
           this._applySelectionFromCurrentSource();
+          this._syncAccessibleName($current);
 
           return;
         }
 
         this._syncOptionsFromSelect($current);
+        this._syncAccessibleName($current);
       });
 
       this._mutationObserver.observe($select, {
@@ -856,7 +1477,7 @@ export class RCSelect extends LitElement {
 
   /**
    * Picks the correct selection source in priority order:
-   * controlled `_value` → `_defaultValue` → native `<select>` default/current state.
+   * controlled `_value` → initial `_defaultValue` → live native `<select>` selection.
    */
   protected _applySelectionFromCurrentSource(): void {
     if (this._value !== undefined) {
@@ -872,17 +1493,63 @@ export class RCSelect extends LitElement {
       return;
     }
 
-    const selected = this._selectionInitialized
-      ? this._selectedValuesFromNativeSelect()
-      : this._defaultSelectedValuesFromNativeSelect();
+    const initialized = this._selectionInitialized;
 
     this._selectionInitialized = true;
-    this._applySelection(selected);
+
+    if (!initialized && !this._holdsImplicitSelection && this._hasImplicitNativeSelection()) {
+      // Nothing is marked selected, so the browser's fallback choice isn't a selection.
+      this._applySelection([]);
+
+      return;
+    }
+
+    // Keep pre-upgrade choices and preserve individual flags when options share a value.
+    this._setSelection(this._selectedValuesFromNativeSelect());
+    this._dropEmptyMultipleSelection();
+  }
+
+  /**
+   * Whether the browser's fallback choice counts as the selection. A single select holds it,
+   * as a native select does: a consumer who wants an empty start adds an `<option value="">`.
+   * A multiple select discards it, since only a select made `multiple` late keeps one.
+   */
+  protected get _holdsImplicitSelection(): boolean {
+    return !this.multiple;
+  }
+
+  /**
+   * Whether the native selection is only the browser's fallback: no option is marked
+   * `selected`, and the one selected option is the first enabled one. A single select
+   * always selects that option, and a select made `multiple` after its options were
+   * added keeps it. A user who chose exactly that option before upgrade looks the same.
+   */
+  private _hasImplicitNativeSelection(): boolean {
+    const $select = this._$selectRef?.deref();
+
+    if (!$select) {
+      return false;
+    }
+
+    const $options = Array.from($select.options);
+
+    if ($options.some(($option) => $option.defaultSelected)) {
+      return false;
+    }
+
+    const $selected = $select.selectedOptions;
+
+    return (
+      $selected.length === 1 &&
+      $selected[0] === $options.find(($option) => !$option.matches(':disabled'))
+    );
   }
 
   /** Writes `_options` and pushes the list to `_$listbox` when it is mounted. */
   protected _syncOptions(options: ListboxOption[]): void {
-    this._options = [...options];
+    this._options = this._offersEmptyOption
+      ? [...options]
+      : options.filter((option) => option.kind === 'action' || option.value !== '');
 
     if (this._$listbox) {
       this._$listbox.options = this._options;
@@ -901,15 +1568,23 @@ export class RCSelect extends LitElement {
   }
 
   /**
-   * Maps non-empty native `<option>` nodes to `ListboxOption` objects.
+   * Maps native `<option>` nodes to `ListboxOption` objects, as the native picker lists them.
    *
-   * Options with empty `value` are skipped (placeholder guard).
+   * Hidden options are skipped, and so is an empty-value option without text, which would be a
+   * nameless row. `_syncOptions` drops empty-value options where they aren't offered.
    */
   protected _optionsFromSelect($select: HTMLSelectElement): ListboxOption[] {
     const options: ListboxOption[] = [];
+    // A native <option> can't say it's new, so a created option keeps the mark
+    // it had while the element inserted it.
+    const created = new Set(
+      this._options.flatMap((option) =>
+        option.kind !== 'action' && option.created ? [option.value] : [],
+      ),
+    );
 
     for (const $option of $select.options) {
-      if (!$option.value) {
+      if ($option.hidden || (!$option.value && !$option.text.trim())) {
         continue;
       }
 
@@ -917,6 +1592,7 @@ export class RCSelect extends LitElement {
         value: $option.value,
         label: $option.text,
         disabled: $option.disabled,
+        ...(created.has($option.value) && { created: true }),
       });
     }
 
@@ -931,23 +1607,7 @@ export class RCSelect extends LitElement {
       return this.selectedValues;
     }
 
-    return Array.from($select.selectedOptions)
-      .map(($opt) => $opt.value)
-      .filter(Boolean);
-  }
-
-  /** Returns values of `defaultSelected` `<option>` nodes (author `selected` attribute); falls back to `selectedValues`. */
-  protected _defaultSelectedValuesFromNativeSelect(): string[] {
-    const $select = this._$selectRef?.deref();
-
-    if (!$select) {
-      return this.selectedValues;
-    }
-
-    return Array.from($select.options)
-      .filter(($option) => $option.defaultSelected)
-      .map(($option) => $option.value)
-      .filter(Boolean);
+    return Array.from($select.selectedOptions, ($opt) => $opt.value).filter(Boolean);
   }
 
   /**
@@ -1021,28 +1681,57 @@ export class RCSelect extends LitElement {
   }
 
   /**
-   * Copies `aria-label` or first-label text from the native `<select>` to `_$trigger`.
-   *
-   * No-op when the trigger already has an explicit `aria-label`.
+   * Names the trigger from the native select's label, preserving an explicit trigger name.
    */
   protected _syncAccessibleName($sel: HTMLSelectElement): void {
-    if (!this._$trigger) {
+    const $trigger = this._$trigger;
+
+    if (!$trigger) {
       return;
     }
 
-    // Don't clobber an explicit aria-label.
-    if (this._$trigger.hasAttribute('aria-label')) {
-      return;
-    }
+    this._$lastTrigger = $trigger;
 
-    const name = $sel.getAttribute('aria-label') ?? $sel.labels?.[0]?.textContent?.trim() ?? null;
+    const currentLabel = $trigger.getAttribute('aria-label');
+    const authored = currentLabel && currentLabel !== this._$triggerLabels.get($trigger);
 
-    this._accessibleName = name ?? '';
-
-    if (name) {
-      this._$trigger.setAttribute('aria-label', name);
+    if (authored) {
+      this._accessibleName = currentLabel;
+      this._triggerFallback = undefined;
     } else {
-      this._$trigger.removeAttribute('aria-label');
+      const name = nativeLabelText($sel, this);
+      const triggerLabel = name ?? (this.placeholder || this._text.options);
+
+      this._accessibleName = name ?? '';
+      this._triggerFallback = name === undefined ? triggerLabel : undefined;
+      this._$triggerLabels.set($trigger, triggerLabel);
+
+      // A dialog-mode opener button is named by its content; see `_renderTriggerName`.
+      if ($trigger.localName === 'button') {
+        $trigger.removeAttribute('aria-label');
+      } else if (currentLabel !== triggerLabel) {
+        $trigger.setAttribute('aria-label', triggerLabel);
+      }
+    }
+
+    this._labelObserver?.disconnect();
+
+    // The select's own observer resyncs when its aria-label changes. Skip `labels`
+    // while it names the select: each read registers a live list that slows
+    // every later attribute write in the document until garbage collection.
+    if ($sel.getAttribute('aria-label')?.trim()) {
+      return;
+    }
+
+    this._labelObserver ??= new MutationObserver(() => this._syncAccessibleName($sel));
+
+    for (const $label of $sel.labels ?? []) {
+      this._labelObserver.observe($label, {
+        attributes: true,
+        characterData: true,
+        childList: true,
+        subtree: true,
+      });
     }
   }
 
@@ -1054,6 +1743,12 @@ export class RCSelect extends LitElement {
    */
   protected _handleListboxChange(e: CustomEvent) {
     const detail = e.detail as RCListboxChangeEvent;
+    const source = this._listboxPointerEvent;
+    // The change is synchronous with the source event. Ignored clicks and canceled
+    // gestures have finished dispatching by the time a keyboard change arrives.
+    const pointerActivation = source !== undefined && source.eventPhase !== Event.NONE;
+
+    this._listboxPointerEvent = undefined;
 
     if (detail.reason === 'action') {
       e.stopPropagation();
@@ -1064,11 +1759,15 @@ export class RCSelect extends LitElement {
     const { optionValue, value, selected } = detail;
     const activatedValue = optionValue ?? (Array.isArray(value) ? value.at(-1) : value);
 
-    if (!activatedValue) {
+    if (activatedValue === undefined) {
       return;
     }
 
     e.stopPropagation();
+
+    // The listbox toggles off an option chosen again, but a single select keeps every pick, as
+    // the native picker does. Choosing the empty option leaves nothing selected.
+    const singleSelection = activatedValue ? [activatedValue] : [];
 
     if (this.open && this._activePopupMode === 'dialog') {
       const next = new Set(this._pendingSelectedValues ?? this._selectedValues);
@@ -1077,15 +1776,27 @@ export class RCSelect extends LitElement {
         selected ? next.add(activatedValue) : next.delete(activatedValue);
       } else {
         next.clear();
-
-        if (selected) {
-          next.add(activatedValue);
-        }
+        singleSelection.forEach((choice) => next.add(choice));
       }
 
       this._pendingSelectedValues = next;
-      this._$listbox.setSelectedValues([...next]);
+
+      // Like a native select, picking an option finishes the choice.
+      if (!this.multiple && !this._isStagingKey) {
+        this._commitDialogSelection();
+
+        return;
+      }
+
+      this._showListboxSelection([...next]);
       this.requestUpdate();
+
+      // TalkBack in Chrome doesn't speak a state change on the active descendant, even in a
+      // focused listbox, nor an option's removal after a tap. In a single select, staging moves
+      // to the option, which is spoken as selected already.
+      if (this.multiple) {
+        this._announceSelection(activatedValue, selected);
+      }
 
       return;
     }
@@ -1101,17 +1812,45 @@ export class RCSelect extends LitElement {
 
       this._selectedValues = next;
     } else {
-      this._selectedValues = selected ? new Set([activatedValue]) : new Set();
+      const unchanged = this.selectedValues.join() === singleSelection.join();
 
-      if (selected) {
-        this.closePopup();
+      this._selectedValues = new Set(singleSelection);
+      this.closePopup();
+
+      if (pointerActivation) {
+        this._refocusTrigger();
+      }
+
+      // Like a native select, choosing the current option again changes nothing.
+      if (unchanged) {
+        this._showListboxSelection(this.selectedValues);
+
+        return;
       }
     }
 
     this._selectionInitialized = true;
     this._syncNativeSelect(true);
-    this._$listbox.setSelectedValues(this.selectedValues);
+    this._showListboxSelection(this.selectedValues);
+
+    if (this.multiple && this.open) {
+      // Focus stays on the trigger, and TalkBack doesn't speak a state change on the
+      // active descendant, even when it is pointed at again.
+      this._announceSelection(activatedValue, selected);
+    }
+
     this._dispatchChange();
+  }
+
+  /** Speaks a selection change that moves no focus onto the changed option. */
+  private _announceSelection(value: string, selected: boolean) {
+    const label = this._options.find((option) => option.value === value)?.label;
+
+    if (label) {
+      this._announcer.announce(
+        selected ? this._text.optionSelected(label) : this._text.optionNotSelected(label),
+      );
+    }
   }
 
   /** Removes a single value from `_selectedValues`, syncs the listbox and native select, and dispatches `rc-select-change`. */
@@ -1119,9 +1858,11 @@ export class RCSelect extends LitElement {
     const next = new Set(this._selectedValues);
 
     next.delete(value);
+    // Removing a chip moves focus to a neighbour, which says nothing about the removal.
+    this._announceSelection(value, false);
 
     this._selectedValues = next;
-    this._$listbox.setSelectedValues([...next]);
+    this._showListboxSelection([...next]);
     this._selectionInitialized = true;
 
     this._syncNativeSelect(true);
@@ -1143,8 +1884,14 @@ export class RCSelect extends LitElement {
       return;
     }
 
-    for (const $option of $select.options) {
-      $option.selected = this._selectedValues.has($option.value);
+    if (!this.multiple && this._selectedValues.size === 0) {
+      // Clearing every option's flag makes a single select fall back to its first option.
+      // Selecting by value, as `value = ''` does, picks an empty option or none at all.
+      $select.value = '';
+    } else {
+      for (const $option of $select.options) {
+        $option.selected = this._selectedValues.has($option.value);
+      }
     }
 
     if (fromUser) {
@@ -1182,7 +1929,7 @@ export class RCSelect extends LitElement {
     });
   }
 
-  /** Resolved display mode after `auto` pointer-detection: `'chips'` on fine-pointer devices, `'compact'` on coarse. */
+  /** Resolved display mode: `auto` gives `'compact'` on a touch screen (`TOUCH_POINTER_QUERY`), else `'chips'`. */
   protected get _effectiveDisplay(): 'chips' | 'compact' {
     if (this.display === 'chips') {
       return 'chips';
@@ -1192,7 +1939,18 @@ export class RCSelect extends LitElement {
       return 'compact';
     }
 
-    return window.matchMedia('(pointer: coarse)').matches ? 'compact' : 'chips';
+    // A server has no pointer and renders chips, as a mouse would; hydration keeps
+    // that markup until the update that follows.
+    return !this._hydration.serverView && window.matchMedia(TOUCH_POINTER_QUERY).matches
+      ? 'compact'
+      : 'chips';
+  }
+
+  /** Whether the option for `value` is marked `created`. */
+  protected _isCreated(value: string): boolean {
+    return this._options.some(
+      (option) => option.value === value && option.kind !== 'action' && option.created === true,
+    );
   }
 
   /** Looks up the display label for `value` from native `<select>` option text; returns `value` itself as a fallback. */
@@ -1212,12 +1970,18 @@ export class RCSelect extends LitElement {
 
   /** Text shown in the trigger's value-display area; returns placeholder when chips are active or nothing is selected. */
   protected get _displayLabel(): string {
-    if (this._selectedValues.size === 0) {
+    if (this._effectiveDisplay === 'chips' && this.multiple) {
       return this.placeholder;
     }
 
-    if (this._effectiveDisplay === 'chips' && this.multiple) {
-      return this.placeholder;
+    return this._valueSummary;
+  }
+
+  /** The selection as text: the empty option or placeholder, one label, or "First, +N more". */
+  protected get _valueSummary(): string {
+    if (this._selectedValues.size === 0) {
+      // The native select shows its empty option's text, even a hidden one.
+      return (this._offersEmptyOption && this._labelFor('').trim()) || this.placeholder;
     }
 
     if (this._selectedValues.size === 1) {
@@ -1244,7 +2008,6 @@ export class RCSelect extends LitElement {
 
         if (!this.open) {
           this.openPopup();
-          this._activeDescendantCtrl.navigateToFirst();
         } else {
           this._activeDescendantCtrl.navigate(1);
         }
@@ -1279,9 +2042,13 @@ export class RCSelect extends LitElement {
       case 'Enter':
         e.preventDefault();
 
+        // A dialog commit returns focus here before the Enter key is released.
+        if (e.key === 'Enter' && e.repeat) {
+          break;
+        }
+
         if (!this.open) {
           this.openPopup();
-          this._activeDescendantCtrl.navigateToFirst();
         } else {
           this._activateActive();
         }
@@ -1322,6 +2089,22 @@ export class RCSelect extends LitElement {
    * Prefers `pointerdown` over a direct call so listbox item click logic
    * (which is bound to `pointerdown`) fires through its normal path.
    */
+  /**
+   * Makes the first selected option active, or the first option, so the first arrow key
+   * moves on from the current value however the popup opened.
+   */
+  protected _activateSelectedOrFirst(): void {
+    const $selected = this._$listbox?.navigableItems.find(
+      ($item) => $item.getAttribute('aria-selected') === 'true',
+    );
+
+    if ($selected) {
+      this._activeDescendantCtrl.navigateToItem($selected);
+    } else {
+      this._activeDescendantCtrl.navigateToFirst();
+    }
+  }
+
   protected _activateActive() {
     const $item = this._activeDescendantCtrl.activeItem;
 
@@ -1441,6 +2224,29 @@ export class RCSelect extends LitElement {
   }
 
   /** Toggles the popup open or closed on trigger click. */
+  /** Brings TalkBack back to the trigger, which kept focus while an option was tapped. */
+  protected _refocusTrigger(): void {
+    const $trigger = this._$trigger;
+
+    if (!$trigger) {
+      return;
+    }
+
+    this._refocusingTrigger = true;
+
+    const refocusing = refocusForReader($trigger, {
+      allowed: () => this.isConnected && !this.open,
+      // Cleared after focusing, so a combobox input doesn't reopen its list on this focus.
+      settled: () => {
+        this._refocusingTrigger = false;
+      },
+    });
+
+    if (!refocusing) {
+      this._refocusingTrigger = false;
+    }
+  }
+
   protected _handleTriggerClick() {
     if (this.open) {
       this.closePopup();
@@ -1486,7 +2292,7 @@ export class RCSelect extends LitElement {
 
   protected _discardDialogSelection(): void {
     this._pendingSelectedValues = null;
-    this._$listbox?.setSelectedValues(this.selectedValues);
+    this._showListboxSelection(this.selectedValues);
   }
 
   protected _finishDialogClose(returnFocus: boolean): void {
@@ -1523,7 +2329,7 @@ export class RCSelect extends LitElement {
 
     next.delete(value);
     this._pendingSelectedValues = next;
-    this._$listbox?.setSelectedValues([...next]);
+    this._showListboxSelection([...next]);
     this.requestUpdate();
   }
 
@@ -1538,9 +2344,43 @@ export class RCSelect extends LitElement {
         ?multiple=${this.multiple}
         checkmark
         .options=${this._options}
+        @pointerdown=${this._onListboxPointer}
+        @pointerup=${this._onListboxPointer}
+        @click=${this._onListboxPointer}
+        @touchend=${this._onListboxTouchEnd}
         @rc-listbox-change=${this._handleListboxChange}
       ></rc-listbox>
     `;
+  }
+
+  /**
+   * Enter or Space in a single select's dialog list commits the staged option. The list reports no
+   * change for an option that arrow keys already selected. Listening on the dialog lets the list
+   * handle the key first.
+   */
+  protected _handleDialogKeyDown(e: KeyboardEvent): void {
+    if ((e.target as Element).id !== 'dialog-listbox') {
+      return;
+    }
+
+    // Match rc-listbox's shortcut handling. TalkBack can send Alt+Enter
+    // to the list after its click has already opened the dialog.
+    if (
+      (e.key !== 'Enter' && e.key !== ' ') ||
+      this.multiple ||
+      e.isComposing ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey
+    ) {
+      return;
+    }
+
+    e.preventDefault();
+
+    if (!e.repeat) {
+      this._commitDialogSelection();
+    }
   }
 
   protected _renderDialogPopup() {
@@ -1552,13 +2392,19 @@ export class RCSelect extends LitElement {
         id="dialog-host"
         variant="fullscreen"
         closed-by="closerequest"
+        @keydown=${this._onDialogKey}
         @rc-dialog-open=${this._stopDialogEvent}
         @rc-dialog-toggle=${this._stopDialogEvent}
         @rc-dialog-request-close=${this._stopDialogEvent}
         @rc-dialog-cancel=${this._stopDialogEvent}
         @rc-dialog-close=${this._handleDialogClose}
       >
-        <dialog id="dialog" part="dialog" aria-labelledby="dialog-title">
+        <dialog
+          id="dialog"
+          part="dialog"
+          aria-labelledby="dialog-title"
+          @keydown=${this._handleDialogKeyDown}
+        >
           <header part="dialog-header">
             ${this.dialogCancelButton === 'visible'
               ? html`
@@ -1568,13 +2414,7 @@ export class RCSelect extends LitElement {
                     aria-label=${this._text.cancel}
                     @click=${() => this.closePopup()}
                   >
-                    <svg
-                      part="dialog-cancel-icon"
-                      aria-hidden="true"
-                      viewBox="0 0 24 24"
-                      width="24"
-                      height="24"
-                    >
+                    <svg part="dialog-cancel-icon" aria-hidden="true" viewBox="0 0 24 24">
                       <path
                         d="M6.4 5 5 6.4l5.6 5.6L5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6L19 6.4 17.6 5 12 10.6Z"
                       />
@@ -1585,11 +2425,19 @@ export class RCSelect extends LitElement {
 
             <h2 id="dialog-title" part="dialog-title">${title}</h2>
 
-            <div part="dialog-actions">
-              <button part="dialog-confirm" type="button" @click=${this._commitDialogSelection}>
-                ${this._text.done}
-              </button>
-            </div>
+            ${this.multiple
+              ? html`
+                  <div part="dialog-actions">
+                    <button
+                      part="dialog-confirm"
+                      type="button"
+                      @click=${this._commitDialogSelection}
+                    >
+                      ${this._text.done}
+                    </button>
+                  </div>
+                `
+              : nothing}
           </header>
 
           ${showSelected
@@ -1604,7 +2452,11 @@ export class RCSelect extends LitElement {
   }
 
   protected override render() {
-    if ((this.open ? this._activePopupMode : this.popupMode) === 'dialog') {
+    if (this._presentedPopupMode === 'native') {
+      return html`<slot class="native" @slotchange=${this._handleSelectSlotChange}></slot>`;
+    }
+
+    if (this._presentedPopupMode === 'dialog') {
       return html`
         ${this._renderAnchor()} ${this.open ? this._renderDialogPopup() : nothing}
         <slot @slotchange=${this._handleSelectSlotChange}></slot>
@@ -1619,8 +2471,14 @@ export class RCSelect extends LitElement {
         id="listbox"
         part="listbox"
         popover="manual"
+        aria-label=${this._accessibleName || this._text.options}
         ?multiple=${this.multiple}
         checkmark
+        .options=${this._options}
+        @pointerdown=${this._onListboxPointer}
+        @pointerup=${this._onListboxPointer}
+        @click=${this._onListboxPointer}
+        @touchend=${this._onListboxTouchEnd}
         @rc-listbox-change=${this._handleListboxChange}
       ></rc-listbox>
 
@@ -1628,10 +2486,144 @@ export class RCSelect extends LitElement {
     `;
   }
 
+  /**
+   * The visually hidden start of a dialog-mode opener button. A button has no separate value,
+   * so its content names it: this field label, then the visible selection summary. Chrome on
+   * Android reads a button's text after an `aria-labelledby` name, repeating the value, so
+   * the name doesn't come from `aria-labelledby`. When the visible text isn't the summary
+   * (the placeholder beside chips), the summary is hidden here and the visible text is not.
+   * A locale list separator follows the label, so TalkBack pauses before the value.
+   */
+  protected _renderTriggerName() {
+    const label = this._accessibleName;
+    const summary = this._triggerShowsSummary ? '' : this._valueSummary;
+
+    if (!label) {
+      // With no label and no visible text, fall back to the name the trigger used to get.
+      const name = summary || (this._displayLabel ? '' : this._text.options);
+
+      return name ? html`<span class="trigger-name">${name}</span>` : nothing;
+    }
+
+    const separator =
+      new Intl.ListFormat(this._messages.locale, { type: 'unit', style: 'short' })
+        .formatToParts(['a', 'b'])
+        .find((part) => part.type === 'literal')?.value ?? ', ';
+
+    return html`<span class="trigger-name">${label}${separator}${summary}</span>`;
+  }
+
+  /** Whether a dialog-mode opener's visible text is the selection summary that names it. */
+  protected get _triggerShowsSummary(): boolean {
+    return this._displayLabel === this._valueSummary;
+  }
+
+  /** Points a dialog opener at its required text, since a button can't have `aria-required`. */
+  protected get _triggerDescription(): 'required' | typeof nothing {
+    return this.required ? 'required' : nothing;
+  }
+
+  /** Hidden text for `_triggerDescription`. Render it beside the opener. */
+  protected _renderRequiredText() {
+    return this.required ? html`<span id="required" hidden>${this._text.required}</span>` : nothing;
+  }
+
+  /** `aria-hidden` for visible opener text that isn't part of its name. */
+  protected get _triggerTextHidden(): 'true' | typeof nothing {
+    return this._triggerShowsSummary ? nothing : 'true';
+  }
+
+  protected _renderToggleIndicator() {
+    return html`
+      <span part="toggle-indicator" aria-hidden="true">
+        <slot name="toggle-indicator">
+          <svg
+            viewBox="-3.8 -5.8 17.6 17.6"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <polyline points="1,1 5,5 9,1" />
+          </svg>
+        </slot>
+      </span>
+    `;
+  }
+
+  /** A click on the dialog-mode field, outside its chips, opens the dialog. */
+  private _handleFieldClick(e: MouseEvent): void {
+    if ((e.target as Element).closest('[part~="chip"]')) {
+      return;
+    }
+
+    this._handleTriggerClick();
+  }
+
   protected _renderAnchor() {
     const showChips =
       this.multiple && this._effectiveDisplay === 'chips' && this._selectedValues.size > 0;
-    const dialogMode = (this.open ? this._activePopupMode : this.popupMode) === 'dialog';
+    const dialogMode = this._presentedPopupMode === 'dialog';
+
+    if (dialogMode && !showChips) {
+      // A modal dialog opener is a button. With no chips, the button is the whole field, so
+      // focus and screen reader outlines cover it.
+      return html`
+        <div id="anchor" part="anchor">
+          <button
+            id="trigger"
+            part="trigger"
+            type="button"
+            ?disabled=${this.disabled}
+            aria-haspopup="dialog"
+            aria-expanded=${this.open ? 'true' : 'false'}
+            aria-controls="dialog"
+            aria-describedby=${this._triggerDescription}
+            @click=${this._handleTriggerClick}
+            @keydown=${this._handleTriggerKeyDown}
+          >
+            ${this._renderTriggerName()}
+            <span part="value-display" aria-hidden=${this._triggerTextHidden}
+              >${this._displayLabel}</span
+            >
+            ${this._renderToggleIndicator()}
+          </button>
+          ${this._renderRequiredText()}
+        </div>
+      `;
+    }
+
+    if (dialogMode) {
+      // Chips hold their own remove buttons, which can't nest in the opener button, so the
+      // field box holds both side by side.
+      return html`
+        <div id="anchor" part="anchor">
+          <div id="field" part="trigger" @click=${this._handleFieldClick}>
+            ${showChips ? this._renderChips() : nothing}
+
+            <button
+              id="trigger"
+              part="trigger-button"
+              type="button"
+              ?disabled=${this.disabled}
+              aria-haspopup="dialog"
+              aria-expanded=${this.open ? 'true' : 'false'}
+              aria-controls="dialog"
+              aria-describedby=${this._triggerDescription}
+              @keydown=${this._handleTriggerKeyDown}
+            >
+              ${this._renderTriggerName()}
+              <span part="value-display" aria-hidden=${this._triggerTextHidden}
+                >${this._displayLabel}</span
+              >
+              ${this._renderToggleIndicator()}
+            </button>
+          </div>
+          ${this._renderRequiredText()}
+        </div>
+      `;
+    }
 
     return html`
       <div id="anchor" part="anchor">
@@ -1640,12 +2632,11 @@ export class RCSelect extends LitElement {
           part="trigger"
           role="combobox"
           tabindex=${this.disabled ? '-1' : '0'}
-          aria-haspopup=${dialogMode ? 'dialog' : 'listbox'}
+          aria-haspopup="listbox"
           aria-expanded=${this.open ? 'true' : 'false'}
-          aria-controls=${dialogMode ? 'dialog' : 'listbox'}
+          aria-controls="listbox"
           aria-disabled=${this.disabled ? 'true' : 'false'}
           aria-required=${this.required ? 'true' : 'false'}
-          aria-label=${this.placeholder || nothing}
           @click=${this._handleTriggerClick}
           @keydown=${this._handleTriggerKeyDown}
         >
@@ -1653,25 +2644,56 @@ export class RCSelect extends LitElement {
 
           <span part="value-display">${this._displayLabel}</span>
 
-          <span part="toggle-indicator" aria-hidden="true">
-            <slot name="toggle-indicator">
-              <svg
-                width="10"
-                height="6"
-                viewBox="0 0 10 6"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <polyline points="1,1 5,5 9,1" />
-              </svg>
-            </slot>
-          </span>
+          ${this._renderToggleIndicator()}
         </div>
       </div>
     `;
+  }
+
+  /** Removes a chip's value when its button is activated, then keeps focus in the control. */
+  private _handleChipRemove(event: Event, value: string, pending: boolean): void {
+    event.stopPropagation();
+
+    const $chip = event.currentTarget as HTMLElement;
+    const $group = $chip.parentElement;
+    const index = $group ? [...$group.children].indexOf($chip) : -1;
+
+    pending ? this._removePendingValue(value) : this._removeValue(value);
+    void this.updateComplete.then(() => this._focusAfterChipRemoval($group, index, pending));
+  }
+
+  /**
+   * Chips render by position, so the removed value's button survives unless it was the last
+   * one. When that button held focus, focus falls to the page and a screen reader follows it.
+   * Focus the chip now at its position, the one before it, or the field the chips belong to.
+   */
+  private _focusAfterChipRemoval($group: Element | null, index: number, pending: boolean): void {
+    const root = this.renderRoot as ShadowRoot;
+    const active = document.activeElement;
+
+    if (!this.isConnected || root.activeElement || (active && active !== document.body)) {
+      return;
+    }
+
+    const $buttons = $group?.isConnected
+      ? [...$group.querySelectorAll<HTMLButtonElement>('rc-chip > button[part~="chip"]')]
+      : [];
+    const $neighbour = $buttons[Math.min(index, $buttons.length - 1)];
+
+    if ($neighbour) {
+      $neighbour.focus();
+
+      return;
+    }
+
+    const $field = pending
+      ? root.querySelector<HTMLElement>('#dialog-input, #dialog-listbox')
+      : this._$trigger;
+
+    // A combobox input opens its list on focus; this focus only returns it.
+    this._refocusingTrigger = true;
+    $field?.focus({ preventScroll: true });
+    this._refocusingTrigger = false;
   }
 
   /** Renders selected values as removable input chips inside the shared chip-group layout. */
@@ -1682,25 +2704,28 @@ export class RCSelect extends LitElement {
       <rc-chip-group part="chips" kind="generic" layout="wrap" aria-label=${text.selectedItems}>
         ${[...values].map((value) => {
           const label = this._labelFor(value);
+          const created = this._isCreated(value);
 
           return html`
             <rc-chip
               variant="input"
               removable
               data-value=${value}
-              @rc-chip-remove=${(event: Event) => {
-                event.stopPropagation();
-                pending ? this._removePendingValue(value) : this._removeValue(value);
-              }}
+              @rc-chip-remove=${(event: Event) => this._handleChipRemove(event, value, pending)}
             >
               <button
                 type="button"
-                part="chip"
+                part=${created ? 'chip chip-created' : 'chip'}
                 tabindex="-1"
-                aria-label=${text.remove(label)}
+                aria-label=${created ? text.removeCreated(label) : text.remove(label)}
                 @click=${(event: MouseEvent) => event.stopPropagation()}
                 @keydown=${(event: KeyboardEvent) => this._handleChipKeyDown(event, value)}
               >
+                ${created
+                  ? html`<svg part="chip-created-icon" aria-hidden="true" viewBox="0 0 24 24">
+                      <path d="M11 13H5v-2h6V5h2v6h6v2h-6v6h-2z" fill="currentColor" />
+                    </svg>`
+                  : nothing}
                 <span part="chip-label">${label}</span>
               </button>
               <span slot="remove-icon" part="chip-remove" aria-hidden="true">&#215;</span>

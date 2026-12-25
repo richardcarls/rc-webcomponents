@@ -1,12 +1,12 @@
 ---
 title: rc-chip
+description: 'Chip wrapper for native actions, links, filters, and inputs.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { ChipDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-chip
 
@@ -26,28 +26,9 @@ Chip wrapper for native actions, links, filters, suggestions, and inputs.
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
+<Install tag="rc-chip" />
 
-```sh
-npm install @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
-
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-chip/define';
-```
-
-## Markup
+## Usage
 
 ```html
 <rc-chip variant="filter">
@@ -64,9 +45,7 @@ import '@rcarls/rc-webcomponents/rc-chip/define';
 </rc-chip>
 ```
 
-Button-backed filter chips toggle `selected` on user activation and add
-`aria-pressed` only when the author has not supplied stronger toggle semantics.
-For form-backed filters, keep the native input inside a direct label:
+For a form-backed filter, keep the native input inside a direct label:
 
 ```html
 <rc-chip variant="filter">
@@ -74,9 +53,23 @@ For form-backed filters, keep the native input inside a direct label:
 </rc-chip>
 ```
 
+## Live demo
+
+<ChipDemo />
+
+## Accessibility
+
+The direct native button, link, or labeled input keeps its own role and keyboard behavior:
+Enter or Space activates a button, Enter follows a link, and Space toggles a checkbox or radio.
+
+Button-backed filter chips toggle `selected` on user activation and add
+`aria-pressed` only when the author has not supplied stronger toggle semantics.
+
 For removable chips, the direct native button is the sole removal action and
 fires `rc-chip-remove`. The trailing remove icon is presentational, so it does
 not add another tab stop or duplicate button semantics.
+
+## Theming
 
 Without a theme, button and link chips retain their browser appearance.
 Packaged themes opt into chip sizing, shape, selection colors, and focus
@@ -86,11 +79,7 @@ For asymmetric content such as a leading icon, use
 `--rc-chip-padding-inline-start` and `--rc-chip-padding-inline-end`. Both fall
 back to `--rc-chip-padding-inline`; the Material theme applies its documented
 8px leading-icon inset and icon-label gap automatically when the icon carries
-`data-rc-chip-icon`.
-
-## Live demo
-
-<ChipDemo />
+`data-rc-icon`.
 
 ## Groups
 

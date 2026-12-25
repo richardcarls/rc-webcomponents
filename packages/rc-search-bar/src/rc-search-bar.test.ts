@@ -5,6 +5,7 @@ import { render } from 'vitest-browser-lit';
 
 import { registerMessages } from '@rcarls/rc-common';
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
+import { expectIconBoxContract } from '../../../test-helpers/icon-slot.js';
 import './define.js';
 import type { RCSearchBar } from './rc-search-bar.js';
 
@@ -346,6 +347,24 @@ test('no slotted search input warns and degrades with no chrome', async () => {
   warn.mockRestore();
 });
 
+test('sizes 1em leading icons from --rc-search-bar-icon-size', async () => {
+  const screen = render(html`
+    <rc-search-bar data-testid="host" style="font-size: 14px; --rc-search-bar-icon-size: 24px">
+      <svg slot="leading" aria-hidden="true" width="1em" height="1em"></svg>
+      <input type="search" aria-label="Search" />
+    </rc-search-bar>
+  `);
+
+  const $host = (await screen.getByTestId('host').element()) as RCSearchBar;
+
+  await $host.updateComplete;
+
+  const $icon = $host.querySelector('svg')!;
+
+  expect($icon.getBoundingClientRect().width).toBe(24);
+  expect(getComputedStyle($host.querySelector('input')!).fontSize).toBe('14px');
+});
+
 test('has no automated accessibility violations with a live clear button', async () => {
   const screen = render(html`
     <div data-testid="wrap">
@@ -685,4 +704,14 @@ test('names the clear button in its own locale, and an override wins', async () 
   await host.updateComplete;
 
   expect(clear()).toBe('إلغاء');
+});
+
+test('the clear-icon slot follows the icon box contract', async () => {
+  await expectIconBoxContract({
+    markup: (icon) =>
+      `<rc-search-bar>${icon}<input type="search" aria-label="Search" value="abc" /></rc-search-bar>`,
+    box: (host) => host.shadowRoot!.querySelector('#clear-icon'),
+    slot: 'clear-icon',
+    sizeProperty: '--rc-search-bar-clear-icon-size',
+  });
 });

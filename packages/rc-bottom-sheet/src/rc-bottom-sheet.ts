@@ -1,3 +1,4 @@
+import type { PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 
 import { RCDialog } from '@rcarls/rc-dialog';
@@ -5,12 +6,14 @@ import { DialogGeometry } from '@rcarls/rc-dialog/geometry';
 import {
   cssText,
   cssZoom,
-  findExtremeSnapIndex,
   findNearestSnapIndex,
+  findNextSnapIndex,
   parseCssTime,
   type ResizeDirection,
   type ResizeLifecycleDetail,
   type ResizeOrigin,
+  defineLightDomBaseStyles,
+  rcToken,
 } from '@rcarls/rc-common';
 
 declare global {
@@ -41,8 +44,13 @@ export interface RCBottomSheetSnapDetail {
   /** Effective target height in pixels, after CSS size constraints. */
   height: number;
 
-  /** Whether the snap came from a drag release or a `snapTo()` call. */
-  trigger: 'drag' | 'api';
+  /**
+   * What moved the sheet: a drag release, activating the resize handle (a
+   * click, tap, Enter, or Space that didn't drag), a `snapTo()` call, or a
+   * close request (Escape, the back button, a light dismiss, a swipe dismiss,
+   * or `requestClose()`) that collapsed a `persistent` sheet.
+   */
+  trigger: 'drag' | 'activate' | 'api' | 'close-request';
 }
 
 const DEFAULT_SNAP_DURATION_MS = 300;
@@ -83,6 +91,14 @@ function splitSnapPoints(value: string): string[] {
 
 const LIGHT_DOM_CSS = cssText`
 @layer rc-base {
+  /*
+   * Like rc-dialog, the host only wraps the sheet's <dialog>. Without a box
+   * it takes no flex or grid slot in the element that contains it.
+   */
+  rc-bottom-sheet {
+    display: contents;
+  }
+
   rc-bottom-sheet > dialog {
     position: var(--rc-bottom-sheet-position, fixed);
     inset-block-start: auto;
@@ -95,6 +111,16 @@ const LIGHT_DOM_CSS = cssText`
     margin-block: 0;
     margin-inline: auto;
     overflow: auto;
+  }
+
+  /*
+   * A sheet open without the native open state (closed-by="none", or a
+   * collapsed persistent sheet) shows here. The consumer's own display for
+   * the dialog still wins.
+   */
+  rc-bottom-sheet:state(detached) > dialog:not([open]) {
+    display: block;
+    opacity: 1;
   }
 
   rc-bottom-sheet > dialog [data-rc-bottom-sheet-handle] {
@@ -134,6 +160,19 @@ const LIGHT_DOM_CSS = cssText`
     outline-offset: -0.25rem;
   }
 
+  /* The keyboard grip of a sheet without a handle shows only while focused. */
+  rc-bottom-sheet > dialog > [data-rc-resize-corner]:focus-visible {
+    outline: auto;
+  }
+
+  rc-bottom-sheet > dialog > [data-rc-resize-corner]:focus-visible::before {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border-radius: var(--rc-bottom-sheet-handle-radius, 999px);
+    background: var(--rc-bottom-sheet-handle-color, GrayText);
+  }
+
   /*
    * Opacity only, deliberately not a slide transform: several tests (and a
    * consumer's own layout code) read getBoundingClientRect() immediately
@@ -147,19 +186,19 @@ const LIGHT_DOM_CSS = cssText`
     rc-bottom-sheet > dialog[open] {
       opacity: 1;
       transition:
-        opacity var(--rc-motion-effects-duration-default, 200ms)
-          var(--rc-motion-effects-easing-enter, ease-out),
-        overlay var(--rc-motion-effects-duration-default, 200ms) allow-discrete,
-        display var(--rc-motion-effects-duration-default, 200ms) allow-discrete;
+        opacity ${rcToken('--rc-motion-effects-duration-default')}
+          ${rcToken('--rc-motion-effects-easing-enter')},
+        overlay ${rcToken('--rc-motion-effects-duration-default')} allow-discrete,
+        display ${rcToken('--rc-motion-effects-duration-default')} allow-discrete;
     }
 
     rc-bottom-sheet > dialog:not([open]) {
       opacity: 0;
       transition:
-        opacity var(--rc-motion-effects-duration-default, 200ms)
-          var(--rc-motion-effects-easing-exit, ease-in),
-        overlay var(--rc-motion-effects-duration-default, 200ms) allow-discrete,
-        display var(--rc-motion-effects-duration-default, 200ms) allow-discrete;
+        opacity ${rcToken('--rc-motion-effects-duration-default')}
+          ${rcToken('--rc-motion-effects-easing-exit')},
+        overlay ${rcToken('--rc-motion-effects-duration-default')} allow-discrete,
+        display ${rcToken('--rc-motion-effects-duration-default')} allow-discrete;
     }
 
     @starting-style {
@@ -170,14 +209,14 @@ const LIGHT_DOM_CSS = cssText`
 
     rc-bottom-sheet > dialog[open]::backdrop {
       opacity: 1;
-      transition: opacity var(--rc-motion-effects-duration-default, 200ms)
-        var(--rc-motion-effects-easing-enter, ease-out);
+      transition: opacity ${rcToken('--rc-motion-effects-duration-default')}
+        ${rcToken('--rc-motion-effects-easing-enter')};
     }
 
     rc-bottom-sheet > dialog:not([open])::backdrop {
       opacity: 0;
-      transition: opacity var(--rc-motion-effects-duration-default, 200ms)
-        var(--rc-motion-effects-easing-exit, ease-in);
+      transition: opacity ${rcToken('--rc-motion-effects-duration-default')}
+        ${rcToken('--rc-motion-effects-easing-exit')};
     }
 
     @starting-style {
@@ -189,9 +228,13 @@ const LIGHT_DOM_CSS = cssText`
 }
 `;
 
+const ensureLightDomBaseStyles = defineLightDomBaseStyles('rc-bottom-sheet', LIGHT_DOM_CSS);
+
 // Floor so a noisy near-zero-distance release can't misread as a decisive
 // fling; a real swipe travels at least this far even if it's very quick.
 const MIN_SWIPE_DISTANCE = 24;
+// Pointer travel, in pixels, below which a press on the handle is a tap.
+const MIN_TAP_SLOP = 4;
 
 // Space kept below a field the sheet grows to reveal above a keyboard.
 const FOCUS_REVEAL_MARGIN = 16;
@@ -258,14 +301,17 @@ function localHeight(target: HTMLElement): number {
  * the viewport block-end by default, while themes provide its visual surface.
  *
  * Dragging the resize handle past a decisive velocity in either direction
- * (a "swipe" or "fling," distinct from a slow deliberate drag) snaps
- * straight to the extreme `snap-points` entry in that direction — swipe up
- * to fully expand, swipe down to fully collapse — regardless of how close
- * the release position was to some other point. Below that velocity, the
- * sheet settles to whichever declared snap point is nearest the release
- * height. All settling, whether from a drag or from `snapTo()`, animates
- * over `--rc-bottom-sheet-snap-duration`, follows
- * `--rc-bottom-sheet-snap-easing`, and is skipped for
+ * (a "swipe" or "fling," distinct from a slow deliberate drag) settles at
+ * the next `snap-points` entry beyond the release height in that direction,
+ * as Material's Android bottom sheet uses the release position when choosing
+ * between half-expanded and expanded. A longer swipe can cross a snap point.
+ * Below that velocity, the sheet settles to whichever declared snap point is
+ * nearest the release height. Activating the handle without dragging it (a
+ * click, tap, Enter, or Space) steps to the next snap point, continuing in the
+ * direction the sheet last moved and turning back at the first or last point;
+ * a click listener on the handle that calls `preventDefault()` opts out. All
+ * settling, whether from a drag, the handle, or `snapTo()`, animates over `--rc-bottom-sheet-snap-duration`,
+ * follows `--rc-bottom-sheet-snap-easing`, and is skipped for
  * `prefers-reduced-motion: reduce`.
  *
  * Opening and closing themselves fade the surface and its backdrop through
@@ -291,8 +337,8 @@ function localHeight(target: HTMLElement): number {
  * @fires rc-dialog-close - Inherited from `rc-dialog`; fired after the sheet closes.
  * @fires rc-bottom-sheet-resize-start - Fires when an interactive resize begins.
  *   `detail: { height, inputType }`
- * @fires rc-bottom-sheet-snap - Fires after a drag release or `snapTo()` call
- *   settles at its snap target. `detail: { index, height, trigger }`, with `height` in the
+ * @fires rc-bottom-sheet-snap - Fires after a drag release, handle activation, or
+ *   `snapTo()` call settles at its snap target. `detail: { index, height, trigger }`, with `height` in the
  *   sheet's own CSS pixels, the unit of its snap points.
  *
  * @attr closed-by - Proxied to the inner `<dialog closedby="...">` attribute. Defaults to `any`, so
@@ -304,11 +350,17 @@ function localHeight(target: HTMLElement): number {
  * @attr resize-handle - CSS selector, scoped to the inner `<dialog>`, for explicit resize
  *   handles. Defaults to `[data-rc-bottom-sheet-handle]`; inherited from `rc-dialog`.
  * @attr snap-points - Whitespace-separated CSS heights, in ascending order, addressable by
- *   `snapTo()` and settled to on drag release. Accepts `calc()` and `var()`, resolved in the
- *   sheet's context when each snap applies; percentages are of the viewport height.
+ *   `snapTo()` and settled to on drag release. Accepts `calc()`, `var()`, and container query
+ *   units, resolved in the sheet's context when each snap applies; percentages are of the
+ *   viewport height.
+ * @attr persistent - Keeps the open sheet on screen at its lowest snap point instead of closing
+ *   it. Close requests collapse the sheet, and only an expanded sheet is an open `<dialog>`.
  * @attr swipe-dismiss - Whether a decisive downward swipe of at least 96 pixels requests close.
  * @attr swipe-velocity - Minimum release velocity, in pixels per second, that counts as a
  *   decisive swipe rather than a slow deliberate drag.
+ *
+ * @cssstate detached - While open without the native `<dialog>` open state: a non-modal sheet
+ *   with `closed-by="none"`, or a `persistent` sheet at its lowest snap point.
  *
  * @cssprop [--rc-bottom-sheet-bg=Canvas] - Sheet surface background.
  * @cssprop [--rc-bottom-sheet-color=CanvasText] - Sheet text color.
@@ -337,25 +389,9 @@ function localHeight(target: HTMLElement): number {
  */
 export class RCBottomSheet extends RCDialog {
   private static readonly swipeDismissThreshold = 96;
-  private static readonly _styledRoots = new Set<Document | ShadowRoot>();
 
   private static _ensureBaseStyles(root: Document | ShadowRoot): void {
-    if (RCBottomSheet._styledRoots.has(root)) {
-      return;
-    }
-
-    RCBottomSheet._styledRoots.add(root);
-
-    const $style = document.createElement('style');
-
-    $style.setAttribute('data-rc-light-dom-base', 'rc-bottom-sheet');
-    $style.textContent = LIGHT_DOM_CSS;
-
-    if (root instanceof Document) {
-      root.head.append($style);
-    } else {
-      root.append($style);
-    }
+    ensureLightDomBaseStyles(root);
   }
 
   // Sheets always resize, so their move and resize behavior loads with them.
@@ -365,14 +401,27 @@ export class RCBottomSheet extends RCDialog {
    * Bottom sheets close on Escape or a backdrop click by default.
    *
    * Set `closed-by="closerequest"` when a backdrop click must not close the
-   * sheet, or `closed-by="none"` when only explicit actions may close it.
+   * sheet, or `closed-by="none"` when only explicit actions may close it. A
+   * non-modal `none` sheet opens without the inner `<dialog>`'s `[open]`, as
+   * `rc-dialog` documents, so it never captures the system back button.
+   *
+   * @default 'any'
    */
-  @property({ type: String, attribute: 'closed-by', reflect: true })
-  override closedBy: 'any' | 'closerequest' | 'none' | '' = 'any';
+  @property({ type: String, attribute: 'closed-by', reflect: true, useDefault: true })
+  declare closedBy: 'any' | 'closerequest' | 'none' | '';
 
-  /** Bottom sheets resize vertically from the top edge by default. */
-  @property({ type: String, reflect: true })
-  override resize: ResizeDirection = 'vertical';
+  /**
+   * Bottom sheets resize vertically from the top edge by default.
+   *
+   * @default 'vertical'
+   */
+  @property({ type: String, reflect: true, useDefault: true })
+  declare resize: ResizeDirection;
+
+  protected static override _defaults: (typeof RCDialog)['_defaults'] = {
+    closedBy: 'any',
+    resize: 'vertical',
+  };
 
   /** Top-origin resizing keeps the sheet docked to the viewport bottom. */
   @property({ type: String, attribute: 'resize-origin' })
@@ -386,11 +435,17 @@ export class RCBottomSheet extends RCDialog {
    * Whitespace-separated CSS heights in ascending order.
    *
    * Each height becomes an addressable snap target. Slow releases choose the
-   * nearest target, while decisive swipes choose the first or last target.
-   * Any CSS length works, including `calc()` and `var()`, and is resolved in
+   * nearest target, while decisive swipes choose the next target beyond the
+   * release height in their direction. Any CSS length works, including
+   * `calc()`, `var()`, and container query units, and is resolved in
    * the sheet's own context when a snap is applied, so a custom property the
    * page animates (for example from a scroll timeline) is read at its current
    * value. Percentages are of the viewport height.
+   *
+   * A single point pairs with the sheet's natural height (its content height,
+   * capped by its CSS block-size limits) as a second stop at index 1 when that
+   * is taller, so a peek can expand to fit. Without points, a drag resizes
+   * freely and stays where it is released.
    */
   @property({ type: String, attribute: 'snap-points' })
   snapPoints = '';
@@ -398,19 +453,42 @@ export class RCBottomSheet extends RCDialog {
   /**
    * Whether a downward pointer resize of at least 96 pixels requests close.
    *
-   * When false, a decisive downward swipe settles at the first snap point.
+   * When false, a decisive downward swipe settles at the next snap point
+   * below the release height.
    */
   @property({ type: Boolean, attribute: 'swipe-dismiss' })
   swipeDismiss = true;
 
   /**
    * Minimum release velocity, in pixels per second, that counts as a decisive
-   * swipe rather than a slow deliberate drag. A swipe jumps straight to the
-   * extreme `snap-points` entry in its direction; below this, the release
-   * settles to the nearest point instead.
+   * swipe rather than a slow deliberate drag. A swipe settles at the next
+   * `snap-points` entry beyond the release height in its direction; below
+   * this, the release settles to the nearest point instead.
    */
   @property({ type: Number, attribute: 'swipe-velocity' })
   swipeVelocity = 500;
+
+  /**
+   * Keeps the open sheet on screen as a standard (non-modal) bottom sheet
+   * that collapses instead of closing.
+   *
+   * At its lowest snap point the sheet is collapsed: it shows through
+   * inline styles while the inner `<dialog>` stays closed, so the dialog
+   * does not capture Escape or the system back button. Above that point the
+   * sheet is expanded and its `<dialog>` is open, always non-modal, and a
+   * close request allowed by `closed-by` (Escape, the back button, or a light
+   * dismiss) collapses it with an `rc-bottom-sheet-snap` event whose trigger
+   * is `close-request`. `requestClose()` and a swipe dismiss collapse it the
+   * same way. Each fires the cancelable `rc-dialog-request-close` first; a
+   * canceled swipe returns the sheet to its snap point. `close()` or
+   * `open = false` still hides the sheet, and so does a close request on a
+   * sheet without `snap-points`, which has nothing to collapse to.
+   *
+   * With `closed-by="none"`, an expanded sheet's `<dialog>` stays closed
+   * too, so only the app collapses it.
+   */
+  @property({ type: Boolean, reflect: true })
+  persistent = false;
 
   private readonly _reducedMotion =
     typeof window !== 'undefined' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -447,6 +525,116 @@ export class RCBottomSheet extends RCDialog {
     this._revealFocusedField();
   };
 
+  // Which way activating the handle steps through the snap points: up (1)
+  // until the last point, then down (-1) until the first.
+  private _activateDirection: 1 | -1 = 1;
+  // Maximum pointer displacement during the last resize gesture, so a drag
+  // that returns to its starting height doesn't also count as a tap.
+  private _lastGestureDistance = 0;
+
+  private readonly _onClick = (event: MouseEvent): void => {
+    const $dialog = this._$dialog;
+
+    if (event.defaultPrevented || !this.open || !$dialog) {
+      return;
+    }
+
+    const $target = event.target instanceof Element ? event.target : null;
+    // Without an authored handle, the injected grip is the sheet's own direct child.
+    const $grip = $target?.closest('[data-rc-resize-corner]');
+    const $handle =
+      $grip?.parentElement === $dialog
+        ? $grip
+        : this.resizeHandle
+          ? $target?.closest(this.resizeHandle)
+          : null;
+
+    if (!$handle || !$dialog.contains($handle) || $handle.closest('rc-bottom-sheet') !== this) {
+      return;
+    }
+
+    // detail is 0 for keyboard activation, which never drags.
+    const dragged = event.detail > 0 && this._lastGestureDistance >= MIN_TAP_SLOP;
+
+    this._lastGestureDistance = 0;
+
+    if (dragged) {
+      return;
+    }
+
+    const points = this._resolvedSnapPoints();
+    const next = this._nextActivationIndex(points);
+
+    if (next !== null) {
+      this._snapToIndex(next, 'animated', 'activate', points);
+    }
+  };
+
+  /**
+   * The snap index that activating the handle moves to: the next stop in the
+   * direction the sheet last moved, turning back at the first or last stop.
+   * Null without at least two stops.
+   */
+  private _nextActivationIndex(points: number[]): number | null {
+    const $dialog = this._$dialog;
+
+    if (!$dialog || points.length < 2) {
+      return null;
+    }
+
+    const current = Math.min(
+      this._lastSnapIndex ?? findNearestSnapIndex(points, localHeight($dialog)),
+      points.length - 1,
+    );
+    const next = current + this._activateDirection;
+
+    return next < 0 || next >= points.length ? current - this._activateDirection : next;
+  }
+
+  /**
+   * The snap index that activating the resize handle would move to next, or
+   * `null` when the sheet is closed or has fewer than two stops. Read it after
+   * `rc-bottom-sheet-snap` to label the handle, such as "Expand" or "Collapse".
+   */
+  get nextActivationIndex(): number | null {
+    return this.open ? this._nextActivationIndex(this._resolvedSnapPoints()) : null;
+  }
+
+  // The natural height of the open sheet, kept for while a snap animation
+  // owns its height and it can't be measured.
+  private _naturalHeight: number | undefined;
+
+  /**
+   * The open sheet's natural height: its content height, capped by its CSS
+   * block-size limits. Measured with the snap and drag geometry lifted, then
+   * restored.
+   */
+  private _measureNaturalHeight(): number | undefined {
+    const $dialog = this._$dialog;
+
+    // A non-modal closed-by="none" sheet is open without the native state.
+    if (!$dialog || !this.open) {
+      return undefined;
+    }
+
+    if (this._activeSnapAnimation) {
+      return this._naturalHeight;
+    }
+
+    const saved = $dialog.style.cssText;
+
+    for (const property of DOCK_RELEASED_PROPERTIES) {
+      $dialog.style.removeProperty(property);
+    }
+
+    $dialog.style.removeProperty('height');
+    $dialog.style.removeProperty('block-size');
+    this._naturalHeight = localHeight($dialog);
+    $dialog.style.cssText = saved;
+
+    return this._naturalHeight;
+  }
+
   private readonly _onFocusOut = (event: FocusEvent): void => {
     const $dialog = this._$dialog;
 
@@ -472,6 +660,7 @@ export class RCBottomSheet extends RCDialog {
     window.addEventListener('resize', this._onWindowResize);
     this.addEventListener('focusin', this._onFocusIn);
     this.addEventListener('focusout', this._onFocusOut);
+    this.addEventListener('click', this._onClick);
   }
 
   override disconnectedCallback(): void {
@@ -479,6 +668,7 @@ export class RCBottomSheet extends RCDialog {
     window.removeEventListener('resize', this._onWindowResize);
     this.removeEventListener('focusin', this._onFocusIn);
     this.removeEventListener('focusout', this._onFocusOut);
+    this.removeEventListener('click', this._onClick);
   }
 
   /**
@@ -509,6 +699,86 @@ export class RCBottomSheet extends RCDialog {
     this._snapToIndex(Math.trunc(index), behavior, 'api');
   }
 
+  /**
+   * Requests a cancelable close. A persistent sheet with snap points collapses
+   * to its lowest point instead of closing.
+   */
+  override requestClose(returnValue?: string): void {
+    if (!this._collapses()) {
+      super.requestClose(returnValue);
+
+      return;
+    }
+
+    this._requestCollapse();
+  }
+
+  /** Whether close requests collapse the sheet: persistent, with snap points. */
+  private _collapses(): boolean {
+    return this.persistent && this._resolvedSnapPoints().length > 0;
+  }
+
+  /**
+   * Collapses an open persistent sheet unless a listener cancels the
+   * `rc-dialog-request-close` it fires first, as a native close request
+   * would. Returns whether the sheet collapses.
+   */
+  private _requestCollapse(): boolean {
+    if (!this.open) {
+      return false;
+    }
+
+    const request = new Event('cancel', { cancelable: true });
+
+    this._onCancel(request);
+
+    if (request.defaultPrevented) {
+      return false;
+    }
+
+    this._snapToIndex(0, 'animated', 'close-request');
+
+    return true;
+  }
+
+  override updated(changed: PropertyValues<this>): void {
+    super.updated(changed);
+
+    const $dialog = this._$dialog;
+
+    if ($dialog && changed.has('persistent')) {
+      this._syncOpenMode($dialog);
+    }
+  }
+
+  protected override _resolveModal(modal: boolean): boolean {
+    return this.persistent ? false : modal;
+  }
+
+  protected override _opensDetached(modal: boolean): boolean {
+    if (!this.persistent) {
+      return super._opensDetached(modal);
+    }
+
+    return this.closedBy === 'none' || (this._lastSnapIndex ?? 0) === 0;
+  }
+
+  /** A close request collapses an expanded persistent sheet instead. */
+  protected override _interceptNativeClose(): boolean {
+    const $dialog = this._$dialog;
+
+    // Without snap points there is nothing to collapse to, so it closes.
+    if (!$dialog || !this._collapses()) {
+      return false;
+    }
+
+    this._setDetachedOpen(true);
+    this._snapToIndex(0, 'animated', 'close-request');
+    this.requestUpdate('open');
+
+    return true;
+  }
+
   protected override _applyOpen(
     open: boolean,
     silent: boolean,
@@ -527,6 +797,8 @@ export class RCBottomSheet extends RCDialog {
   }
 
   protected override _onResizeStart(detail: ResizeLifecycleDetail): void {
+    this._lastGestureDistance = 0;
+
     // A gesture interrupts a running snap. The resize controller has already
     // pinned the animated box inline, so dropping the animation's forwards
     // fill keeps the sheet where it is instead of letting the snap settle
@@ -543,9 +815,24 @@ export class RCBottomSheet extends RCDialog {
     );
   }
 
+  protected override _onResize(detail: ResizeLifecycleDetail): void {
+    if (detail.inputType === 'pointer') {
+      this._lastGestureDistance = Math.max(this._lastGestureDistance, Math.abs(detail.deltaY));
+    }
+  }
+
   protected override _onResizeEnd(detail: ResizeLifecycleDetail): void {
+    if (detail.inputType === 'pointer') {
+      this._lastGestureDistance = Math.max(this._lastGestureDistance, Math.abs(detail.deltaY));
+    }
+
     if (detail.inputType === 'pointer' && this.swipeDismiss && this._shouldSwipeDismiss(detail)) {
-      this.requestClose();
+      if (!this._collapses()) {
+        this.requestClose();
+      } else if (!this._requestCollapse()) {
+        // A canceled collapse returns the dragged sheet to where it was.
+        this._snapToIndex(this._lastSnapIndex ?? 0, 'animated', 'drag');
+      }
 
       return;
     }
@@ -560,10 +847,11 @@ export class RCBottomSheet extends RCDialog {
       distance >= MIN_SWIPE_DISTANCE &&
       Math.abs(velocity) >= this.swipeVelocity
     ) {
-      // Decisive fling: jump to the extreme point in the swipe direction,
-      // regardless of proximity to some other point. Height grows as the
-      // sheet is dragged upward, so a positive velocity is a swipe up.
-      const targetIndex = findExtremeSnapIndex(points, velocity > 0 ? 1 : -1);
+      // Decisive fling: settle at the next point beyond the release height
+      // in the swipe direction, regardless of proximity to some other point.
+      // Height grows as the sheet is dragged upward, so a positive velocity
+      // is a swipe up.
+      const targetIndex = findNextSnapIndex(points, detail.height, velocity > 0 ? 1 : -1);
 
       this._snapToIndex(targetIndex, 'animated', 'drag', points);
 
@@ -581,7 +869,7 @@ export class RCBottomSheet extends RCDialog {
   }
 
   private _snapToNearestPoint(
-    trigger: 'drag' | 'api' = 'api',
+    trigger: RCBottomSheetSnapDetail['trigger'] = 'api',
     points = this._resolvedSnapPoints(),
   ): void {
     const $dialog = this._$dialog;
@@ -599,7 +887,7 @@ export class RCBottomSheet extends RCDialog {
   private _snapToIndex(
     index: number,
     behavior: 'animated' | 'instant',
-    trigger: 'drag' | 'api',
+    trigger: RCBottomSheetSnapDetail['trigger'],
     points = this._resolvedSnapPoints(),
   ): void {
     const $dialog = this._$dialog;
@@ -614,10 +902,19 @@ export class RCBottomSheet extends RCDialog {
     const clampedIndex = Math.max(0, Math.min(index, points.length - 1));
     const requestedHeight = points[clampedIndex];
 
+    if (this._lastSnapIndex !== null && clampedIndex !== this._lastSnapIndex) {
+      this._activateDirection = clampedIndex > this._lastSnapIndex ? 1 : -1;
+    }
+
     this._lastSnapIndex = clampedIndex;
 
+    // A persistent sheet's <dialog> is open only while it is expanded.
+    if (this.persistent) {
+      this._syncOpenMode($dialog);
+    }
+
     // An in-flight animation wins over inline geometry in the cascade. Pin
-    // its current visual box before cancelling so the constrained target can
+    // its current visual box before canceling so the constrained target can
     // be measured without jumping back to the prior snap point.
     this._activeSnapAnimation?.cancel();
     this._activeSnapAnimation = null;
@@ -647,7 +944,7 @@ export class RCBottomSheet extends RCDialog {
     behavior: 'animated' | 'instant',
     onSettled: () => void,
   ): void {
-    // Measure before cancelling any in-flight animation. `_snapToIndex()`
+    // Measure before canceling any in-flight animation. `_snapToIndex()`
     // normally docks and cancels first, while this ordering also keeps direct
     // calls robust if applying a snap is refactored later.
     const fromHeight = localHeight($dialog);
@@ -816,7 +1113,19 @@ export class RCBottomSheet extends RCDialog {
       this._measureSnapPoints(measured, resolved, viewportHeight);
     }
 
-    return resolved.filter((point) => Number.isFinite(point) && point > 0);
+    const points = resolved.filter((point) => Number.isFinite(point) && point > 0);
+
+    // A single declared point pairs with the sheet's natural height, so the
+    // sheet has somewhere to expand to, such as a peek that opens to fit.
+    if (points.length === 1) {
+      const natural = this._measureNaturalHeight();
+
+      if (natural !== undefined && natural >= points[0] + 1) {
+        points.push(natural);
+      }
+    }
+
+    return points;
   }
 
   private _measureSnapPoints(

@@ -1,11 +1,17 @@
-import { LitElement, html, type PropertyValues } from 'lit';
+import { LitElement, html, isServer, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 
 import {
   cssText,
   getDirectChildren,
+  HydrationController,
   NativeChildController,
   warnMissingDirectChild,
+  defineLightDomBaseStyles,
+  MorphRecoveryController,
+  setCustomState,
+  rcToken,
+  optionalInternals,
 } from '@rcarls/rc-common';
 
 import fieldStyles from './rc-field.styles.js';
@@ -18,13 +24,16 @@ declare global {
 
 export type RCFieldControl = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
+/** Direct children that own the native control: the RC controls, or any element marked. */
+const CONTROL_PROVIDER = ':is([data-rc-field-control], rc-select, rc-combobox, rc-textarea)';
+
 const CONTROL_SELECTOR = [
   ':scope > input',
   ':scope > textarea',
   ':scope > select',
-  ':scope > [data-rc-field-control] > input',
-  ':scope > [data-rc-field-control] > textarea',
-  ':scope > [data-rc-field-control] > select',
+  `:scope > ${CONTROL_PROVIDER} > input`,
+  `:scope > ${CONTROL_PROVIDER} > textarea`,
+  `:scope > ${CONTROL_PROVIDER} > select`,
   ':scope > fieldset',
 ].join(', ');
 
@@ -41,7 +50,7 @@ const LIGHT_DOM_CSS = cssText`
     flex: 1 1 auto;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0 var(--rc-field-control-gap, var(--rc-control-gap, 0.25rem));
+    gap: 0 var(--rc-field-control-gap, ${rcToken('--rc-control-gap')});
     min-inline-size: 0;
     margin: 0;
     padding: 0;
@@ -56,7 +65,7 @@ const LIGHT_DOM_CSS = cssText`
     box-sizing: border-box;
     margin: 0;
     padding: 0;
-    color: var(--rc-field-label-color, var(--rc-field-text, CanvasText));
+    color: var(--rc-field-label-color, ${rcToken('--rc-field-text')});
     line-height: 1.25;
   }
 
@@ -81,11 +90,13 @@ const LIGHT_DOM_CSS = cssText`
     flex: 1 1 0;
   }
 
-  rc-field > fieldset > :is(select, [data-rc-field-control]) {
+  rc-field > fieldset > :is(select, [data-rc-field-control], rc-select, rc-combobox, rc-textarea) {
     flex: none;
   }
 }
 `;
+
+const ensureLightDomBaseStyles = defineLightDomBaseStyles('rc-field', LIGHT_DOM_CSS);
 
 const TEXT_INPUT_TYPES = new Set([
   'date',
@@ -123,9 +134,10 @@ function groupControls($group: HTMLFieldSetElement): RCFieldControl[] {
  * control and wires a slotted label, hint, and error without replacing author-provided ARIA
  * references. Programmatic native value writes are visible after calling `sync()`.
  *
- * Derived host attributes expose `data-focused`, `data-populated`, `data-disabled`,
- * `data-readonly`, `data-required`, `data-invalid`, `data-multiline`, `data-has-label`, and
- * `data-validation-attempted` for themes.
+ * Derived custom states expose `:state(focused)`, `:state(populated)`, `:state(disabled)`,
+ * `:state(readonly)`, `:state(invalid)`, and `:state(multiline)` for themes. Structure needs no
+ * state: select a label with `:has(> [slot='label'])`, a group with `:has(> fieldset)`, and a
+ * control provider with `:has(> :is([data-rc-field-control], rc-select, rc-combobox, rc-textarea))`.
  *
  * A direct `<fieldset>` child groups several native controls into one field, such as an amount
  * and its unit. Its `<legend>` names the group and shows as the field label, and each control
@@ -137,7 +149,8 @@ function groupControls($group: HTMLFieldSetElement): RCFieldControl[] {
  * @see {@link https://m3.material.io/components/text-fields/overview Material Design 3 text fields}
  *
  * @slot - Required native `<input>`, `<textarea>`, or `<select>` control. An enhancing direct
- *   child marked `data-rc-field-control` may own the native control as its direct child. A
+ *   `rc-select`, `rc-combobox`, or `rc-textarea` child, or another enhancing child marked
+ *   `data-rc-field-control`, may own the native control as its direct child. A
  *   `<fieldset>` with a `<legend>` instead groups several controls into one field.
  * @slot label - Visible label; use a native `<label>` unless an ancestor label wraps the field
  * @slot leading - Leading icon or control outside the editable content
@@ -149,37 +162,32 @@ function groupControls($group: HTMLFieldSetElement): RCFieldControl[] {
  *
  * @attr counter - Shows the current native value length and `maxlength`, when present
  * @attr invalid - Forces invalid presentation and supplies native `aria-invalid` when absent
- * @attr [data-focused] - Present while the native control has focus
- * @attr [data-populated] - Present while the native control has a value, or a single select's
- *   selected option has visible label text
- * @attr [data-disabled] - Mirrors the native control's disabled state
- * @attr [data-readonly] - Mirrors the native control's readonly state
- * @attr [data-required] - Mirrors the native control's required state
- * @attr [data-invalid] - Present while an attempted or forced validation state is invalid
- * @attr [data-multiline] - Present when the native control is a textarea
- * @attr [data-has-label] - Present when the field has content in its label slot
- * @attr [data-validation-attempted] - Present after the native control dispatches `invalid`
- * @attr [data-control-provider] - Present when an enhancing direct child owns the native control
- * @attr [data-group] - Present when a `<fieldset>` groups several controls into the field
+ * @cssstate focused - While the native control, its provider, or the group has focus
+ * @cssstate populated - While the native control has a value, or a single select's selected
+ *   option has visible label text
+ * @cssstate disabled - While the field is disabled; a control provider's own `disabled` wins
+ * @cssstate readonly - While the native input or textarea is readonly
+ * @cssstate invalid - While an attempted or forced validation state is invalid
+ * @cssstate multiline - While the native control is a textarea outside a group
  *
- * @cssprop [--rc-field-min-block-size=var(--rc-control-block-size, 2.5rem)] - Minimum field surface block size
- * @cssprop [--rc-field-gap=var(--rc-control-gap, 0.5rem)] - Gap between leading, content, and trailing regions
- * @cssprop [--rc-field-padding=var(--rc-control-padding-block, 0.5rem) var(--rc-control-padding-inline, 0.75rem)] - Field surface padding
- * @cssprop [--rc-field-border=var(--rc-border, 1px solid ButtonBorder)] - Field surface border
- * @cssprop [--rc-field-radius=var(--rc-control-radius, 0.125rem)] - Field surface corner radius
- * @cssprop [--rc-field-background=var(--rc-field, Field)] - Field surface background
- * @cssprop [--rc-field-color=var(--rc-field-text, FieldText)] - Input and affix text color
- * @cssprop [--rc-field-label-color=var(--rc-field-text, CanvasText)] - Label color
- * @cssprop [--rc-field-control-gap=var(--rc-control-gap, 0.25rem)] - Gap between control and prefix or suffix
- * @cssprop [--rc-field-supporting-gap=var(--rc-control-gap, 0.5rem)] - Gap between supporting text and counter
+ * @cssprop [--rc-field-min-block-size=var(--rc-control-block-size)] - Minimum field surface block size
+ * @cssprop [--rc-field-gap=var(--rc-control-gap)] - Gap between leading, content, and trailing regions
+ * @cssprop [--rc-field-padding=var(--rc-control-padding-block) var(--rc-control-padding-inline)] - Field surface padding
+ * @cssprop [--rc-field-border=var(--rc-border)] - Field surface border
+ * @cssprop [--rc-field-radius=var(--rc-control-radius)] - Field surface corner radius
+ * @cssprop [--rc-field-background=var(--rc-field)] - Field surface background
+ * @cssprop [--rc-field-color=var(--rc-field-text)] - Input and affix text color
+ * @cssprop [--rc-field-label-color=var(--rc-field-text)] - Label color
+ * @cssprop [--rc-field-control-gap=var(--rc-control-gap)] - Gap between control and prefix or suffix
+ * @cssprop [--rc-field-supporting-gap=var(--rc-control-gap)] - Gap between supporting text and counter
  * @cssprop [--rc-field-supporting-padding-block-start=0.25rem] - Supporting text top padding
- * @cssprop [--rc-field-supporting-padding-inline=var(--rc-control-padding-inline, 0.75rem)] - Supporting text inline padding
- * @cssprop [--rc-field-supporting-color=var(--rc-field-text, CanvasText)] - Hint and counter color
+ * @cssprop [--rc-field-supporting-padding-inline=var(--rc-control-padding-inline)] - Supporting text inline padding
+ * @cssprop [--rc-field-supporting-color=var(--rc-field-text)] - Hint and counter color
  * @cssprop [--rc-field-supporting-font-size=0.75rem] - Hint, error, and counter font size
  * @cssprop [--rc-field-error-color=Mark] - Invalid outline, label, and error color
- * @cssprop [--rc-field-disabled-opacity=var(--rc-disabled-opacity, 0.6)] - Disabled field opacity
- * @cssprop [--rc-field-focus-outline=var(--rc-focus-ring, 2px solid Highlight)] - Focus outline
- * @cssprop [--rc-field-focus-outline-offset=var(--rc-focus-ring-offset, 0)] - Focus outline offset
+ * @cssprop [--rc-field-disabled-opacity=var(--rc-disabled-opacity)] - Disabled field opacity
+ * @cssprop [--rc-field-focus-outline=var(--rc-focus-ring)] - Focus outline
+ * @cssprop [--rc-field-focus-outline-offset=var(--rc-focus-ring-offset)] - Focus outline offset
  *
  * @csspart field - Field surface
  * @csspart content - Label and editable content column
@@ -195,30 +203,17 @@ function groupControls($group: HTMLFieldSetElement): RCFieldControl[] {
  * @csspart counter - Character counter
  */
 export class RCField extends LitElement {
+  /** Writes the element's attributes again after a DOM morph removes them. */
+  protected readonly _morphRecovery = new MorphRecoveryController(this);
+
+  private readonly _internals = optionalInternals(this);
+
   static styles = [fieldStyles];
 
-  private static readonly _styledRoots = new WeakSet<Document | ShadowRoot>();
+  protected readonly _hydration = new HydrationController(this);
 
   private static _ensureBaseStyles(root: Node): void {
-    if (
-      !(root instanceof Document || root instanceof ShadowRoot) ||
-      RCField._styledRoots.has(root)
-    ) {
-      return;
-    }
-
-    RCField._styledRoots.add(root);
-
-    const $style = (root instanceof Document ? root : root.ownerDocument).createElement('style');
-
-    $style.setAttribute('data-rc-light-dom-base', 'rc-field');
-    $style.textContent = LIGHT_DOM_CSS;
-
-    if (root instanceof Document) {
-      root.head.append($style);
-    } else {
-      root.append($style);
-    }
+    ensureLightDomBaseStyles(root);
   }
 
   /** Shows the current native value length and `maxlength`, when present. */
@@ -266,13 +261,7 @@ export class RCField extends LitElement {
   private _readOnly = false;
 
   @state()
-  private _required = false;
-
-  @state()
   private _multiline = false;
-
-  @state()
-  private _grouped = false;
 
   @state()
   private _validationAttempted = false;
@@ -318,7 +307,8 @@ export class RCField extends LitElement {
         warnMissingDirectChild(this, {
           selector: CONTROL_SELECTOR,
           childDescription:
-            'native <input> or <textarea>, optionally inside a data-rc-field-control provider, ' +
+            'native <input> or <textarea>, optionally inside rc-select, rc-combobox, rc-textarea, or ' +
+            'another provider marked data-rc-field-control, ' +
             'or a <fieldset> grouping several controls',
         });
       }
@@ -379,6 +369,11 @@ export class RCField extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
+    // The native control's state is only readable in a browser.
+    if (isServer) {
+      return;
+    }
+
     if (changed.has('invalid') || changed.has('counter')) {
       this._syncState();
       this._syncAssociations();
@@ -425,7 +420,6 @@ export class RCField extends LitElement {
   private _setupGroup($group: HTMLFieldSetElement): void {
     this._$groupRef = new WeakRef($group);
     this._$controlProviderRef = null;
-    this._grouped = true;
     this._focused = $group.matches(':focus-within');
     this._validationAttempted = false;
     this._nativeInvalid = false;
@@ -460,7 +454,6 @@ export class RCField extends LitElement {
     $group.removeEventListener('compositionend', this._onCompositionEnd);
     this._groupObserver?.disconnect();
     this._$groupRef = null;
-    this._grouped = false;
     this._$formRef?.deref()?.removeEventListener('reset', this._onFormReset);
     this._$formRef = null;
     this._restoreAssociations($group);
@@ -492,7 +485,7 @@ export class RCField extends LitElement {
   private _setupControl($control: RCFieldControl | null): void {
     this._$controlRef = $control ? new WeakRef($control) : null;
 
-    const $provider = $control?.parentElement?.matches('[data-rc-field-control]')
+    const $provider = $control?.parentElement?.matches(CONTROL_PROVIDER)
       ? $control.parentElement
       : null;
 
@@ -673,7 +666,6 @@ export class RCField extends LitElement {
       : this._effectiveDisabled($control);
 
     this._readOnly = $control instanceof HTMLSelectElement ? false : ($control?.readOnly ?? false);
-    this._required = $controls.some(($item) => $item.required);
     this._multiline = !$group && $control instanceof HTMLTextAreaElement;
 
     if ($control && this._validationAttempted) {
@@ -704,17 +696,12 @@ export class RCField extends LitElement {
   }
 
   private _reflectStates(): void {
-    this.toggleAttribute('data-focused', this._focused);
-    this.toggleAttribute('data-populated', this._populated);
-    this.toggleAttribute('data-disabled', this._disabled);
-    this.toggleAttribute('data-readonly', this._readOnly);
-    this.toggleAttribute('data-required', this._required);
-    this.toggleAttribute('data-invalid', this._effectiveInvalid());
-    this.toggleAttribute('data-multiline', this._multiline);
-    this.toggleAttribute('data-has-label', this._hasLabel);
-    this.toggleAttribute('data-validation-attempted', this._validationAttempted);
-    this.toggleAttribute('data-control-provider', this._$controlProviderRef?.deref() !== undefined);
-    this.toggleAttribute('data-group', this._grouped);
+    setCustomState(this._internals, 'focused', this._focused);
+    setCustomState(this._internals, 'populated', this._populated);
+    setCustomState(this._internals, 'disabled', this._disabled);
+    setCustomState(this._internals, 'readonly', this._readOnly);
+    setCustomState(this._internals, 'invalid', this._effectiveInvalid());
+    setCustomState(this._internals, 'multiline', this._multiline);
   }
 
   private _effectiveInvalid(): boolean {
@@ -939,6 +926,7 @@ export class RCField extends LitElement {
     if ($provider && $origin.closest("label[slot='label']")) {
       event.preventDefault();
       $provider.focus();
+      this._showSelectPicker($control);
 
       return;
     }
@@ -948,6 +936,35 @@ export class RCField extends LitElement {
     }
 
     ($provider ?? $control).focus();
+    this._showSelectPicker($control);
+  }
+
+  /**
+   * Focus alone leaves a native select closed, so a tap on the field's label or padding
+   * opens its picker, as a tap on the select would. A select an enhancing provider hides
+   * is skipped, and so is every select where the browser lacks `showPicker()`.
+   */
+  private _showSelectPicker($control: RCFieldControl): void {
+    if (
+      !($control instanceof HTMLSelectElement) ||
+      $control.disabled ||
+      typeof $control.showPicker !== 'function'
+    ) {
+      return;
+    }
+
+    try {
+      const visible =
+        typeof $control.checkVisibility === 'function'
+          ? $control.checkVisibility()
+          : $control.getClientRects().length > 0;
+
+      if (visible) {
+        $control.showPicker();
+      }
+    } catch {
+      // Without transient user activation, or where the browser refuses, focus remains.
+    }
   }
 
   private _slotClass(hasContent: boolean): string {
@@ -955,39 +972,56 @@ export class RCField extends LitElement {
   }
 
   protected override render() {
-    const invalid = this._effectiveInvalid();
-    const $control = this.control;
+    // The server cannot see the native control or slotted content, so hydrate as
+    // if they were absent first.
+    const serverView = this._hydration.serverView;
+    const invalid = !serverView && this._effectiveInvalid();
+    const $control = serverView ? null : this.control;
     const length = $control?.value.length ?? 0;
-    const maxLength = $control instanceof HTMLSelectElement ? -1 : ($control?.maxLength ?? -1);
+    const maxLength =
+      !$control || $control instanceof HTMLSelectElement ? -1 : ($control.maxLength ?? -1);
     const counterText = maxLength >= 0 ? `${length} / ${maxLength}` : String(length);
-    const hasError = invalid && (this._hasError || this._validationMessage);
-    const hasSupporting = this._hasHint || hasError || this.counter;
+    const hasError =
+      invalid && ((!serverView && this._hasError) || (serverView ? '' : this._validationMessage));
+    const hasSupporting = (!serverView && this._hasHint) || hasError || this.counter;
 
     return html`
       <div
         id="field"
         part="field"
-        class=${this._hasControl ? '' : 'empty'}
+        class=${!serverView && this._hasControl ? '' : 'empty'}
         @click=${this._handleSurfaceClick}
       >
-        <span id="leading" part="leading" class=${this._slotClass(this._hasLeading)}>
+        <span id="leading" part="leading" class=${this._slotClass(!serverView && this._hasLeading)}>
           <slot name="leading" @slotchange=${this._queueSync}></slot>
         </span>
         <span id="content" part="content">
-          <span id="label" part="label" class=${this._slotClass(this._hasLabel)}>
+          <span id="label" part="label" class=${this._slotClass(!serverView && this._hasLabel)}>
             <slot name="label" @slotchange=${this._queueSync}></slot>
           </span>
           <span id="control" part="control">
-            <span id="prefix" part="prefix" class=${this._slotClass(this._hasPrefix)}>
+            <span
+              id="prefix"
+              part="prefix"
+              class=${this._slotClass(!serverView && this._hasPrefix)}
+            >
               <slot name="prefix" @slotchange=${this._queueSync}></slot>
             </span>
             <slot @slotchange=${this._queueSync}></slot>
-            <span id="suffix" part="suffix" class=${this._slotClass(this._hasSuffix)}>
+            <span
+              id="suffix"
+              part="suffix"
+              class=${this._slotClass(!serverView && this._hasSuffix)}
+            >
               <slot name="suffix" @slotchange=${this._queueSync}></slot>
             </span>
           </span>
         </span>
-        <span id="trailing" part="trailing" class=${this._slotClass(this._hasTrailing)}>
+        <span
+          id="trailing"
+          part="trailing"
+          class=${this._slotClass(!serverView && this._hasTrailing)}
+        >
           <slot name="trailing" @slotchange=${this._queueSync}></slot>
         </span>
       </div>
@@ -996,7 +1030,9 @@ export class RCField extends LitElement {
           <slot name="hint" @slotchange=${this._queueSync}></slot>
         </span>
         <span id="error" part="error" ?hidden=${!hasError}>
-          <slot name="error" @slotchange=${this._queueSync}>${this._validationMessage}</slot>
+          <slot name="error" @slotchange=${this._queueSync}
+            >${serverView ? '' : this._validationMessage}</slot
+          >
         </span>
         <span id="counter" part="counter" ?hidden=${!this.counter}>${counterText}</span>
       </div>

@@ -14,7 +14,7 @@
     --rc-list-item-active-bg: color-mix(
       in srgb,
       var(--md-sys-color-on-surface, CanvasText)
-        calc(var(--md-sys-state-pressed-state-layer-opacity, 0.12) * 100%),
+        calc(var(--md-sys-state-pressed-state-layer-opacity, 0.1) * 100%),
       transparent
     );
     --rc-list-item-selected-bg: var(--md-sys-color-secondary-container, Highlight);
@@ -40,7 +40,7 @@
     --rc-list-item-focus-state-layer-opacity: var(--md-sys-state-focus-state-layer-opacity, 0.1);
     --rc-list-item-pressed-state-layer-opacity: var(
       --md-sys-state-pressed-state-layer-opacity,
-      0.12
+      0.1
     );
     --rc-list-item-disabled-opacity: var(--md-sys-state-disabled-state-layer-opacity, 0.38);
     --rc-list-item-transition-duration: var(--rc-motion-effects-duration-fast, 150ms);
@@ -90,6 +90,31 @@
     );
   }
 
+  /*
+   * A row whose primary action forwards from the whole row (`interactive`)
+   * and that also carries a trailing icon button has two separate actions.
+   * As in Android settings rows, a short vertical divider before the icon
+   * button marks where the row action ends and the supplemental one begins.
+   * An icon button's container fills its box inline at every size (the
+   * touch target only extends it in the block direction), so the divider
+   * sits 4px outside the box, clear of the state layer, without changing
+   * layout. Its length is fixed and centered, not inset from the button's
+   * edges, so larger buttons keep the same short divider. A border, not a
+   * background, keeps it visible in forced colors.
+   */
+  :where(.rc-theme-material, :host(.rc-theme-material))
+    rc-list-item[interactive]
+    > rc-button[icon-only][slot='trailing']::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: -0.25rem;
+    block-size: 2rem;
+    margin-block: auto;
+    border-inline-start: 1px solid var(--md-sys-color-outline-variant, GrayText);
+    pointer-events: none;
+  }
+
   /* Expanded details read as list supporting text. */
   :where(.rc-theme-material, :host(.rc-theme-material)) rc-list-item::part(details) {
     font-family: var(--md-sys-typescale-body-medium-font, inherit);
@@ -105,7 +130,7 @@
   /* Dividers separate visible rows; they do not trail the final row. */
   :where(.rc-theme-material, :host(.rc-theme-material))
     rc-list
-    > rc-list-item:is([data-rc-list-position='last'], [data-rc-list-position='only']) {
+    > rc-list-item:is(:state(last), :state(only)) {
     --rc-list-item-divider: 0;
   }
 
@@ -121,13 +146,13 @@
 
   :where(.rc-theme-material, :host(.rc-theme-material))
     rc-list[variant='segmented']
-    > rc-list-item[data-rc-list-position='only'] {
+    > rc-list-item:state(only) {
     --rc-list-item-border-radius: var(--md-sys-shape-corner-extra-large, 1.75rem);
   }
 
   :where(.rc-theme-material, :host(.rc-theme-material))
     rc-list[variant='segmented']
-    > rc-list-item[data-rc-list-position='first'] {
+    > rc-list-item:state(first) {
     --rc-list-item-border-radius: var(--md-sys-shape-corner-extra-large, 1.75rem)
       var(--md-sys-shape-corner-extra-large, 1.75rem)
       var(--md-sys-shape-corner-extra-small, 0.25rem)
@@ -136,7 +161,7 @@
 
   :where(.rc-theme-material, :host(.rc-theme-material))
     rc-list[variant='segmented']
-    > rc-list-item[data-rc-list-position='last'] {
+    > rc-list-item:state(last) {
     --rc-list-item-border-radius: var(--md-sys-shape-corner-extra-small, 0.25rem)
       var(--md-sys-shape-corner-extra-small, 0.25rem)
       var(--md-sys-shape-corner-extra-large, 1.75rem)
@@ -152,7 +177,7 @@
 
   :where(.rc-theme-material, :host(.rc-theme-material))
     rc-list-item
-    > :where([data-rc-list-supporting], small) {
+    > small {
     display: block;
     color: var(--md-sys-color-on-surface-variant, CanvasText);
     font-family: var(--md-sys-typescale-body-medium-font, inherit);
@@ -163,7 +188,7 @@
 
   :where(.rc-theme-material, :host(.rc-theme-material))
     rc-list-item
-    > [slot='leading'][data-rc-list-leading] {
+    > [slot='leading']:is(svg, [data-rc-icon]) {
     display: inline-flex;
     align-items: center;
     justify-content: center;

@@ -5,6 +5,8 @@ import { render } from 'vitest-browser-lit';
 
 import { registerMessages } from '@rcarls/rc-common';
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
+import { withFakeCloseWatcher } from '../../../test-helpers/close-watcher.js';
+import { expectIconBoxContract } from '../../../test-helpers/icon-slot.js';
 import './define.js';
 import type { RCAdaptiveMenu } from './rc-adaptive-menu.js';
 
@@ -47,12 +49,12 @@ test('re-slots the authored action node and keeps its listener and identity', as
   expect(await screen.getByTestId('second').element()).toBe(second);
 });
 
-test('uses descending data-priority while retaining DOM order as the tie breaker', async () => {
+test('uses descending data-rc-action-priority while retaining DOM order as the tie breaker', async () => {
   const screen = render(html`
     <rc-adaptive-menu data-testid="host" max-shown="1">
       <button data-testid="first">First</button>
-      <button data-testid="second" data-priority="20">Second</button>
-      <button data-testid="third" data-priority="10">Third</button>
+      <button data-testid="second" data-rc-action-priority="20">Second</button>
+      <button data-testid="third" data-rc-action-priority="10">Third</button>
     </rc-adaptive-menu>
   `);
   const host = (await screen.getByTestId('host').element()) as RCAdaptiveMenu;
@@ -85,13 +87,13 @@ test('keeps authored overflow actions in the popup even when other actions fit',
 
   expect(primary).toHaveAttribute('data-rc-action-promoted');
   expect(utility).toHaveAttribute('data-rc-action-overflowed');
-  expect(host).toHaveAttribute('data-overflow');
+  expect(host.matches(':state(overflow)')).toBe(true);
 });
 
-test('always overflows a negative data-priority action, even as the only action', async () => {
+test('always overflows a negative data-rc-action-priority action, even as the only action', async () => {
   const screen = render(html`
     <rc-adaptive-menu data-testid="host" max-shown="1">
-      <button data-testid="only" data-priority="-1">Turn off</button>
+      <button data-testid="only" data-rc-action-priority="-1">Turn off</button>
     </rc-adaptive-menu>
   `);
   const host = (await screen.getByTestId('host').element()) as RCAdaptiveMenu;
@@ -102,14 +104,14 @@ test('always overflows a negative data-priority action, even as the only action'
   expect(only).toHaveAttribute('data-rc-action-overflowed');
   expect(host.$promotedActions).toEqual([]);
   expect(host.$overflowedActions).toEqual([only]);
-  expect(host).toHaveAttribute('data-overflow');
+  expect(host.matches(':state(overflow)')).toBe(true);
 });
 
-test('a negative data-priority still overflows once space allows every action to fit', async () => {
+test('a negative data-rc-action-priority still overflows once space allows every action to fit', async () => {
   const screen = render(html`
     <rc-adaptive-menu data-testid="host" max-shown="3">
-      <button data-testid="primary" data-priority="10">Primary</button>
-      <button data-testid="turnOff" data-priority="-1">Turn off</button>
+      <button data-testid="primary" data-rc-action-priority="10">Primary</button>
+      <button data-testid="turnOff" data-rc-action-priority="-1">Turn off</button>
     </rc-adaptive-menu>
   `);
   const host = (await screen.getByTestId('host').element()) as RCAdaptiveMenu;
@@ -147,7 +149,7 @@ test('re-evaluates promotion when max-shown changes, with no size measurement in
   await settle(host);
 
   expect(host.querySelectorAll('[data-rc-action-promoted]')).toHaveLength(3);
-  expect(host).not.toHaveAttribute('data-overflow');
+  expect(host.matches(':state(overflow)')).toBe(false);
 });
 
 test('--rc-adaptive-menu-touch-target-overlap-inline-end shifts the host flush with a flex-end container edge', async () => {
@@ -172,7 +174,7 @@ test('--rc-adaptive-menu-touch-target-overlap-inline-end shifts the host flush w
 
   await settle(host);
 
-  expect(host).toHaveAttribute('data-overflow');
+  expect(host.matches(':state(overflow)')).toBe(true);
 
   // The margin lives on the host itself, not on the internal
   // #overflow-trigger-target wrapper: #root has its own JS-managed fixed
@@ -244,7 +246,7 @@ test('touch-target overlap still overhangs a shrink-to-fit trailing container, n
 
   await settle(host);
 
-  expect(host).toHaveAttribute('data-overflow');
+  expect(host.matches(':state(overflow)')).toBe(true);
 
   const trailingRect = trailing.getBoundingClientRect();
   const hostRect = host.getBoundingClientRect();
@@ -278,7 +280,7 @@ test('sizes a shrink-to-fit trailing grid area to only the actually-promoted act
 
     action.type = 'button';
     action.textContent = label;
-    action.dataset.priority = String(priority);
+    action.dataset.rcActionPriority = String(priority);
     action.style.cssText = 'flex: none; inline-size: 48px';
     host.append(action);
   }
@@ -321,6 +323,84 @@ test('keeps the outer popup open for a demoted submenu trigger and restores its 
 
   host.remove();
   expect(submenu).not.toHaveAttribute('orientation');
+});
+
+test('a close request such as Android Back closes the overflow popup and returns focus', async () => {
+  await withFakeCloseWatcher(async (watchers) => {
+    const toggles: boolean[] = [];
+    const screen = render(html`
+      <rc-adaptive-menu
+        data-testid="host"
+        max-shown="1"
+        @rc-adaptive-menu-toggle=${(event: CustomEvent<{ open: boolean }>) =>
+          toggles.push(event.detail.open)}
+      >
+        <button type="button">First</button>
+        <button type="button" data-testid="second">Second</button>
+      </rc-adaptive-menu>
+    `);
+    const host = (await screen.getByTestId('host').element()) as RCAdaptiveMenu;
+    const second = (await screen.getByTestId('second').element()) as HTMLButtonElement;
+
+    await settle(host);
+    host.openMenu();
+    await settle(host);
+    second.focus();
+    expect(watchers).toHaveLength(1);
+
+    watchers[0].onclose?.();
+    await settle(host);
+
+    expect(host.open).toBe(false);
+    expect(toggles).toEqual([false]);
+    expect(document.activeElement).toBe(host);
+    expect(host.shadowRoot?.activeElement).toHaveAttribute('aria-expanded', 'false');
+
+    host.openMenu();
+    await settle(host);
+    host.closeMenu();
+    await settle(host);
+    expect(watchers).toHaveLength(2);
+    expect(watchers[1].destroyed).toBe(true);
+  });
+});
+
+test('dismisses the overflow popup when a promoted action is pressed', async () => {
+  const screen = render(html`
+    <rc-adaptive-menu data-testid="host" max-shown="1">
+      <rc-menu-button data-testid="submenu">
+        <button data-testid="submenu-trigger" type="button" slot="trigger" aria-haspopup="menu">
+          View
+        </button>
+        <rc-menu label="View">
+          <button type="button">Grid</button>
+        </rc-menu>
+      </rc-menu-button>
+      <button data-testid="leaf" type="button">Settings</button>
+    </rc-adaptive-menu>
+  `);
+  const host = (await screen.getByTestId('host').element()) as RCAdaptiveMenu;
+  const submenuTrigger = await screen.getByTestId('submenu-trigger').element();
+  const leaf = await screen.getByTestId('leaf').element();
+
+  await settle(host);
+
+  expect(leaf).toHaveAttribute('data-rc-action-overflowed');
+  host.openMenu('none');
+  await settle(host);
+
+  const popup = host.shadowRoot?.querySelector<HTMLElement>('#popup');
+
+  expect(popup?.matches(':popover-open')).toBe(true);
+
+  await userEvent.click(submenuTrigger);
+  await settle(host);
+
+  expect(popup?.matches(':popover-open')).toBe(false);
+  expect(host.open).toBe(false);
+
+  // Later tests assert unhovered colors at this same toolbar position.
+  await userEvent.unhover(submenuTrigger);
 });
 
 test('uses real DOM focus for toolbar and overflow keyboard navigation', async () => {
@@ -593,9 +673,9 @@ test('styles overflowed rows from inherited item tokens inside a foreign shadow 
 
   host.setAttribute('max-shown', '0');
   action.type = 'button';
-  leading.setAttribute('data-rc-menu-leading', '');
+  leading.setAttribute('data-rc-icon', '');
   leading.textContent = '*';
-  label.setAttribute('data-rc-menu-label', '');
+  label.setAttribute('data-rc-label', '');
   label.textContent = 'Edit';
   action.append(leading, label);
   nestedTrigger.type = 'button';
@@ -695,4 +775,14 @@ test('accepts actions added while its first render is still pending', async () =
     window.removeEventListener('error', onError);
     host.remove();
   }
+});
+
+test('the overflow-icon slot follows the icon box contract', async () => {
+  await expectIconBoxContract({
+    markup: (icon) =>
+      `<rc-adaptive-menu max-shown="1">${icon}<button type="button">One</button><button type="button">Two</button></rc-adaptive-menu>`,
+    box: (host) => host.shadowRoot!.querySelector('#overflow-icon-box'),
+    slot: 'overflow-icon',
+    sizeProperty: '--rc-adaptive-menu-overflow-icon-size',
+  });
 });

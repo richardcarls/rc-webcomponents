@@ -6,6 +6,23 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+/** Stands in for an RC element so a test can set the custom states the theme selects. */
+class StateHost extends HTMLElement {
+  readonly internals = this.attachInternals();
+}
+
+class StateHostField extends StateHost {}
+
+class StateHostListItem extends StateHost {}
+
+if (!customElements.get('rc-field')) {
+  customElements.define('rc-field', StateHostField);
+}
+
+if (!customElements.get('rc-list-item')) {
+  customElements.define('rc-list-item', StateHostListItem);
+}
+
 function renderScope(): HTMLElement {
   const scope = document.createElement('div');
 
@@ -64,6 +81,9 @@ test('aggregate component styles cover every visual RC component', () => {
     ['rc-splitter', ['--rc-splitter-separator-size', '1.5rem']],
     ['rc-disclosure', ['display', 'block']],
     ['rc-accordion', ['display', 'grid']],
+    ['rc-breadcrumbs', ['--rc-breadcrumbs-current-color', '']],
+    ['rc-data-table', ['--rc-data-table-cell-padding-inline', '']],
+    ['rc-pagination', ['--rc-pagination-gap', '0.25rem']],
     ['rc-virtual-canvas', ['overflow', 'hidden']],
   ]);
 
@@ -107,14 +127,20 @@ test('icons follow Material sizes by component context', () => {
   const navigationIcon = document.createElement('span');
   const chipIcon = document.createElement('span');
 
-  labeledIcon.dataset.rcButtonIcon = '';
+  const chip = document.createElement('rc-chip');
+
+  labeledIcon.dataset.rcIcon = '';
   iconButton.setAttribute('icon-only', '');
-  iconButtonIcon.dataset.rcButtonIcon = '';
-  navigationIcon.dataset.rcNavigationIcon = '';
-  chipIcon.dataset.rcChipIcon = '';
-  labeledButton.append(labeledIcon);
-  iconButton.append(iconButtonIcon);
-  scope.append(labeledButton, iconButton, navigationIcon, chipIcon);
+  iconButtonIcon.dataset.rcIcon = '';
+  navigationIcon.dataset.rcIcon = '';
+  chipIcon.dataset.rcIcon = '';
+  // The size comes from the icon's context: a button's native child, or a chip.
+  labeledButton.append(document.createElement('button'));
+  labeledButton.firstElementChild!.append(labeledIcon);
+  iconButton.append(document.createElement('button'));
+  iconButton.firstElementChild!.append(iconButtonIcon);
+  chip.append(chipIcon);
+  scope.append(labeledButton, iconButton, navigationIcon, chip);
 
   expect(getComputedStyle(labeledIcon).fontSize).toBe('18px');
   expect(getComputedStyle(iconButtonIcon).fontSize).toBe('24px');
@@ -127,9 +153,12 @@ test('empty icon slots keep their square before the icon renders', () => {
   const chipIcon = document.createElement('span');
   const navigationIcon = document.createElement('span');
 
-  chipIcon.dataset.rcChipIcon = '';
-  navigationIcon.dataset.rcNavigationIcon = '';
-  scope.append(chipIcon, navigationIcon);
+  const chip = document.createElement('rc-chip');
+
+  chipIcon.dataset.rcIcon = '';
+  navigationIcon.dataset.rcIcon = '';
+  chip.append(chipIcon);
+  scope.append(chip, navigationIcon);
 
   expect(chipIcon.getBoundingClientRect()).toMatchObject({ width: 18, height: 18 });
   expect(navigationIcon.getBoundingClientRect()).toMatchObject({ width: 24, height: 24 });
@@ -141,7 +170,7 @@ test('Material chips use the MD3 leading-icon spacing', () => {
   const $label = document.createElement('button');
   const $icon = document.createElement('span');
 
-  $icon.dataset.rcChipIcon = '';
+  $icon.dataset.rcIcon = '';
   $label.append($icon, 'Quick');
   $chip.append($label);
   $scope.append($chip);
@@ -161,8 +190,8 @@ test('Material terminal list rows do not draw a trailing divider', () => {
   const $first = document.createElement('rc-list-item');
   const $last = document.createElement('rc-list-item');
 
-  $first.dataset.rcListPosition = 'first';
-  $last.dataset.rcListPosition = 'last';
+  ($first as StateHost).internals.states.add('first');
+  ($last as StateHost).internals.states.add('last');
   $list.append($first, $last);
   $scope.append($list);
 
@@ -189,9 +218,7 @@ test('nested field controls defer compact geometry and multiline label offset to
   const $label = renderPart($scope, 'rc-field', 'label');
   const $labelField = $label.getRootNode() as ShadowRoot;
 
-  $select.dataset.rcFieldControl = '';
-  $combobox.dataset.rcFieldControl = '';
-  ($labelField.host as HTMLElement).setAttribute('data-multiline', '');
+  ($labelField.host as StateHostField).internals.states.add('multiline');
   $field.append($select, $combobox);
   $scope.append($field);
 
@@ -588,9 +615,9 @@ test('icon consumers share the theme icon-font convention', () => {
   const buttonIcon = document.createElement('span');
 
   button.setAttribute('icon-only', '');
-  barIcon.dataset.rcNavigationIcon = '';
-  railIcon.dataset.rcNavigationIcon = '';
-  buttonIcon.dataset.rcButtonIcon = '';
+  barIcon.dataset.rcIcon = '';
+  railIcon.dataset.rcIcon = '';
+  buttonIcon.dataset.rcIcon = '';
   listIcon.dataset.rcIcon = '';
   bar.append(barIcon);
   rail.append(railIcon);
@@ -702,7 +729,7 @@ test('segmented Material lists receive expressive grouped-row tokens', () => {
   const item = document.createElement('rc-list-item');
 
   list.setAttribute('variant', 'segmented');
-  item.dataset.rcListPosition = 'only';
+  (item as StateHost).internals.states.add('only');
   list.append(item);
   scope.append(list);
 
@@ -737,7 +764,7 @@ test.each([
   ['outlined', 'rc-button--outlined', 'transparent', 'rgb(179, 38, 30)'],
   ['text', 'rc-button--text', 'transparent', 'rgb(179, 38, 30)'],
 ])(
-  'Material danger %s button maps to the error role contract',
+  'Material error-tone %s button maps to the error role contract',
   (_variant, className, background, color) => {
     const scope = renderScope();
     const button = document.createElement('rc-button');
@@ -747,7 +774,7 @@ test.each([
     scope.style.setProperty('--md-sys-color-error-container', 'rgb(249, 222, 220)');
     scope.style.setProperty('--md-sys-color-on-error-container', 'rgb(65, 14, 11)');
     button.className = className;
-    button.dataset.tone = 'danger';
+    button.dataset.rcTone = 'error';
     scope.append(button);
 
     const styles = getComputedStyle(button);
@@ -772,7 +799,7 @@ test('adaptive menu receives Material trigger, popup, and row geometry', () => {
   expect(styles.getPropertyValue('--rc-adaptive-menu-trigger-block-size')).toBe('2.5rem');
   expect(styles.getPropertyValue('--rc-adaptive-menu-touch-target-block-size')).toBe('3rem');
   expect(styles.getPropertyValue('--rc-adaptive-menu-trigger-padding')).toBe('0.25rem');
-  expect(styles.getPropertyValue('--rc-adaptive-menu-icon-size')).toBe('1.5rem');
+  expect(styles.getPropertyValue('--rc-adaptive-menu-overflow-icon-size')).toBe('1.5rem');
   expect(styles.getPropertyValue('--rc-adaptive-menu-item-min-block-size')).toBe('3rem');
   expect(styles.getPropertyValue('--rc-adaptive-menu-item-padding-inline')).toBe('0.75rem');
   expect(styles.getPropertyValue('--rc-adaptive-menu-popup-min-inline-size')).toBe('7rem');
@@ -1053,4 +1080,65 @@ test('a standalone disclosure keeps its outlined, uniformly rounded panel', () =
 
   expect(styles.getPropertyValue('--rc-disclosure-border')).toContain('1px solid');
   expect(styles.getPropertyValue('--rc-disclosure-radius').trim()).toBe('1rem');
+});
+
+test('breadcrumbs point their chevron along the reading direction and keep a 48px target', () => {
+  const scope = renderScope();
+  const ltr = document.createElement('rc-breadcrumbs');
+  const rtl = document.createElement('rc-breadcrumbs');
+
+  ltr.innerHTML = '<nav><ol><li><a href="/">Home</a></li></ol></nav>';
+  rtl.dir = 'rtl';
+  scope.append(ltr, rtl);
+
+  // CSSOM may serialize U+203A and U+2039 as escapes or decoded characters.
+  expect(getComputedStyle(ltr).getPropertyValue('--rc-breadcrumbs-separator')).toMatch(
+    /\\203a\b|›/i,
+  );
+
+  expect(getComputedStyle(rtl).getPropertyValue('--rc-breadcrumbs-separator')).toMatch(
+    /\\2039\b|‹/i,
+  );
+
+  expect(getComputedStyle(ltr.querySelector('a')!).minBlockSize).toBe('48px');
+});
+
+test('pagination items keep a 48px target and mark the current page with the indicator color', () => {
+  const scope = renderScope();
+  const host = document.createElement('rc-pagination');
+
+  host.innerHTML =
+    '<nav><ul><li><button data-rc-page="1" aria-current="page">1</button></li>' +
+    '<li><button data-rc-page="2">2</button></li></ul></nav>';
+
+  scope.append(host);
+
+  const [current, other] = host.querySelectorAll('button');
+  const target = getComputedStyle(current!, '::before');
+
+  expect(getComputedStyle(current!).minBlockSize).toBe('40px');
+  expect(target.insetBlockStart).toBe('-4px');
+
+  expect(getComputedStyle(current!).backgroundColor).not.toBe(
+    getComputedStyle(other!).backgroundColor,
+  );
+});
+
+test('data tables keep the M2 metrics in M3 roles', () => {
+  const scope = renderScope();
+  const host = document.createElement('rc-data-table');
+
+  host.innerHTML =
+    '<table><thead><tr><th data-rc-sort-key="name"><button>Name</button></th></tr></thead>' +
+    '<tbody><tr><td>Alpha</td></tr></tbody></table>';
+
+  scope.append(host);
+
+  const header = host.querySelector('th')!;
+  const cell = host.querySelector('td')!;
+
+  expect(getComputedStyle(header).blockSize).toBe('56px');
+  expect(getComputedStyle(cell).blockSize).toBe('52px');
+  expect(getComputedStyle(cell).borderBlockEndWidth).toBe('1px');
+  expect(getComputedStyle(host.querySelector('button')!).minBlockSize).toBe('48px');
 });

@@ -1,8 +1,10 @@
 import { html } from 'lit';
 import { expect, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-lit';
 
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
+import { waitForTransitionTo } from '../../../test-helpers/transitions.js';
 import './define.js';
 import type { RCBottomSheet } from './rc-bottom-sheet.js';
 
@@ -46,12 +48,12 @@ test('rc-bottom-sheet fades in and out through CSS alone, with no JavaScript gat
   $host.showModal();
   expect($host.open).toBe(true);
 
-  await vi.waitFor(() => expect(getComputedStyle($dialog).opacity).toBe('1'));
+  await waitForTransitionTo($dialog, 'opacity', '1');
 
   $host.close();
   expect($host.open).toBe(false);
 
-  await vi.waitFor(() => expect(getComputedStyle($dialog).opacity).toBe('0'));
+  await waitForTransitionTo($dialog, 'opacity', '0');
 });
 
 test('rc-bottom-sheet entrance does not shift measured geometry, unlike a slide transform would', async () => {
@@ -413,6 +415,78 @@ test('gives an un-themed drag handle a large target around the centered visual i
   $host.close();
 });
 
+test('a sheet without a handle shows a keyboard grip at its top edge, last in tab order', async () => {
+  const screen = renderSheet();
+  const $host = (await screen.getByTestId('host').element()) as RCBottomSheet;
+  const $dialog = $host.querySelector('dialog')!;
+
+  $host.showModal();
+  await waitForTransitionTo($dialog, 'opacity', '1');
+  await vi.waitFor(() => expect($dialog.querySelector('[data-rc-resize-corner]')).not.toBeNull());
+
+  const $grip = $dialog.querySelector<HTMLElement>('[data-rc-resize-corner]')!;
+  const indicator = () => getComputedStyle($grip, '::before').content;
+
+  expect(indicator()).toBe('none');
+  $dialog.querySelector<HTMLElement>('button[value="done"]')!.focus();
+  await userEvent.tab();
+  expect(document.activeElement).toBe($grip);
+  expect(indicator()).toBe('""');
+
+  const box = $dialog.getBoundingClientRect();
+  const grip = $grip.getBoundingClientRect();
+
+  expect(grip.top - box.top).toBeLessThan(4);
+  expect(grip.left + grip.width / 2).toBeCloseTo(box.left + box.width / 2, 0);
+
+  await userEvent.keyboard('{ArrowUp}');
+  expect($dialog.getBoundingClientRect().height).toBeGreaterThan(box.height);
+  expect($dialog.getBoundingClientRect().bottom).toBeCloseTo(box.bottom, 0);
+  await expectNoA11yViolations($host);
+});
+
+test('Enter, Space and a tap on the grip step through the snap points', async () => {
+  const snapSpy = vi.fn();
+  const screen = render(html`
+    <rc-bottom-sheet
+      data-testid="host"
+      snap-points="150px 250px 350px"
+      @rc-bottom-sheet-snap=${snapSpy}
+    >
+      <dialog aria-label="Filters"><p>Filters</p></dialog>
+    </rc-bottom-sheet>
+  `);
+  const $host = (await screen.getByTestId('host').element()) as RCBottomSheet;
+  const $dialog = $host.querySelector('dialog')!;
+
+  await $host.updateComplete;
+  $host.show();
+  $host.snapTo(0, 'instant');
+  await vi.waitFor(() => expect($dialog.querySelector('[data-rc-resize-corner]')).not.toBeNull());
+
+  const $grip = $dialog.querySelector<HTMLElement>('[data-rc-resize-corner]')!;
+
+  $grip.focus();
+  await userEvent.keyboard('{Enter}');
+  await vi.waitFor(() => expect(sheetHeight($dialog)).toBe(250));
+
+  await vi.waitFor(() =>
+    expect(snapSpy.mock.calls.at(-1)?.[0].detail).toEqual({
+      index: 1,
+      height: 250,
+      trigger: 'activate',
+    }),
+  );
+
+  await userEvent.keyboard(' ');
+  await vi.waitFor(() => expect(sheetHeight($dialog)).toBe(350));
+
+  await userEvent.click($grip);
+  await vi.waitFor(() => expect(sheetHeight($dialog)).toBe(250));
+
+  $host.close();
+});
+
 test('rc-bottom-sheet has no automated accessibility violations while open', async () => {
   const screen = renderSheet();
   const $host = (await screen.getByTestId('host').element()) as RCBottomSheet;
@@ -606,12 +680,12 @@ test('a slow drag release settles to the nearest point gradually, not instantly'
   $host.close();
 });
 
-test('a fast upward swipe jumps to the topmost snap point regardless of release proximity', async () => {
+test('a fast upward swipe steps to the next snap point above the release height', async () => {
   const screen = render(html`
     <rc-bottom-sheet data-testid="host" snap-points="200px 320px 460px">
       <dialog
         aria-labelledby="sheet-title"
-        style="position: fixed; left: 100px; top: 240px; width: 360px; height: 280px; margin: 0;"
+        style="position: fixed; left: 100px; top: 320px; width: 360px; height: 200px; margin: 0;"
       >
         <h2 id="sheet-title">Filter recipes</h2>
         <button type="button" data-rc-bottom-sheet-handle>Resize sheet</button>
@@ -631,17 +705,18 @@ test('a fast upward swipe jumps to the topmost snap point regardless of release 
   firePointerEvent($handle, 'pointerdown', { clientX: start.left + 20, clientY: start.top });
   await wait(20);
   // Fast: 40px in ~20ms is ~2000px/s, well past the 500px/s threshold. The
-  // release lands near the 320px point, which nearest-point would pick —
-  // the swipe should override that and jump to the topmost point instead.
+  // release at 240px lands nearest the 200px point it started from; the
+  // swipe overrides that and steps to the next point up, as Material's
+  // Android sheet steps from collapsed to half-expanded, not to the top.
   firePointerEvent($handle, 'pointermove', { clientX: start.left + 20, clientY: start.top - 40 });
   firePointerEvent($handle, 'pointerup', { clientX: start.left + 20, clientY: start.top - 40 });
 
-  await vi.waitFor(() => expect(Math.round($dialog.getBoundingClientRect().height)).toBe(460));
+  await vi.waitFor(() => expect(Math.round($dialog.getBoundingClientRect().height)).toBe(320));
 
   $host.close();
 });
 
-test('a fast downward swipe collapses to the lowest snap point regardless of release proximity', async () => {
+test('a fast downward swipe steps to the next snap point below the release height', async () => {
   const snapSpy = vi.fn();
   const screen = render(html`
     <rc-bottom-sheet
@@ -671,16 +746,16 @@ test('a fast downward swipe collapses to the lowest snap point regardless of rel
 
   firePointerEvent($handle, 'pointerdown', { clientX: start.left + 20, clientY: start.top });
   await wait(20);
-  // Release lands near the 320px point; the fast downward swipe should
-  // override nearest-point selection and collapse all the way to 200px.
+  // The release at 380px lands nearest the 460px point; the fast downward
+  // swipe overrides that and steps to the next point down, not the lowest.
   firePointerEvent($handle, 'pointermove', { clientX: start.left + 20, clientY: start.top + 40 });
   firePointerEvent($handle, 'pointerup', { clientX: start.left + 20, clientY: start.top + 40 });
 
   expect(snapSpy).not.toHaveBeenCalled();
 
-  await vi.waitFor(() => expect(Math.round($dialog.getBoundingClientRect().height)).toBe(200));
+  await vi.waitFor(() => expect(Math.round($dialog.getBoundingClientRect().height)).toBe(320));
   await vi.waitFor(() => expect(snapSpy).toHaveBeenCalledTimes(1));
-  expect(snapSpy.mock.calls[0][0].detail).toEqual({ index: 0, height: 200, trigger: 'drag' });
+  expect(snapSpy.mock.calls[0][0].detail).toEqual({ index: 1, height: 320, trigger: 'drag' });
 
   $host.close();
 });
@@ -734,6 +809,289 @@ test('snapTo() before the inner dialog is attached applies when the sheet opens'
     await vi.waitFor(() => expect($dialog.open).toBe(true));
     await vi.waitFor(() => expect(Math.round($dialog.getBoundingClientRect().height)).toBe(120));
     expect(snapSpy.mock.calls.at(-1)?.[0].detail).toMatchObject({ index: 0, trigger: 'api' });
+  } finally {
+    $host.remove();
+  }
+});
+
+test('a non-modal closed-by="none" sheet stays visible and snaps without the native open state', async () => {
+  const $host = document.createElement('rc-bottom-sheet') as RCBottomSheet;
+
+  $host.setAttribute('snap-points', '120px 320px');
+  $host.setAttribute('closed-by', 'none');
+
+  const $dialog = document.createElement('dialog');
+
+  $dialog.setAttribute('aria-label', 'Nutrition');
+  $dialog.innerHTML = '<button>Details</button><p style="block-size: 480px">Long content</p>';
+  $host.append($dialog);
+  $host.modal = false;
+  $host.open = true;
+  document.body.append($host);
+
+  try {
+    await $host.updateComplete;
+    expect($host.open).toBe(true);
+    expect($dialog.open).toBe(false);
+
+    $host.snapTo(0, 'instant');
+    await vi.waitFor(() => expect(Math.round($dialog.getBoundingClientRect().height)).toBe(120));
+
+    $host.snapTo(1, 'instant');
+    await vi.waitFor(() => expect(Math.round($dialog.getBoundingClientRect().height)).toBe(320));
+
+    $host.open = false;
+    expect($host.open).toBe(false);
+  } finally {
+    $host.remove();
+  }
+});
+
+function createPersistentSheet(closedBy = 'closerequest', snapPoints = '120px 320px') {
+  const $host = document.createElement('rc-bottom-sheet') as RCBottomSheet;
+
+  if (snapPoints) {
+    $host.setAttribute('snap-points', snapPoints);
+  }
+
+  $host.setAttribute('closed-by', closedBy);
+  $host.persistent = true;
+
+  const $dialog = document.createElement('dialog');
+
+  $dialog.setAttribute('aria-label', 'Nutrition');
+
+  $dialog.innerHTML =
+    '<button type="button" data-rc-bottom-sheet-handle>Resize</button>' +
+    '<button>Details</button><p style="block-size: 480px">Long content</p>';
+
+  $host.append($dialog);
+  $host.open = true;
+  document.body.append($host);
+
+  return { $host, $dialog };
+}
+
+test('a persistent sheet is an open <dialog> only while expanded, and a close request collapses it', async () => {
+  const { $host, $dialog } = createPersistentSheet();
+  const snapSpy = vi.fn();
+  const toggleSpy = vi.fn();
+  const closeSpy = vi.fn();
+
+  $host.addEventListener('rc-bottom-sheet-snap', snapSpy);
+  $host.addEventListener('rc-dialog-toggle', toggleSpy);
+  $host.addEventListener('rc-dialog-close', closeSpy);
+
+  try {
+    await $host.updateComplete;
+    $host.snapTo(0, 'instant');
+    await vi.waitFor(() => expect(Math.round($dialog.getBoundingClientRect().height)).toBe(120));
+
+    // Collapsed: on screen, but no open <dialog> to capture back or Escape.
+    expect($host.open).toBe(true);
+    expect($dialog.open).toBe(false);
+
+    $host.snapTo(1, 'instant');
+    await vi.waitFor(() => expect(Math.round($dialog.getBoundingClientRect().height)).toBe(320));
+    expect($dialog.open).toBe(true);
+    expect($dialog.matches(':modal')).toBe(false);
+
+    // A native close request, as from the back button, collapses the sheet.
+    $dialog.close();
+    await vi.waitFor(() =>
+      expect(snapSpy.mock.calls.at(-1)?.[0].detail.trigger).toBe('close-request'),
+    );
+    await vi.waitFor(() => expect(Math.round($dialog.getBoundingClientRect().height)).toBe(120));
+
+    expect($host.open).toBe(true);
+    expect($dialog.open).toBe(false);
+    expect(getComputedStyle($dialog).display).toBe('block');
+    expect(toggleSpy).not.toHaveBeenCalled();
+    expect(closeSpy).not.toHaveBeenCalled();
+  } finally {
+    $host.remove();
+  }
+});
+
+test('expanding a persistent sheet keeps focus on its handle so it keeps stepping', async () => {
+  const { $host, $dialog } = createPersistentSheet('closerequest', '120px 320px 460px');
+  const snapSpy = vi.fn();
+
+  $host.addEventListener('rc-bottom-sheet-snap', snapSpy);
+
+  try {
+    await $host.updateComplete;
+    $host.snapTo(0, 'instant');
+    await vi.waitFor(() => expect(Math.round($dialog.getBoundingClientRect().height)).toBe(120));
+
+    const $handle = $dialog.querySelector<HTMLButtonElement>('[data-rc-bottom-sheet-handle]')!;
+
+    $handle.focus();
+
+    // The first step opens the <dialog> natively; show() must not take focus.
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() => expect(snapSpy.mock.calls.at(-1)?.[0].detail.index).toBe(1));
+    expect($dialog.open).toBe(true);
+    expect(document.activeElement).toBe($handle);
+
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() => expect(snapSpy.mock.calls.at(-1)?.[0].detail.index).toBe(2));
+    expect(document.activeElement).toBe($handle);
+  } finally {
+    $host.remove();
+  }
+});
+
+test('requestClose() collapses a persistent sheet, while close() hides it', async () => {
+  const { $host, $dialog } = createPersistentSheet();
+  const snapSpy = vi.fn();
+  const closeSpy = vi.fn();
+
+  $host.addEventListener('rc-bottom-sheet-snap', snapSpy);
+  $host.addEventListener('rc-dialog-close', closeSpy);
+
+  try {
+    await $host.updateComplete;
+    $host.snapTo(1, 'instant');
+    await vi.waitFor(() => expect($dialog.open).toBe(true));
+
+    $host.requestClose();
+
+    await vi.waitFor(() =>
+      expect(snapSpy.mock.calls.at(-1)?.[0].detail).toMatchObject({
+        index: 0,
+        trigger: 'close-request',
+      }),
+    );
+
+    expect($host.open).toBe(true);
+    expect($dialog.open).toBe(false);
+    expect($host.matches(':state(detached)')).toBe(true);
+
+    $host.close();
+    await $host.updateComplete;
+    expect($host.open).toBe(false);
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+    expect($host.matches(':state(detached)')).toBe(false);
+  } finally {
+    $host.remove();
+  }
+});
+
+test('a canceled rc-dialog-request-close keeps a persistent sheet expanded', async () => {
+  const { $host, $dialog } = createPersistentSheet();
+  const requestSpy = vi.fn();
+  const keepOpen = (event: Event) => event.preventDefault();
+
+  $host.addEventListener('rc-dialog-request-close', requestSpy);
+
+  try {
+    await $host.updateComplete;
+    $host.snapTo(1, 'instant');
+    await vi.waitFor(() => expect($dialog.open).toBe(true));
+
+    $host.addEventListener('rc-dialog-request-close', keepOpen);
+    $host.requestClose();
+    expect(requestSpy).toHaveBeenCalledTimes(1);
+    expect($dialog.open).toBe(true);
+
+    $host.removeEventListener('rc-dialog-request-close', keepOpen);
+    $host.requestClose();
+    expect(requestSpy).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect($dialog.open).toBe(false));
+    expect($host.open).toBe(true);
+  } finally {
+    $host.remove();
+  }
+});
+
+test('a canceled swipe dismiss returns a persistent sheet to its snap point', async () => {
+  const { $host, $dialog } = createPersistentSheet();
+
+  $host.addEventListener('rc-dialog-request-close', (event) => event.preventDefault());
+
+  try {
+    await $host.updateComplete;
+    $host.snapTo(1, 'instant');
+    await vi.waitFor(() => expect(Math.round($dialog.getBoundingClientRect().height)).toBe(320));
+
+    const $handle = $dialog.querySelector('[data-rc-bottom-sheet-handle]') as HTMLButtonElement;
+    const start = $dialog.getBoundingClientRect();
+
+    firePointerEvent($handle, 'pointerdown', { clientX: start.left + 20, clientY: start.top });
+    firePointerEvent($handle, 'pointermove', {
+      clientX: start.left + 20,
+      clientY: start.top + 120,
+    });
+    firePointerEvent($handle, 'pointerup', { clientX: start.left + 20, clientY: start.top + 120 });
+
+    await vi.waitFor(() => expect(Math.round($dialog.getBoundingClientRect().height)).toBe(320));
+    expect($dialog.open).toBe(true);
+  } finally {
+    $host.remove();
+  }
+});
+
+test('making an open modal sheet persistent leaves it non-modal and collapsed', async () => {
+  const { $host, $dialog } = createPersistentSheet();
+  const toggleSpy = vi.fn();
+
+  $host.persistent = false;
+  $host.addEventListener('rc-dialog-toggle', toggleSpy);
+
+  try {
+    await $host.updateComplete;
+    expect($dialog.matches(':modal')).toBe(true);
+
+    $host.persistent = true;
+    await $host.updateComplete;
+
+    expect($host.open).toBe(true);
+    expect($dialog.open).toBe(false);
+    expect(getComputedStyle($dialog).display).toBe('block');
+
+    $host.snapTo(1, 'instant');
+    await vi.waitFor(() => expect($dialog.open).toBe(true));
+    expect($dialog.matches(':modal')).toBe(false);
+
+    // Let any queued native close event run; mode switches report none.
+    await wait(50);
+    expect(toggleSpy).not.toHaveBeenCalled();
+  } finally {
+    $host.remove();
+  }
+});
+
+test('a persistent sheet without snap points closes on a close request', async () => {
+  const { $host } = createPersistentSheet('closerequest', '');
+  const closeSpy = vi.fn();
+
+  $host.addEventListener('rc-dialog-close', closeSpy);
+
+  try {
+    await $host.updateComplete;
+    expect($host.open).toBe(true);
+
+    $host.requestClose();
+    await $host.updateComplete;
+
+    expect($host.open).toBe(false);
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+  } finally {
+    $host.remove();
+  }
+});
+
+test('an expanded persistent sheet with closed-by="none" keeps its <dialog> closed', async () => {
+  const { $host, $dialog } = createPersistentSheet('none');
+
+  try {
+    await $host.updateComplete;
+    $host.snapTo(1, 'instant');
+    await vi.waitFor(() => expect(Math.round($dialog.getBoundingClientRect().height)).toBe(320));
+
+    expect($host.open).toBe(true);
+    expect($dialog.open).toBe(false);
   } finally {
     $host.remove();
   }
@@ -1151,3 +1509,279 @@ test.runIf('currentCSSZoom' in Element.prototype)(
     $host.close();
   },
 );
+
+function renderHandleSheet(snapSpy = vi.fn()) {
+  return render(html`
+    <rc-bottom-sheet
+      data-testid="host"
+      snap-points="200px 320px 460px"
+      @rc-bottom-sheet-snap=${snapSpy}
+    >
+      <dialog
+        aria-labelledby="sheet-title"
+        style="position: fixed; left: 100px; top: 240px; width: 360px; height: 280px; margin: 0;"
+      >
+        <h2 id="sheet-title">Filter recipes</h2>
+        <button
+          type="button"
+          data-rc-bottom-sheet-handle
+          data-rc-dialog-resize-axis="y"
+          data-rc-dialog-resize-origin="top"
+        >
+          Resize sheet
+        </button>
+        <button>Done</button>
+      </dialog>
+    </rc-bottom-sheet>
+  `);
+}
+
+function clickHandle($handle: HTMLElement, detail = 1): MouseEvent {
+  const event = new MouseEvent('click', { bubbles: true, cancelable: true, detail });
+
+  $handle.dispatchEvent(event);
+
+  return event;
+}
+
+async function openHandleSheet(snapSpy = vi.fn()) {
+  const screen = renderHandleSheet(snapSpy);
+  const $host = (await screen.getByTestId('host').element()) as RCBottomSheet;
+
+  await $host.updateComplete;
+  $host.show();
+  $host.snapTo(0, 'instant');
+
+  return {
+    $host,
+    $dialog: $host.querySelector('dialog') as HTMLDialogElement,
+    $handle: $host.querySelector('[data-rc-bottom-sheet-handle]') as HTMLButtonElement,
+  };
+}
+
+const sheetHeight = ($dialog: HTMLElement) => Math.round($dialog.getBoundingClientRect().height);
+
+test('activating the handle steps up through the snap points, then back down', async () => {
+  const { $host, $dialog, $handle } = await openHandleSheet();
+
+  for (const expected of [320, 460, 320, 200, 320]) {
+    clickHandle($handle);
+    await vi.waitFor(() => expect(sheetHeight($dialog)).toBe(expected));
+  }
+
+  $host.close();
+});
+
+test('Enter and Space on the handle step like a click', async () => {
+  const snapSpy = vi.fn();
+  const { $host, $dialog, $handle } = await openHandleSheet(snapSpy);
+
+  $handle.focus();
+  await userEvent.keyboard('{Enter}');
+  await vi.waitFor(() => expect(sheetHeight($dialog)).toBe(320));
+
+  await vi.waitFor(() =>
+    expect(snapSpy.mock.calls.at(-1)?.[0].detail).toEqual({
+      index: 1,
+      height: 320,
+      trigger: 'activate',
+    }),
+  );
+
+  await userEvent.keyboard(' ');
+  await vi.waitFor(() => expect(sheetHeight($dialog)).toBe(460));
+
+  $host.close();
+});
+
+test('the click that ends a handle drag does not also step', async () => {
+  const { $host, $dialog, $handle } = await openHandleSheet();
+  const start = $dialog.getBoundingClientRect();
+
+  firePointerEvent($handle, 'pointerdown', { clientX: start.left + 20, clientY: start.top });
+  firePointerEvent($handle, 'pointermove', { clientX: start.left + 20, clientY: start.top - 110 });
+  firePointerEvent($handle, 'pointerup', { clientX: start.left + 20, clientY: start.top - 110 });
+  clickHandle($handle);
+
+  // A slow drag of 110px from 200px settles at the nearest point, 320px.
+  await vi.waitFor(() => expect(sheetHeight($dialog)).toBe(320));
+  await wait(400);
+  expect(sheetHeight($dialog)).toBe(320);
+
+  // The next tap continues upward, the direction the drag moved.
+  firePointerEvent($handle, 'pointerdown', { clientX: start.left + 20, clientY: start.top - 120 });
+  firePointerEvent($handle, 'pointerup', { clientX: start.left + 20, clientY: start.top - 120 });
+  clickHandle($handle);
+  await vi.waitFor(() => expect(sheetHeight($dialog)).toBe(460));
+
+  $host.close();
+});
+
+test('a handle drag that returns to its starting height does not step on click', async () => {
+  const snapSpy = vi.fn();
+  const { $host, $dialog, $handle } = await openHandleSheet(snapSpy);
+  const start = $dialog.getBoundingClientRect();
+  const x = start.left + 20;
+  const y = start.top;
+
+  firePointerEvent($handle, 'pointerdown', { clientX: x, clientY: y });
+  firePointerEvent($handle, 'pointermove', { clientX: x, clientY: y - 80 });
+  firePointerEvent($handle, 'pointermove', { clientX: x, clientY: y });
+  firePointerEvent($handle, 'pointerup', { clientX: x, clientY: y });
+  clickHandle($handle);
+
+  await wait(400);
+  expect(sheetHeight($dialog)).toBe(200);
+  expect(snapSpy.mock.calls.some(([event]) => event.detail.trigger === 'activate')).toBe(false);
+
+  clickHandle($handle);
+  await vi.waitFor(() => expect(sheetHeight($dialog)).toBe(320));
+
+  $host.close();
+});
+
+test('a handle click the consumer prevents leaves the sheet where it is', async () => {
+  const { $host, $dialog, $handle } = await openHandleSheet();
+
+  $handle.addEventListener('click', (event) => event.preventDefault(), { once: true });
+  clickHandle($handle);
+  await wait(400);
+
+  expect(sheetHeight($dialog)).toBe(200);
+
+  $host.close();
+});
+
+async function openSheetWith(snapPoints: string, contentBlockSize: string) {
+  const screen = render(html`
+    <rc-bottom-sheet data-testid="host" snap-points=${snapPoints}>
+      <dialog
+        aria-labelledby="sheet-title"
+        style="position: fixed; left: 100px; top: auto; bottom: 0; width: 360px; margin: 0; padding: 0; max-height: 600px; box-sizing: border-box;"
+      >
+        <button
+          type="button"
+          data-rc-bottom-sheet-handle
+          data-rc-dialog-resize-axis="y"
+          data-rc-dialog-resize-origin="top"
+          style="display: block; block-size: 40px; inline-size: 100%;"
+        >
+          Resize sheet
+        </button>
+        <h2 id="sheet-title" style="margin: 0; block-size: ${contentBlockSize};">Filter recipes</h2>
+      </dialog>
+    </rc-bottom-sheet>
+  `);
+  const $host = (await screen.getByTestId('host').element()) as RCBottomSheet;
+
+  await $host.updateComplete;
+  $host.show();
+
+  return {
+    $host,
+    $dialog: $host.querySelector('dialog') as HTMLDialogElement,
+    $handle: $host.querySelector('[data-rc-bottom-sheet-handle]') as HTMLButtonElement,
+  };
+}
+
+test('a single snap point toggles with the natural height', async () => {
+  const { $host, $dialog, $handle } = await openSheetWith('120px', '360px');
+  // Opened without a snap, the sheet sits at its natural height.
+  const natural = sheetHeight($dialog);
+
+  expect(natural).toBeGreaterThan(400);
+  $host.snapTo(0, 'instant');
+  expect(sheetHeight($dialog)).toBe(120);
+  expect($host.nextActivationIndex).toBe(1);
+
+  clickHandle($handle);
+  await vi.waitFor(() => expect(sheetHeight($dialog)).toBe(natural));
+  await vi.waitFor(() => expect($host.nextActivationIndex).toBe(0));
+
+  clickHandle($handle);
+  await vi.waitFor(() => expect(sheetHeight($dialog)).toBe(120));
+
+  $host.close();
+});
+
+test('the natural height of a single snap point respects the CSS maximum', async () => {
+  const { $host, $dialog, $handle } = await openSheetWith('120px', '900px');
+
+  $host.snapTo(0, 'instant');
+  clickHandle($handle);
+  await vi.waitFor(() => expect(sheetHeight($dialog)).toBe(600));
+
+  $host.close();
+});
+
+test('a single snap point at or above the natural height has nowhere to step', async () => {
+  const { $host, $dialog, $handle } = await openSheetWith('300px', '100px');
+
+  $host.snapTo(0, 'instant');
+  expect($host.nextActivationIndex).toBeNull();
+  clickHandle($handle);
+  await wait(400);
+  expect(sheetHeight($dialog)).toBe(300);
+
+  $host.close();
+});
+
+test('without snap points a tap does nothing and a drag stays where released', async () => {
+  const { $host, $dialog, $handle } = await openSheetWith('', '200px');
+  const start = $dialog.getBoundingClientRect();
+
+  expect($host.nextActivationIndex).toBeNull();
+  clickHandle($handle);
+  await wait(100);
+  expect(sheetHeight($dialog)).toBe(Math.round(start.height));
+
+  firePointerEvent($handle, 'pointerdown', { clientX: start.left + 20, clientY: start.top });
+  firePointerEvent($handle, 'pointermove', { clientX: start.left + 20, clientY: start.top - 37 });
+  firePointerEvent($handle, 'pointerup', { clientX: start.left + 20, clientY: start.top - 37 });
+  clickHandle($handle);
+  await wait(400);
+
+  expect(sheetHeight($dialog)).toBe(Math.round(start.height + 37));
+
+  $host.close();
+});
+
+test('nextActivationIndex follows the stepping order and is null while closed', async () => {
+  const { $host, $handle } = await openHandleSheet();
+
+  expect($host.nextActivationIndex).toBe(1);
+  clickHandle($handle);
+  await vi.waitFor(() => expect($host.nextActivationIndex).toBe(2));
+  clickHandle($handle);
+  await vi.waitFor(() => expect($host.nextActivationIndex).toBe(1));
+
+  $host.close();
+  expect($host.nextActivationIndex).toBeNull();
+});
+
+test('rc-bottom-sheet takes no grid cell while its sheet is closed', async () => {
+  const screen = render(html`
+    <div
+      data-testid="grid"
+      style="display: grid; grid-template-columns: repeat(2, 50px); gap: 10px"
+    >
+      <span>A</span>
+      <rc-bottom-sheet data-testid="host">
+        <dialog aria-label="Layout test sheet"><p>Content</p></dialog>
+      </rc-bottom-sheet>
+      <span data-testid="b">B</span>
+    </div>
+  `);
+  const host = (await screen.getByTestId('host').element()) as HTMLElement & {
+    updateComplete: Promise<boolean>;
+  };
+
+  await host.updateComplete;
+
+  const first = screen.container.querySelector('[data-testid="grid"] > span')!;
+  const second = (await screen.getByTestId('b').element()) as HTMLElement;
+
+  expect(getComputedStyle(host).display).toBe('contents');
+  // B fills the second column of the first row instead of wrapping below.
+  expect(second.getBoundingClientRect().top).toBeCloseTo(first.getBoundingClientRect().top, 0);
+});

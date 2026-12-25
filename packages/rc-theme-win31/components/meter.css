@@ -1,0 +1,12 @@
+@layer rc-theme-win31.components {
+  /* The same sunken well as rc-progress, with a solid fill: a meter is a level, not steps. */
+  :where(.rc-theme-win31, :host(.rc-theme-win31)) rc-meter {
+    font-family: var(--win31-font-family);
+    font-size: var(--win31-font-size);
+  }
+
+  :where(.rc-theme-win31, :host(.rc-theme-win31)) rc-meter::part(track) {
+    border: var(--win31-hairline) solid;
+    border-color: var(--win31-inset-border-color);
+  }
+}

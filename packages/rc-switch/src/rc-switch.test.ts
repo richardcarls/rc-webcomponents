@@ -125,3 +125,41 @@ test('reduced motion shortens effects transitions but zeros spatial ones', async
   expect(motionBlock).toContain('transform 0ms');
   expect(motionBlock).toContain('transition-duration: 0ms;');
 });
+
+test('rebinds native updates and reset when moved to another form', async () => {
+  const screen = render(html`
+    <form data-testid="first">
+      <rc-switch><input type="checkbox" name="enabled" /></rc-switch>
+    </form>
+    <form data-testid="second"></form>
+  `);
+  const $first = (await screen.getByTestId('first').element()) as HTMLFormElement;
+  const $second = (await screen.getByTestId('second').element()) as HTMLFormElement;
+  const $switch = $first.querySelector('rc-switch')!;
+  const $input = $switch.querySelector('input')!;
+  const changed = vi.fn();
+
+  await flushSwitch($switch);
+  $switch.addEventListener('rc-switch-change', changed);
+  $switch.remove();
+  $second.append($switch);
+  await flushSwitch($switch);
+
+  $input.click();
+  $first.reset();
+  await flushSwitch($switch);
+  expect($switch.checked).toBe(true);
+
+  $second.addEventListener('reset', (event) => event.preventDefault(), { once: true });
+  $second.reset();
+  await flushSwitch($switch);
+  expect($switch.checked).toBe(true);
+
+  $second.reset();
+  await vi.waitFor(() => expect($switch.checked).toBe(false));
+  expect($input.checked).toBe(false);
+  expect(changed).toHaveBeenCalledTimes(1);
+
+  $input.removeAttribute('role');
+  await vi.waitFor(() => expect($input.getAttribute('role')).toBe('switch'));
+});

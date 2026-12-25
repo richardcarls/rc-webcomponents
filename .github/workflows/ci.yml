@@ -21,7 +21,7 @@ jobs:
       # same one local runs use.
       - uses: actions/setup-node@v5
         with:
-          node-version: '24'
+          node-version-file: .nvmrc
           package-manager-cache: false
 
       - name: Build, validate packages, and test in the Playwright image
@@ -29,7 +29,7 @@ jobs:
 
       - name: Upload performance report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: performance-report
           path: .performance/
@@ -38,8 +38,47 @@ jobs:
 
       - name: Upload visual test diffs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: visual-test-diffs
           path: .vitest-attachments/
           if-no-files-found: ignore
+
+  blazor-bindings:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # The fixture compiles the committed C# bindings; validate checks they
+      # match the element typings.
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Compile the Blazor event bindings against a Razor fixture
+        run: node scripts/test-blazor-bindings.mjs
+
+  server-templates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      # Resolve Bundler from the template fixture's lockfile.
+      - name: Install Ruby and Bundler
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          working-directory: scripts/server-templates/rails
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      # Imports only the TypeScript range helper, so it needs no install.
+      - name: Render the server templates guide with ActionView, Blade, and Razor
+        run: node scripts/test-server-templates.mjs

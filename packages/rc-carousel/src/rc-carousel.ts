@@ -2,12 +2,14 @@ import { LitElement, html, nothing } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 
 import {
+  ControlledIndexController,
   DragGestureController,
   findExtremeSnapIndex,
   findNearestSnapIndex,
   findNextSnapIndex,
   HORIZONTAL_LTR_FLOW,
   MessagesController,
+  HydrationController,
   RafScheduler,
   clientSize,
   getScrollOffset,
@@ -16,12 +18,15 @@ import {
   numberFormat,
   physicalAxis,
   resolveFlow,
+  setCustomState,
   setScrollOffset,
   syncDefaultAttribute,
   warnMissingDirectChild,
   type DragGestureDetail,
   type Flow,
   type KeyboardNavigationAction,
+  MorphRecoveryController,
+  optionalInternals,
 } from '@rcarls/rc-common';
 import type { RCCarouselItem } from './rc-carousel-item.js';
 
@@ -64,7 +69,7 @@ export const DEFAULT_CAROUSEL_MESSAGES: Readonly<RCCarouselMessages> = Object.fr
 });
 
 declare module '@rcarls/rc-common' {
-  interface RcMessageCatalog {
+  interface RCMessageCatalog {
     'rc-carousel': RCCarouselMessages;
   }
 }
@@ -74,6 +79,11 @@ export type RCCarouselChangeTrigger = 'api' | 'button' | 'keyboard' | 'swipe';
 export interface RCCarouselChangeDetail {
   index: number;
   trigger: RCCarouselChangeTrigger;
+}
+
+export interface RCCarouselStaticChangeDetail {
+  /** True while every slide fits and the carousel lays them out statically. */
+  static: boolean;
 }
 
 interface TrackMeasurement {
@@ -89,6 +99,7 @@ interface InitialPositionSample extends TrackMeasurement {
 declare global {
   interface HTMLElementEventMap {
     'rc-carousel-change': CustomEvent<RCCarouselChangeDetail>;
+    'rc-carousel-static-change': CustomEvent<RCCarouselStaticChangeDetail>;
   }
   interface HTMLElementTagNameMap {
     'rc-carousel': RCCarousel;
@@ -122,6 +133,12 @@ const SETTLE_DEBOUNCE_MS = 120;
  * entirely). `loop` wraps seamlessly via cloned lead/trail slides rather
  * than a discontinuous jump back to the other end.
  *
+ * Slide size is count-led by default: `--rc-carousel-slides-per-view` whole
+ * slides share the track after `--rc-carousel-peek`, the room left for the
+ * next slide. When every real slide fits, the track lays them out as equal,
+ * full-width shares, disables carousel interaction and chrome, and matches
+ * `:state(static)`.
+ *
  * @slot - One or more `rc-carousel-item` elements.
  * @slot previous-icon - Optional icon for the previous button, replacing
  *   the default chevron. Only rendered when `navigation` is set.
@@ -131,6 +148,11 @@ const SETTLE_DEBOUNCE_MS = 120;
  * @fires rc-carousel-change - Fires when the active slide changes, from a
  *   swipe settling, a keyboard action, or the imperative API.
  *   `detail: { index, trigger: 'swipe'|'button'|'keyboard'|'api' }`
+ * @fires rc-carousel-static-change - Fires when the slides start or stop
+ *   fitting the track, as `:state(static)` changes. `detail: { static }`
+ *
+ * @cssstate static - Every slide fits, so the slides share the track
+ *   statically, with no scrolling, controls, clones, or slide commands.
  *
  * @attr active-index - Controls the active slide. Host writes are silent —
  *   listen for `rc-carousel-change` to stay in sync.
@@ -139,8 +161,8 @@ const SETTLE_DEBOUNCE_MS = 120;
  *   seamlessly (via cloned lead/trail slides), for swipe, buttons, and
  *   keyboard alike. Off by default: the ends are real boundaries, not a
  *   loop, unless a consumer opts in.
- * @attr navigation - Shows previous/next buttons.
- * @attr pagination - Shows a slide-picker button group.
+ * @attr navigation - Shows previous/next buttons when slides overflow.
+ * @attr pagination - Shows a slide-picker button group when slides overflow.
  * @attr mouse-dragging - Enables click-and-drag scrolling with a mouse.
  *   Touch/pen already get native scroll-snap physics; off by default.
  *
@@ -150,20 +172,32 @@ const SETTLE_DEBOUNCE_MS = 120;
  * `@rcarls/rc-common` under `rc-carousel`.
  *
  * @cssprop [--rc-carousel-color=CanvasText] - Carousel foreground color.
- * @cssprop [--rc-carousel-gap=8px] - Space between slides.
- * @cssprop [--rc-carousel-slide-size=calc(100% - 4rem)] - Rendered size of
- *   each slide along the scroll axis. Set this directly or from a consumer
- *   container query to coordinate hero and multi-browse layouts.
+ * @cssprop {<length-percentage>} [--rc-carousel-gap=8px] - Space between slides.
+ * @cssprop {<integer>} [--rc-carousel-slides-per-view=1] - Whole slides
+ *   visible at once. Set it directly or from a consumer container query.
+ * @cssprop {<length-percentage>} [--rc-carousel-peek=4rem] - Room after the
+ *   whole slides for the next one, including its gap; `0px` shows whole
+ *   slides only (a unitless `0` is invalid in the size calculation).
+ * @cssprop {<length-percentage>} [--rc-carousel-slide-size=calc((100% - (var(--rc-carousel-slides-per-view) - 1) * var(--rc-carousel-gap) - var(--rc-carousel-peek)) / var(--rc-carousel-slides-per-view))] -
+ *   Rendered size of each slide along the scroll axis, replacing the
+ *   count-led size, for layouts led by card width such as `min(40%, 300px)`.
+ *   The component measures the resolved size to decide how many whole
+ *   slides fit; fitting slides stretch evenly to fill the track.
  * @cssprop [--rc-carousel-navigation-button-size=40px] - Previous/next
  *   button diameter.
  * @cssprop [--rc-carousel-navigation-button-background=color-mix(in srgb, CanvasText 12%, transparent)] -
  *   Previous/next button background.
  * @cssprop [--rc-carousel-navigation-button-color=CanvasText] -
  *   Previous/next button icon color.
+ * @cssprop {<length>} [--rc-carousel-navigation-icon-size=1.5rem] - Previous/next icon box size. The
+ *   built-in chevrons fill it, and a slotted `previous-icon` or `next-icon` is
+ *   centered and clipped to it.
  * @cssprop [--rc-carousel-navigation-inset=8px] - Previous/next button
  *   inset from the track edge.
  * @cssprop [--rc-carousel-pagination-item-size=8px] - Slide-picker dot
  *   diameter.
+ * @cssprop {<length>} [--rc-carousel-pagination-target-size=24px] - Slide-picker dot hit area; the dots
+ *   are spaced at least this far apart, center to center.
  * @cssprop [--rc-carousel-pagination-item-color=color-mix(in srgb, CanvasText 40%, transparent)] -
  *   Inactive slide-picker dot color.
  * @cssprop [--rc-carousel-pagination-item-active-color=Highlight] - Active
@@ -182,17 +216,29 @@ const SETTLE_DEBOUNCE_MS = 120;
  * @see {@link https://richardcarls.github.io/rc-webcomponents/components/rc-carousel rc-carousel documentation}
  */
 export class RCCarousel extends LitElement {
+  /** Writes the element's attributes again after a DOM morph removes them. */
+  protected readonly _morphRecovery = new MorphRecoveryController(this, {
+    role: 'group',
+    resync: () => this._syncText(),
+  });
+
+  protected readonly _hydration = new HydrationController(this);
+
   static override styles = carouselStyles;
 
-  private readonly _internals: ElementInternals;
+  private readonly _internals: ElementInternals | undefined;
 
   @query('#track') private _trackEl?: HTMLDivElement;
   @query('slot:not([name])') private _slotEl?: HTMLSlotElement;
+  @query('#slide-size-probe') private _slideSizeProbe?: HTMLDivElement;
 
   // Seeded from direct children during connection so the first render can
   // build pagination without changing reactive state from firstUpdated().
   private _items: RCCarouselItem[] = [];
   private _cloneItems: RCCarouselItem[] = [];
+  @state() private _static = false;
+  private _fitResizeObserver: ResizeObserver | null = null;
+  private readonly _fitMeasurement = new RafScheduler(this);
   private _mounted = false;
   private _suppressSync = false;
   private _pendingInstant = false;
@@ -259,7 +305,7 @@ export class RCCarousel extends LitElement {
     axis: 'x',
     activation: 'axis',
     canStart: (event) => {
-      if (!this.mouseDragging || event.pointerType !== 'mouse') {
+      if (this._static || !this.mouseDragging || event.pointerType !== 'mouse') {
         return false;
       }
 
@@ -300,47 +346,29 @@ export class RCCarousel extends LitElement {
 
   @state() private _busy = false;
 
-  private _activeIndex: number | undefined;
-  private _defaultActiveIndex = 0;
-  private _uncontrolledActiveIndex: number | undefined;
-  private _activeIndexInitialized = false;
+  private readonly _index = new ControlledIndexController<RCCarouselChangeTrigger>(this, {
+    normalize: (index) => this._clampIndex(index),
+    eventName: 'rc-carousel-change',
+  });
 
   /** Controls the active slide. Host writes are silent. */
   @property({ type: Number, attribute: 'active-index' })
   get activeIndex(): number {
-    return this._clampIndex(
-      this._activeIndex ?? this._uncontrolledActiveIndex ?? this._defaultActiveIndex,
-    );
+    return this._index.value;
   }
 
   set activeIndex(value: number | undefined) {
-    const oldValue = this.activeIndex;
-
-    this._activeIndex = value;
-    this._activeIndexInitialized = true;
-    this.requestUpdate('activeIndex', oldValue);
+    this._index.setControlled(value);
   }
 
   /** Initial active slide for uncontrolled usage. */
   @property({ type: Number, attribute: 'default-active-index' })
   get defaultActiveIndex(): number {
-    return this._defaultActiveIndex;
+    return this._index.defaultValue;
   }
 
   set defaultActiveIndex(value: number) {
-    const oldValue = this._defaultActiveIndex;
-
-    this._defaultActiveIndex = value;
-
-    if (
-      !this._activeIndexInitialized &&
-      this._activeIndex === undefined &&
-      this._uncontrolledActiveIndex === undefined
-    ) {
-      this.requestUpdate('activeIndex', oldValue);
-    }
-
-    this.requestUpdate('defaultActiveIndex', oldValue);
+    this._index.setDefault(value);
   }
 
   /**
@@ -355,8 +383,7 @@ export class RCCarousel extends LitElement {
 
   constructor() {
     super();
-    this._internals = this.attachInternals();
-    this._internals.role = 'group';
+    this._internals = optionalInternals(this, 'group');
   }
 
   override connectedCallback(): void {
@@ -365,19 +392,21 @@ export class RCCarousel extends LitElement {
     this._items = this._directItems();
     this._setItemPositions();
 
-    if (!this.hasAttribute('role')) {
-      this.setAttribute('role', 'group');
-    }
-
     this._syncText();
 
-    if (this.hasUpdated && !this._mounted) {
-      this._queueInitialPosition();
+    if (this.hasUpdated) {
+      this._observeFit();
+
+      if (!this._mounted) {
+        this._queueInitialPosition();
+      }
     }
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._fitResizeObserver?.disconnect();
+    this._fitResizeObserver = null;
 
     if (this._settleTimer !== undefined) {
       clearTimeout(this._settleTimer);
@@ -399,6 +428,7 @@ export class RCCarousel extends LitElement {
     }
 
     this._syncActiveItemAccessibility(this.activeIndex);
+    this._observeFit();
     this._queueInitialPosition();
   }
 
@@ -441,16 +471,28 @@ export class RCCarousel extends LitElement {
 
   /** Moves to the next slide. */
   next(): void {
+    if (this._static) {
+      return;
+    }
+
     this._step(1, 'api');
   }
 
   /** Moves to the previous slide. */
   previous(): void {
+    if (this._static) {
+      return;
+    }
+
     this._step(-1, 'api');
   }
 
   /** Moves directly to a slide index. */
   goToIndex(index: number, instant = false): void {
+    if (this._static) {
+      return;
+    }
+
     this._pendingInstant = instant;
     this._setActiveIndex(index, 'api');
   }
@@ -465,7 +507,7 @@ export class RCCarousel extends LitElement {
   private _canStep(delta: 1 | -1): boolean {
     const count = this._items.length;
 
-    if (count <= 1) {
+    if (this._static || count <= 1) {
       return false;
     }
 
@@ -515,7 +557,7 @@ export class RCCarousel extends LitElement {
   ): { point: number; index: number; isClone: boolean }[] {
     const count = this._items.length;
 
-    if (!this.loop || count < 2) {
+    if (this._static || !this.loop || count < 2) {
       return this._items.map((_item, index) => ({ point: index * step, index, isClone: false }));
     }
 
@@ -597,33 +639,11 @@ export class RCCarousel extends LitElement {
   }
 
   private _setActiveIndex(index: number, trigger: RCCarouselChangeTrigger): void {
-    const clamped = this._clampIndex(index);
-    const oldValue = this.activeIndex;
-
-    if (oldValue === clamped) {
-      return;
-    }
-
-    // Controlled usage (activeIndex currently has a host-owned value)
-    // never self-writes here — only the consumer's own activeIndex setter
-    // may change it, in response to the event dispatched below. Only
-    // genuinely uncontrolled usage updates its own backing state directly.
-    if (this._activeIndex === undefined) {
-      this._uncontrolledActiveIndex = clamped;
-      this.requestUpdate('activeIndex', oldValue);
-    }
-
-    this.dispatchEvent(
-      new CustomEvent<RCCarouselChangeDetail>('rc-carousel-change', {
-        bubbles: true,
-        composed: true,
-        detail: { index: clamped, trigger },
-      }),
-    );
+    this._index.request(index, trigger);
   }
 
   private _scrollToIndex(index: number, instant: boolean): void {
-    if (!this._trackEl) {
+    if (this._static || !this._trackEl) {
       return;
     }
 
@@ -652,9 +672,11 @@ export class RCCarousel extends LitElement {
       return null;
     }
 
-    const slot = this._trackSlots(measurement.step).find(
-      (candidate) => !candidate.isClone && candidate.index === this.activeIndex,
-    );
+    const slot = this._static
+      ? undefined
+      : this._trackSlots(measurement.step).find(
+          (candidate) => !candidate.isClone && candidate.index === this.activeIndex,
+        );
 
     return {
       ...measurement,
@@ -681,10 +703,20 @@ export class RCCarousel extends LitElement {
    */
   private _syncActiveItemAccessibility(index: number): void {
     this._directItems().forEach((item, itemIndex) => {
-      const hidden = itemIndex !== index;
+      const hidden = !this._static && itemIndex !== index;
 
-      item.toggleAttribute('aria-hidden', hidden);
-      item.toggleAttribute('inert', hidden);
+      // A slide in inserted markup may not have upgraded yet.
+      if (typeof item.setHidden === 'function') {
+        item.setHidden(hidden);
+      } else {
+        item.toggleAttribute('inert', hidden);
+
+        if (hidden) {
+          item.setAttribute('aria-hidden', 'true');
+        } else {
+          item.removeAttribute('aria-hidden');
+        }
+      }
     });
   }
 
@@ -695,7 +727,94 @@ export class RCCarousel extends LitElement {
   private _directItems(): RCCarouselItem[] {
     return Array.from(this.children).filter(
       (el): el is RCCarouselItem =>
-        el.tagName === 'RC-CAROUSEL-ITEM' && !el.hasAttribute('data-clone'),
+        el.tagName === 'RC-CAROUSEL-ITEM' && !el.hasAttribute('data-rc-clone'),
+    );
+  }
+
+  /** Measure the authored slide-size token independently of static grid sizing. */
+  private _observeFit(): void {
+    const track = this._trackEl;
+    const probe = this._slideSizeProbe;
+
+    if (!track || !probe) {
+      return;
+    }
+
+    if (typeof ResizeObserver === 'function') {
+      this._fitResizeObserver ??= new ResizeObserver(() => this._queueFitMeasurement());
+      this._fitResizeObserver.observe(track);
+      this._fitResizeObserver.observe(probe);
+    }
+
+    this._queueFitMeasurement();
+  }
+
+  private _queueFitMeasurement(): void {
+    this._fitMeasurement.schedulePhased(
+      () => {
+        const track = this._trackEl;
+        const probe = this._slideSizeProbe;
+
+        if (!track || !probe) {
+          return null;
+        }
+
+        const flow = resolveFlow(track);
+        const viewport = clientSize(track, 'inline', flow);
+        const rect = probe.getBoundingClientRect();
+        const slide = flow.inline === 'x' ? rect.width : rect.height;
+        const gap = Number.parseFloat(getComputedStyle(track).columnGap) || 0;
+
+        if (viewport <= 0 || slide <= 0) {
+          return null;
+        }
+
+        // Absorb subpixel rounding when the last whole slide lands at the edge.
+        return Math.max(1, Math.floor((viewport + gap + 0.5) / (slide + gap)));
+      },
+      (visibleCount) => {
+        if (visibleCount === null || !this.isConnected) {
+          return;
+        }
+
+        const fits = this._items.length <= visibleCount;
+
+        if (fits === this._static) {
+          return;
+        }
+
+        const focused = this.shadowRoot?.activeElement;
+
+        if (
+          fits &&
+          focused instanceof HTMLElement &&
+          (focused.closest('#navigation') || focused.closest('#pagination'))
+        ) {
+          this._trackEl?.focus();
+        }
+
+        this._static = fits;
+        setCustomState(this._internals, 'static', fits);
+        this._syncItems();
+        this._syncActiveItemAccessibility(this.activeIndex);
+        this._syncText();
+
+        if (this._settleTimer !== undefined) {
+          clearTimeout(this._settleTimer);
+          this._settleTimer = undefined;
+        }
+
+        this._busy = false;
+        this._queueInitialPosition();
+
+        this.dispatchEvent(
+          new CustomEvent<RCCarouselStaticChangeDetail>('rc-carousel-static-change', {
+            bubbles: true,
+            composed: true,
+            detail: { static: fits },
+          }),
+        );
+      },
     );
   }
 
@@ -710,12 +829,23 @@ export class RCCarousel extends LitElement {
 
   /** Re-applies text written outside the template, for a new locale or `messages`. */
   private _syncText(): void {
-    this._writtenRoleDescription = syncDefaultAttribute(
-      this,
-      'aria-roledescription',
-      this._messages.value.carousel,
-      this._writtenRoleDescription,
-    );
+    if (this._static) {
+      if (
+        this._writtenRoleDescription !== null &&
+        this.getAttribute('aria-roledescription') === this._writtenRoleDescription
+      ) {
+        this.removeAttribute('aria-roledescription');
+      }
+
+      this._writtenRoleDescription = null;
+    } else {
+      this._writtenRoleDescription = syncDefaultAttribute(
+        this,
+        'aria-roledescription',
+        this._messages.value.carousel,
+        this._writtenRoleDescription,
+      );
+    }
 
     this._setItemPositions();
   }
@@ -735,12 +865,12 @@ export class RCCarousel extends LitElement {
     const assigned = this._slotEl?.assignedElements() ?? [];
     const nextItems = assigned.filter(
       (el): el is RCCarouselItem =>
-        el.tagName === 'RC-CAROUSEL-ITEM' && !el.hasAttribute('data-clone'),
+        el.tagName === 'RC-CAROUSEL-ITEM' && !el.hasAttribute('data-rc-clone'),
     );
     const itemsChanged =
       nextItems.length !== this._items.length ||
       nextItems.some((item, index) => item !== this._items[index]);
-    const wantsClones = this.loop && nextItems.length > 1;
+    const wantsClones = this.loop && !this._static && nextItems.length > 1;
     const hasClones = this._cloneItems.length > 0;
 
     this._items = nextItems;
@@ -748,6 +878,7 @@ export class RCCarousel extends LitElement {
 
     if (itemsChanged && this._mounted) {
       this.requestUpdate();
+      this._queueFitMeasurement();
     }
 
     if (!itemsChanged && wantsClones === hasClones) {
@@ -763,7 +894,7 @@ export class RCCarousel extends LitElement {
 
   /**
    * Clones the first and last slide and prepends/appends them
-   * (`data-clone="<real index>"` marks them, excluded from `_items` and
+   * (`data-rc-clone="<real index>"` marks them, excluded from `_items` and
    * from position numbering) so the track has real scrollable content
    * past both visual ends. `_trackSlots`/`_commitSettledIndex` detect
    * when a clone settles and instantly re-anchor to the real slide it
@@ -780,13 +911,13 @@ export class RCCarousel extends LitElement {
 
     const leadingClone = last.cloneNode(true) as RCCarouselItem;
 
-    leadingClone.setAttribute('data-clone', String(this._items.length - 1));
+    leadingClone.setAttribute('data-rc-clone', String(this._items.length - 1));
     this._sanitizeClone(leadingClone);
     this.prepend(leadingClone);
 
     const trailingClone = first.cloneNode(true) as RCCarouselItem;
 
-    trailingClone.setAttribute('data-clone', '0');
+    trailingClone.setAttribute('data-rc-clone', '0');
     this._sanitizeClone(trailingClone);
     this.append(trailingClone);
 
@@ -862,6 +993,10 @@ export class RCCarousel extends LitElement {
    * actually stop (swipe release or animation end) avoids that oscillation.
    */
   private _onScroll = (): void => {
+    if (this._static) {
+      return;
+    }
+
     if (this._settleTimer !== undefined) {
       clearTimeout(this._settleTimer);
     }
@@ -913,7 +1048,7 @@ export class RCCarousel extends LitElement {
     // `scrollTo`, not a no-op — if a genuine next swipe starts during that
     // echoed animation, it fights the swipe and can swallow it.
     // `_suppressSync` skips `updated()`'s scroll for exactly that one echo.
-    const controlled = this._activeIndex !== undefined;
+    const controlled = this._index.isControlled;
 
     if (!controlled) {
       this._suppressSync = true;
@@ -930,6 +1065,10 @@ export class RCCarousel extends LitElement {
   };
 
   private _onNavigate = (action: KeyboardNavigationAction): void => {
+    if (this._static) {
+      return;
+    }
+
     switch (action) {
       case 'next':
         this._step(1, 'keyboard');
@@ -1052,16 +1191,21 @@ export class RCCarousel extends LitElement {
   }
 
   protected override render() {
-    const canPrev = this._canStep(-1);
-    const canNext = this._canStep(1);
+    // The server cannot see the slides, so hydrate as if there were none first.
+    const serverView = this._hydration.serverView;
+    const items: RCCarouselItem[] = serverView ? [] : this._items;
+    const canPrev = !serverView && this._canStep(-1);
+    const canNext = !serverView && this._canStep(1);
     const messages = this._messages.value;
 
     return html`
       <div
         id="track"
         part="track"
-        tabindex="0"
-        class=${this._dragging ? 'dragging' : nothing}
+        tabindex=${this._static ? '-1' : '0'}
+        class=${[this._static && 'static', this._dragging && 'dragging']
+          .filter(Boolean)
+          .join(' ') || nothing}
         aria-busy=${this._busy ? 'true' : 'false'}
         aria-atomic="true"
         @scroll=${this._onScroll}
@@ -1070,8 +1214,9 @@ export class RCCarousel extends LitElement {
       >
         <slot @slotchange=${this._onSlotChange}></slot>
       </div>
+      <div id="slide-size-probe" class="slide-size-probe" aria-hidden="true"></div>
 
-      ${this.navigation
+      ${this.navigation && !this._static
         ? html`
             <div id="navigation" part="navigation">
               <button
@@ -1088,9 +1233,7 @@ export class RCCarousel extends LitElement {
                 <span aria-hidden="true">
                   <slot name="previous-icon">
                     <svg
-                      viewBox="0 0 6 10"
-                      width="10"
-                      height="16"
+                      viewBox="-4.5 -2.5 15 15"
                       fill="none"
                       stroke="currentColor"
                       stroke-width="1.5"
@@ -1116,9 +1259,7 @@ export class RCCarousel extends LitElement {
                 <span aria-hidden="true">
                   <slot name="next-icon">
                     <svg
-                      viewBox="0 0 6 10"
-                      width="10"
-                      height="16"
+                      viewBox="-4.5 -2.5 15 15"
                       fill="none"
                       stroke="currentColor"
                       stroke-width="1.5"
@@ -1133,7 +1274,7 @@ export class RCCarousel extends LitElement {
             </div>
           `
         : nothing}
-      ${this.pagination
+      ${this.pagination && !this._static
         ? html`
             <div
               id="pagination"
@@ -1143,7 +1284,7 @@ export class RCCarousel extends LitElement {
               @focusin=${this._onPaginationFocus}
               ${keyNavigation(this._onPaginationNavigate, { navigationAxis: 'horizontal' })}
             >
-              ${this._items.map(
+              ${items.map(
                 (_item, index) => html`
                   <button
                     type="button"
@@ -1151,11 +1292,7 @@ export class RCCarousel extends LitElement {
                     part="pagination-item${index === this.activeIndex
                       ? ' pagination-item-active'
                       : ''}"
-                    aria-label=${messages.goToSlide(
-                      index + 1,
-                      this._items.length,
-                      this._messages.locale,
-                    )}
+                    aria-label=${messages.goToSlide(index + 1, items.length, this._messages.locale)}
                     aria-current=${index === this.activeIndex ? 'true' : 'false'}
                     aria-disabled=${index === this.activeIndex ? 'true' : 'false'}
                     @click=${() => this._setActiveIndex(index, 'button')}

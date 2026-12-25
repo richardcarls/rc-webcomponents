@@ -1,4 +1,8 @@
+import type { ReactNode } from 'react';
+import Heading from '@theme/Heading';
+
 import cemData from '../../../dist/custom-elements.json';
+
 import styles from './ApiTable.module.css';
 
 interface TypeRef {
@@ -36,8 +40,16 @@ interface Slot {
   description?: string;
 }
 
+interface Attribute {
+  name: string;
+  description?: string;
+  fieldName?: string;
+  computed?: boolean;
+}
+
 interface CssProp {
   name: string;
+  syntax?: string;
   description?: string;
   default?: string;
 }
@@ -53,6 +65,7 @@ interface Declaration {
   name: string;
   description?: string;
   members?: Member[];
+  attributes?: Attribute[];
   events?: CemEvent[];
   slots?: Slot[];
   cssProperties?: CssProp[];
@@ -65,6 +78,7 @@ interface CemData {
 
 export interface ApiTableProps {
   tag: string;
+  companion?: boolean;
 }
 
 function typeText(type?: TypeRef) {
@@ -76,28 +90,43 @@ function methodSignature(method: Member) {
     method.parameters
       ?.map((param) => {
         const optional = param.optional ? '?' : '';
+
         return `${param.name}${optional}: ${typeText(param.type)}`;
       })
       .join(', ') ?? '';
   const returnType = method.return?.text ? `: ${method.return.text}` : '';
+
   return `${method.name}(${params})${returnType}`;
 }
 
 function findDeclaration(tag: string) {
   const data = cemData as CemData;
+
   for (const mod of data.modules ?? []) {
     for (const declaration of mod.declarations ?? []) {
-      if (declaration.tagName === tag) return declaration;
+      if (declaration.tagName === tag) {
+        return declaration;
+      }
     }
   }
+
   return null;
 }
 
-function Empty({ children }: { children: string }) {
-  return <p className={styles.empty}>{children}</p>;
+interface ApiSection {
+  id: string;
+  title: string;
+  entries: ApiEntry[];
 }
 
-export function ApiTable({ tag }: ApiTableProps) {
+interface ApiEntry {
+  key: string;
+  name: ReactNode;
+  description: string;
+  details?: Array<{ label: string; value: ReactNode }>;
+}
+
+export function ApiTable({ tag, companion = false }: ApiTableProps) {
   const declaration = findDeclaration(tag);
 
   if (!declaration) {
@@ -116,6 +145,24 @@ export function ApiTable({ tag }: ApiTableProps) {
         member.privacy !== 'protected' &&
         !member.static,
     ) ?? [];
+  const attributes = declaration.attributes ?? [];
+  const markupByField = new Map(
+    publicFields.map((member) => {
+      const markup = member.attribute
+        ? attributes.find(({ name }) => name === member.attribute)
+        : attributes.find(
+            ({ fieldName, name, computed }) =>
+              fieldName === member.name ||
+              (!fieldName &&
+                !computed &&
+                name === member.name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)),
+          );
+
+      return [member.name, markup];
+    }),
+  );
+  const mappedAttributes = new Set(markupByField.values());
+  const attributeOnly = attributes.filter((attribute) => !mappedAttributes.has(attribute));
   const publicMethods =
     declaration.members?.filter(
       (member) =>
@@ -124,204 +171,200 @@ export function ApiTable({ tag }: ApiTableProps) {
         member.privacy !== 'protected' &&
         !member.static,
     ) ?? [];
+  const events = declaration.events ?? [];
+  const slots = declaration.slots ?? [];
+  const cssProperties = declaration.cssProperties ?? [];
+  const cssParts = declaration.cssParts ?? [];
+
+  // Ids carry an `api-` prefix so they never collide with a page heading such as `## Events`.
+  const sections: ApiSection[] = [];
+
+  if (publicFields.length) {
+    sections.push({
+      id: 'api-properties',
+      title: 'Properties',
+      entries: publicFields.map((member) => ({
+        key: member.name,
+        name: <code>{member.name}</code>,
+        description: member.description ?? 'No description provided.',
+        details: [
+          {
+            label: 'Markup',
+            value:
+              markupByField.get(member.name) || member.attribute ? (
+                <>
+                  <code>{markupByField.get(member.name)?.name ?? member.attribute}</code>
+                  {markupByField.get(member.name)?.computed && ' (computed)'}
+                </>
+              ) : (
+                <span className={styles.na}>JS property only</span>
+              ),
+          },
+          {
+            label: 'Type',
+            value: member.type?.text ? (
+              <code className={styles.type}>{member.type.text}</code>
+            ) : (
+              <span className={styles.na}>Unknown</span>
+            ),
+          },
+          {
+            label: 'Default',
+            value:
+              member.default !== undefined ? (
+                <code>{member.default}</code>
+              ) : (
+                <span className={styles.na}>Not specified</span>
+              ),
+          },
+        ],
+      })),
+    });
+  }
+
+  if (attributeOnly.length) {
+    sections.push({
+      id: 'api-attributes',
+      title: 'Attributes',
+      entries: attributeOnly.map(({ name, description, computed }) => ({
+        key: name,
+        name: <code>{name}</code>,
+        description: description ?? 'No description provided.',
+        details: [{ label: 'Markup', value: computed ? 'Computed' : 'Author supplied' }],
+      })),
+    });
+  }
+
+  if (publicMethods.length) {
+    sections.push({
+      id: 'api-methods',
+      title: 'Methods',
+      entries: publicMethods.map((member) => ({
+        key: member.name,
+        name: <code>{methodSignature(member)}</code>,
+        description: member.description ?? 'No description provided.',
+      })),
+    });
+  }
+
+  if (events.length) {
+    sections.push({
+      id: 'api-events',
+      title: 'Events',
+      entries: events.map((event) => ({
+        key: event.name,
+        name: <code>{event.name}</code>,
+        description: event.description ?? 'No description provided.',
+        details: [
+          {
+            label: 'Detail type',
+            value: event.type?.text ? (
+              <code className={styles.type}>{event.type.text}</code>
+            ) : (
+              <span className={styles.na}>No detail type documented</span>
+            ),
+          },
+        ],
+      })),
+    });
+  }
+
+  if (slots.length) {
+    sections.push({
+      id: 'api-slots',
+      title: 'Slots',
+      entries: slots.map((slot) => ({
+        key: slot.name,
+        name: <code>{slot.name || '(default)'}</code>,
+        description: slot.description ?? 'No description provided.',
+      })),
+    });
+  }
+
+  if (cssProperties.length) {
+    sections.push({
+      id: 'api-css-custom-properties',
+      title: 'CSS Custom Properties',
+      entries: cssProperties.map((prop) => ({
+        key: prop.name,
+        name: <code>{prop.name}</code>,
+        description: prop.description ?? 'No description provided.',
+        details: [
+          ...(prop.syntax ? [{ label: 'Accepted values', value: <code>{prop.syntax}</code> }] : []),
+          {
+            label: 'Default',
+            value: prop.default ? (
+              <code>{prop.default}</code>
+            ) : (
+              <span className={styles.na}>Not specified</span>
+            ),
+          },
+        ],
+      })),
+    });
+  }
+
+  if (cssParts.length) {
+    sections.push({
+      id: 'api-css-parts',
+      title: 'CSS Parts',
+      entries: cssParts.map((part) => ({
+        key: part.name,
+        name: <code>{part.name}</code>,
+        description: part.description ?? 'No description provided.',
+      })),
+    });
+  }
+
+  if (!sections.length) {
+    return (
+      <p className={styles.empty}>
+        <code>{tag}</code> documents no properties, methods, events, slots, or styling hooks in the
+        custom elements manifest.
+      </p>
+    );
+  }
+
+  const sectionId = (id: string) => (companion ? `${tag}-${id}` : id);
 
   return (
     <div className={styles.wrapper}>
-      <section className={styles.section}>
-        <h3>Properties</h3>
-        {publicFields.length ? (
-          <table>
-            <thead>
-              <tr>
-                <th>Property</th>
-                <th>Markup</th>
-                <th>Type</th>
-                <th>Default</th>
-                <th>Description</th>
-              </tr>
-            </thead>
-            <tbody>
-              {publicFields.map((member) => (
-                <tr key={member.name}>
-                  <td>
-                    <code>{member.name}</code>
-                  </td>
-                  <td>
-                    {member.attribute ? (
-                      <code>{member.attribute}</code>
-                    ) : (
-                      <span className={styles.na}>JS property only</span>
-                    )}
-                  </td>
-                  <td>
-                    {member.type?.text ? (
-                      <code className={styles.type}>{member.type.text}</code>
-                    ) : (
-                      <span className={styles.na}>Unknown</span>
-                    )}
-                  </td>
-                  <td>
-                    {member.default !== undefined ? (
-                      <code>{member.default}</code>
-                    ) : (
-                      <span className={styles.na}>Not specified</span>
-                    )}
-                  </td>
-                  <td>{member.description ?? 'No description provided.'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <Empty>No public properties are documented in the custom elements manifest.</Empty>
-        )}
-      </section>
-
-      <section className={styles.section}>
-        <h3>Methods</h3>
-        {publicMethods.length ? (
-          <table>
-            <thead>
-              <tr>
-                <th>Method</th>
-                <th>Description</th>
-              </tr>
-            </thead>
-            <tbody>
-              {publicMethods.map((member) => (
-                <tr key={member.name}>
-                  <td>
-                    <code>{methodSignature(member)}</code>
-                  </td>
-                  <td>{member.description ?? 'No description provided.'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <Empty>No public methods are documented in the custom elements manifest.</Empty>
-        )}
-      </section>
-
-      <section className={styles.section}>
-        <h3>Events</h3>
-        {declaration.events?.length ? (
-          <table>
-            <thead>
-              <tr>
-                <th>Event</th>
-                <th>Detail type</th>
-                <th>Description</th>
-              </tr>
-            </thead>
-            <tbody>
-              {declaration.events.map((event) => (
-                <tr key={event.name}>
-                  <td>
-                    <code>{event.name}</code>
-                  </td>
-                  <td>
-                    {event.type?.text ? (
-                      <code className={styles.type}>{event.type.text}</code>
-                    ) : (
-                      <span className={styles.na}>No detail type documented</span>
-                    )}
-                  </td>
-                  <td>{event.description ?? 'No description provided.'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <Empty>No custom events are documented in the custom elements manifest.</Empty>
-        )}
-      </section>
-
-      <section className={styles.section}>
-        <h3>Slots</h3>
-        {declaration.slots?.length ? (
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Description</th>
-              </tr>
-            </thead>
-            <tbody>
-              {declaration.slots.map((slot) => (
-                <tr key={slot.name}>
-                  <td>
-                    <code>{slot.name || '(default)'}</code>
-                  </td>
-                  <td>{slot.description ?? 'No description provided.'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <Empty>No slots are documented in the custom elements manifest.</Empty>
-        )}
-      </section>
-
-      <section className={styles.section}>
-        <h3>CSS Custom Properties</h3>
-        {declaration.cssProperties?.length ? (
-          <table>
-            <thead>
-              <tr>
-                <th>Property</th>
-                <th>Default</th>
-                <th>Description</th>
-              </tr>
-            </thead>
-            <tbody>
-              {declaration.cssProperties.map((prop) => (
-                <tr key={prop.name}>
-                  <td>
-                    <code>{prop.name}</code>
-                  </td>
-                  <td>
-                    {prop.default ? (
-                      <code>{prop.default}</code>
-                    ) : (
-                      <span className={styles.na}>Not specified</span>
-                    )}
-                  </td>
-                  <td>{prop.description ?? 'No description provided.'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <Empty>No CSS custom properties are documented in the custom elements manifest.</Empty>
-        )}
-      </section>
-
-      <section className={styles.section}>
-        <h3>CSS Parts</h3>
-        {declaration.cssParts?.length ? (
-          <table>
-            <thead>
-              <tr>
-                <th>Part</th>
-                <th>Description</th>
-              </tr>
-            </thead>
-            <tbody>
-              {declaration.cssParts.map((part) => (
-                <tr key={part.name}>
-                  <td>
-                    <code>{part.name}</code>
-                  </td>
-                  <td>{part.description ?? 'No description provided.'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <Empty>No CSS parts are documented in the custom elements manifest.</Empty>
-        )}
-      </section>
+      {sections.length > 1 && (
+        <nav className={styles.jumpLinks} aria-label={`${tag} API sections`}>
+          {sections.map((section) => (
+            <a key={section.id} href={`#${sectionId(section.id)}`}>
+              {section.title}
+            </a>
+          ))}
+        </nav>
+      )}
+      {sections.map((section) => (
+        <section key={section.id} className={styles.section}>
+          <Heading as="h3" id={sectionId(section.id)}>
+            {section.title}
+          </Heading>
+          <dl className={styles.entries}>
+            {section.entries.map((entry) => (
+              <div key={entry.key} className={styles.entry}>
+                <dt className={styles.name}>{entry.name}</dt>
+                <dd className={styles.description}>
+                  <p>{entry.description}</p>
+                  {entry.details && (
+                    <dl className={styles.details}>
+                      {entry.details.map((detail) => (
+                        <div key={detail.label}>
+                          <dt>{detail.label}</dt>
+                          <dd>{detail.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
     </div>
   );
 }

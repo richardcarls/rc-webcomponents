@@ -1,14 +1,19 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
 import { build } from 'vite';
 
 const docsRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = resolve(docsRoot, '..');
 const entry = join(repoRoot, 'packages', 'rc-webcomponents', 'src', 'define.ts');
 const outDir = join(docsRoot, 'static', 'rc-webcomponents-dist');
-const themePackages = ['rc-theme-material', 'rc-theme-substrate', 'rc-theme-win31'].map((name) => ({
+const themePackages = [
+  'rc-theme-material',
+  'rc-theme-substrate',
+  'rc-theme-tailwind',
+  'rc-theme-win31',
+].map((name) => ({
   name,
   entry: join(repoRoot, 'packages', name, 'theme.css'),
   outDir: join(docsRoot, 'static', name),
@@ -27,6 +32,7 @@ for (const theme of themePackages) {
 
 function inlineCssImports(filePath, seen = new Set()) {
   const resolvedPath = resolve(filePath);
+
   if (seen.has(resolvedPath)) {
     return '';
   }
@@ -51,7 +57,7 @@ await build({
     },
     outDir,
     sourcemap: true,
-    target: 'es2022',
+    target: 'es2021',
   },
   resolve: {
     dedupe: ['lit', '@lit/reactive-element'],
@@ -66,3 +72,20 @@ for (const theme of themePackages) {
 
   console.log(`Built docs theme CSS -> ${theme.outFile}`);
 }
+
+// Identify the exact selection fixture, theme and runtime bundle in AT reports.
+const selectionBuild = createHash('sha256');
+const selectionFiles = [
+  join(docsRoot, 'static', 'release-checks', 'selection.html'),
+  join(docsRoot, 'static', 'rc-theme-material', 'theme.css'),
+  ...readdirSync(outDir)
+    .filter((file) => file.endsWith('.js'))
+    .sort()
+    .map((file) => join(outDir, file)),
+];
+
+for (const file of selectionFiles) {
+  selectionBuild.update(readFileSync(file));
+}
+
+writeFileSync(join(outDir, 'build.js'), `export default '${selectionBuild.digest('hex')}';\n`);

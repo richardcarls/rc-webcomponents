@@ -1,7 +1,11 @@
-import { css } from 'lit';
+import { css, type CSSResultGroup } from 'lit';
 
-export const chipStyles = css`
+import { iconBoxStyles, rcToken } from '@rcarls/rc-common';
+
+const chipStylesBase = css`
   :host {
+    /* Keep internal z-index layers from stacking against the page. */
+    isolation: isolate;
     display: inline-grid;
     position: relative;
     place-items: center;
@@ -37,7 +41,7 @@ export const chipStyles = css`
   ::slotted(button),
   ::slotted(a),
   ::slotted(label),
-  ::slotted([data-rc-chip-label]) {
+  ::slotted([data-rc-label]) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -62,7 +66,7 @@ export const chipStyles = css`
   :host([selected]) ::slotted(button),
   :host([selected]) ::slotted(a),
   :host([selected]) ::slotted(label),
-  :host([selected]) ::slotted([data-rc-chip-label]) {
+  :host([selected]) ::slotted([data-rc-label]) {
     border-color: var(--rc-chip-selected-border-color, revert);
     background: var(--rc-chip-selected-bg, revert);
     color: var(--rc-chip-selected-color, revert);
@@ -91,8 +95,11 @@ export const chipStyles = css`
     background: var(--rc-chip-state-layer-color, currentColor);
     opacity: 0;
     transition: opacity
-      var(--rc-chip-state-layer-transition-duration, var(--rc-motion-effects-duration-fast, 80ms))
-      var(--rc-chip-state-layer-transition-easing, var(--rc-motion-effects-easing-fast, ease-out));
+      var(
+        --rc-chip-state-layer-transition-duration,
+        ${rcToken('--rc-motion-effects-duration-fast')}
+      )
+      var(--rc-chip-state-layer-transition-easing, ${rcToken('--rc-motion-effects-easing-fast')});
   }
 
   :host([selected]) [part='state-layer'] {
@@ -138,15 +145,10 @@ export const chipStyles = css`
     display: inline-grid;
   }
 
-  ::slotted([slot='remove-icon']) {
-    /* Keep icon-font utility classes from overriding the chip's compact icon size. */
-    font-size: var(--rc-chip-remove-icon-size, smaller) !important;
-  }
-
   :host([removable]) ::slotted(button),
   :host([removable]) ::slotted(a),
   :host([removable]) ::slotted(label),
-  :host([removable]) ::slotted([data-rc-chip-label]) {
+  :host([removable]) ::slotted([data-rc-label]) {
     padding-inline-end: var(
       --rc-chip-removable-padding-inline-end,
       calc(
@@ -163,7 +165,7 @@ export const chipStyles = css`
     ::slotted(button),
     ::slotted(a),
     ::slotted(label),
-    ::slotted([data-rc-chip-label]) {
+    ::slotted([data-rc-label]) {
       border-color: ButtonBorder;
       background: ButtonFace;
       color: ButtonText;
@@ -172,12 +174,21 @@ export const chipStyles = css`
     :host([selected]) ::slotted(button),
     :host([selected]) ::slotted(a),
     :host([selected]) ::slotted(label),
-    :host([selected]) ::slotted([data-rc-chip-label]) {
+    :host([selected]) ::slotted([data-rc-label]) {
       border-color: Highlight;
       background: Highlight;
       color: HighlightText;
     }
   }
 `;
+
+export const chipStyles: CSSResultGroup = [
+  chipStylesBase,
+  iconBoxStyles({
+    box: '#remove-icon',
+    size: '--rc-chip-remove-icon-size',
+    fallback: '1.125rem',
+  }),
+];
 
 export default chipStyles;

@@ -4,32 +4,32 @@ import { html } from 'lit';
 
 import { registerMessages } from '@rcarls/rc-common';
 import './define.js';
-import type { RcEditorToolbar } from './rc-editor-toolbar.js';
+import type { RCEditorToolbar } from './rc-editor-toolbar.js';
 import type { EditorToolbarActionDetail } from './types.js';
 import { expectNoA11yViolations } from '../../../test-helpers/a11y.js';
 
-describe('RcEditorToolbar', () => {
+describe('RCEditorToolbar', () => {
   test('renders 11 default buttons plus heading select', async () => {
     const screen = render(html` <rc-editor-toolbar data-testid="host"></rc-editor-toolbar> `);
-    const host = screen.getByTestId('host').element() as RcEditorToolbar;
+    const host = screen.getByTestId('host').element() as RCEditorToolbar;
 
     await host.updateComplete;
 
-    const buttons = host.querySelectorAll('button[data-action]');
+    const buttons = host.shadowRoot!.querySelectorAll('button[data-action]');
 
     expect(buttons).toHaveLength(11);
-    expect(host.querySelectorAll('rc-button')).toHaveLength(11);
-    expect(host.querySelector('rc-toolbar')).toBeTruthy();
-    expect(host.querySelector('select[aria-label="Heading level"]')).toBeTruthy();
+    expect(host.shadowRoot!.querySelectorAll('rc-button')).toHaveLength(11);
+    expect(host.shadowRoot!.querySelector('rc-toolbar')).toBeTruthy();
+    expect(host.shadowRoot!.querySelector('select[aria-label="Heading level"]')).toBeTruthy();
   });
 
   test('all default buttons have a non-empty aria-label', async () => {
     const screen = render(html` <rc-editor-toolbar data-testid="host"></rc-editor-toolbar> `);
-    const host = screen.getByTestId('host').element() as RcEditorToolbar;
+    const host = screen.getByTestId('host').element() as RCEditorToolbar;
 
     await host.updateComplete;
 
-    const buttons = host.querySelectorAll<HTMLButtonElement>('button[data-action]');
+    const buttons = host.shadowRoot!.querySelectorAll<HTMLButtonElement>('button[data-action]');
 
     for (const btn of buttons) {
       expect(btn.getAttribute('aria-label')).toBeTruthy();
@@ -38,7 +38,7 @@ describe('RcEditorToolbar', () => {
 
   test('clicking Bold dispatches rc-toolbar-action with action "bold"', async () => {
     const screen = render(html` <rc-editor-toolbar data-testid="host"></rc-editor-toolbar> `);
-    const host = screen.getByTestId('host').element() as RcEditorToolbar;
+    const host = screen.getByTestId('host').element() as RCEditorToolbar;
 
     await host.updateComplete;
 
@@ -48,7 +48,7 @@ describe('RcEditorToolbar', () => {
       received.push((e as CustomEvent<EditorToolbarActionDetail>).detail);
     });
 
-    const boldBtn = host.querySelector<HTMLButtonElement>('button[data-action="bold"]');
+    const boldBtn = host.shadowRoot!.querySelector<HTMLButtonElement>('button[data-action="bold"]');
 
     expect(boldBtn).toBeTruthy();
     boldBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
@@ -59,7 +59,7 @@ describe('RcEditorToolbar', () => {
 
   test('dispatches correct action for each default button', async () => {
     const screen = render(html` <rc-editor-toolbar data-testid="host"></rc-editor-toolbar> `);
-    const host = screen.getByTestId('host').element() as RcEditorToolbar;
+    const host = screen.getByTestId('host').element() as RCEditorToolbar;
 
     await host.updateComplete;
 
@@ -82,7 +82,9 @@ describe('RcEditorToolbar', () => {
       'code-block',
       'source',
     ]) {
-      const btn = host.querySelector<HTMLButtonElement>(`button[data-action="${action}"]`);
+      const btn = host.shadowRoot!.querySelector<HTMLButtonElement>(
+        `button[data-action="${action}"]`,
+      );
 
       expect(btn).toBeTruthy();
       btn?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
@@ -105,7 +107,7 @@ describe('RcEditorToolbar', () => {
 
   test('the heading select shows the active level and dispatches a heading change', async () => {
     const screen = render(html` <rc-editor-toolbar data-testid="host"></rc-editor-toolbar> `);
-    const host = screen.getByTestId('host').element() as RcEditorToolbar;
+    const host = screen.getByTestId('host').element() as RCEditorToolbar;
     const details: EditorToolbarActionDetail[] = [];
 
     host.addEventListener('rc-toolbar-action', (event) => {
@@ -114,7 +116,9 @@ describe('RcEditorToolbar', () => {
 
     await host.updateComplete;
 
-    const $select = host.querySelector<HTMLSelectElement>('select[aria-label="Heading level"]')!;
+    const $select = host.shadowRoot!.querySelector<HTMLSelectElement>(
+      'select[aria-label="Heading level"]',
+    )!;
 
     expect($select.value).toBe('p');
     expect($select.classList.contains('toolbar-active')).toBe(false);
@@ -138,7 +142,7 @@ describe('RcEditorToolbar', () => {
 
   test('has no automated accessibility violations', async () => {
     const screen = render(html` <rc-editor-toolbar data-testid="host"></rc-editor-toolbar> `);
-    const host = screen.getByTestId('host').element() as RcEditorToolbar;
+    const host = screen.getByTestId('host').element() as RCEditorToolbar;
 
     await host.updateComplete;
 
@@ -157,19 +161,29 @@ describe('localization', () => {
 
   test('renders registered text for its own lang, with overrides on top', async () => {
     const screen = render(html`<rc-editor-toolbar lang="ar" dir="rtl"></rc-editor-toolbar>`);
-    const host = (await screen.container.querySelector('rc-editor-toolbar')) as RcEditorToolbar;
+    const host = (await screen.container.querySelector('rc-editor-toolbar')) as RCEditorToolbar;
 
     await host.updateComplete;
 
-    expect(host.querySelector('rc-toolbar')?.getAttribute('label')).toBe('التنسيق');
-    expect(host.querySelector('[data-action="bold"]')?.getAttribute('aria-label')).toBe('غامق');
-    expect(host.querySelector('[data-action="bold"]')?.getAttribute('title')).toBe('غامق (Ctrl+B)');
-    expect(host.querySelector('option[value="h2"]')?.textContent?.trim()).toBe('عنوان 2');
-    expect(host.querySelector('[data-action="italic"]')?.getAttribute('aria-label')).toBe('Italic');
+    expect(host.shadowRoot!.querySelector('rc-toolbar')?.getAttribute('label')).toBe('التنسيق');
+    expect(host.shadowRoot!.querySelector('[data-action="bold"]')?.getAttribute('aria-label')).toBe(
+      'غامق',
+    );
+    expect(host.shadowRoot!.querySelector('[data-action="bold"]')?.getAttribute('title')).toBe(
+      'غامق (Ctrl+B)',
+    );
+    expect(host.shadowRoot!.querySelector('option[value="h2"]')?.textContent?.trim()).toBe(
+      'عنوان 2',
+    );
+    expect(
+      host.shadowRoot!.querySelector('[data-action="italic"]')?.getAttribute('aria-label'),
+    ).toBe('Italic');
 
     host.messages = { bold: 'Fett' };
     await host.updateComplete;
 
-    expect(host.querySelector('[data-action="bold"]')?.getAttribute('aria-label')).toBe('Fett');
+    expect(host.shadowRoot!.querySelector('[data-action="bold"]')?.getAttribute('aria-label')).toBe(
+      'Fett',
+    );
   });
 });

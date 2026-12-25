@@ -21,6 +21,8 @@
 @import './components/menu.css';
 @import './components/menu-button.css';
 @import './components/menubar.css';
+@import './components/meter.css';
+@import './components/bar-chart.css';
 @import './components/navigation-bar.css';
 @import './components/navigation-rail.css';
 @import './components/toolbar.css';
@@ -34,6 +36,9 @@
 @import './components/dialog.css';
 @import './components/disclosure.css';
 @import './components/accordion.css';
+@import './components/breadcrumbs.css';
+@import './components/data-table.css';
+@import './components/pagination.css';
 @import './components/virtual-canvas.css';
 @import './components/adaptive-menu.css';
 @import './components/carousel.css';

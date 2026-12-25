@@ -1,7 +1,13 @@
 import { LitElement, html, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 
-import { ClickDelegateController } from '@rcarls/rc-common';
+import {
+  ClickDelegateController,
+  DEFAULT_INTERACTIVE_SELECTOR,
+  MorphRecoveryController,
+  setCustomState,
+  optionalInternals,
+} from '@rcarls/rc-common';
 
 import listItemStyles from './rc-list-item.styles.js';
 
@@ -14,6 +20,11 @@ declare global {
     'rc-list-item-toggle': CustomEvent<RCListItemToggleDetail>;
   }
 }
+
+/** A row's position in its parent list, from `aria-posinset`/`aria-setsize` or rendered order. */
+export type RCListItemPosition = 'only' | 'first' | 'middle' | 'last';
+
+const POSITIONS: readonly RCListItemPosition[] = ['only', 'first', 'middle', 'last'];
 
 /** Detail shape for `rc-list-item-toggle`. */
 export interface RCListItemToggleDetail {
@@ -47,8 +58,8 @@ let detailsIdCounter = 0;
  * containing block, but that part's own `overflow: hidden` (required for
  * label truncation) clips the overlay right back down to its own bounds.
  *
- * @slot leading - Optional leading visual or native selection control. Add
- *   `data-rc-list-leading` when a theme should apply its standard leading-icon geometry.
+ * @slot leading - Optional leading visual or native selection control. An `<svg>` or
+ *   `[data-rc-icon]` there takes the theme's standard leading-icon geometry.
  * @slot - Primary row content. It truncates to one line by default.
  * @slot trailing - Optional trailing metadata or action.
  * @slot details - Optional supporting region below the row, shown while expanded. A descendant
@@ -75,9 +86,13 @@ let detailsIdCounter = 0;
  * @attr default-expanded - Initial expanded state for uncontrolled usage.
  * @attr [has-leading] - Reflected when the leading slot has content.
  * @attr [has-trailing] - Reflected when the trailing slot has content.
- * @attr [data-dragging] - Set by a `reorderable` parent list while this item is lifted.
- * @attr [data-rc-list-position] - Row position assigned by the parent list: from `aria-posinset`
- *   and `aria-setsize` when the row has them (a virtualized slice), otherwise from rendered order.
+ * @cssstate dragging - Set by a `reorderable` parent list while this item is lifted.
+ * @cssstate first - Row position assigned by the parent list: from `aria-posinset` and
+ *   `aria-setsize` when the row has them (a virtualized slice), otherwise from rendered order.
+ *   Exactly one of `first`, `middle`, `last`, and `only` is set while the item is in a list.
+ * @cssstate middle - See `first`.
+ * @cssstate last - See `first`.
+ * @cssstate only - See `first`.
  *
  * @cssprop [--rc-list-item-min-block-size=3rem] - Minimum rendered row height.
  * @cssprop [--rc-list-item-padding-block=0.5rem] - Row block padding.
@@ -126,9 +141,27 @@ let detailsIdCounter = 0;
  * @see {@link https://richardcarls.github.io/rc-webcomponents/components/rc-list rc-list documentation}
  */
 export class RCListItem extends LitElement {
+  /** Writes the element's attributes again after a DOM morph removes them. */
+  protected readonly _morphRecovery = new MorphRecoveryController(this, {
+    role: 'listitem',
+    attributes: ['has-leading', 'has-trailing'],
+  });
+
   static override styles = listItemStyles;
 
-  private readonly _internals: ElementInternals;
+  private readonly _internals: ElementInternals | undefined;
+
+  /** Sets the row position state; `null` clears it. Called by the parent `rc-list`. @internal */
+  _setListPosition(position: RCListItemPosition | null): void {
+    for (const name of POSITIONS) {
+      setCustomState(this._internals, name, name === position);
+    }
+  }
+
+  /** Sets the lifted state. Called by a `reorderable` parent `rc-list`. @internal */
+  _setDragging(dragging: boolean): void {
+    setCustomState(this._internals, 'dragging', dragging);
+  }
 
   /** Presentational selected state. Host writes are silent. */
   @property({ type: Boolean, reflect: true })
@@ -178,23 +211,18 @@ export class RCListItem extends LitElement {
 
   constructor() {
     super();
-    this._internals = this.attachInternals();
-    this._internals.role = 'listitem';
+    this._internals = optionalInternals(this, 'listitem');
 
     this.addEventListener('click', this._handleToggleClick);
 
     new ClickDelegateController(this, {
       target: () => this._resolveActionTarget() ?? this._nativeInput(),
       disabled: () => !this.interactive || this.disabled,
+      // The expanded details region is content, not part of the row action:
+      // a click on its text, or on the padding of its shadow wrapper, must
+      // not activate the row or collapse it.
+      interactiveSelector: `${DEFAULT_INTERACTIVE_SELECTOR}, [slot='details'], [part~='details']`,
     });
-  }
-
-  override connectedCallback(): void {
-    super.connectedCallback();
-
-    if (!this.hasAttribute('role')) {
-      this.setAttribute('role', 'listitem');
-    }
   }
 
   protected override updated(changed: PropertyValues<this>): void {

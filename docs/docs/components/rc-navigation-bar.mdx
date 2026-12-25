@@ -1,12 +1,12 @@
 ---
 title: rc-navigation-bar
+description: 'Bottom navigation layout that styles consumer-authored links.'
 ---
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import { ApiTable } from '@site/src/components/ApiTable';
 import { AtAGlance } from '@site/src/components/AtAGlance';
 import { NavigationBarDemo } from '@site/src/components/ComponentDemos';
+import { Install } from '@site/src/components/Install';
 
 # rc-navigation-bar
 
@@ -33,26 +33,7 @@ or provide `active-selector` for router active classes.
 
 ## Installation
 
-<Tabs groupId="package-manager">
-  <TabItem value="npm" label="npm">
-
-```sh
-npm install @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
-
-```sh
-yarn add @rcarls/rc-webcomponents
-```
-
-  </TabItem>
-</Tabs>
-
-```js
-import '@rcarls/rc-webcomponents/rc-navigation-bar/define';
-```
+<Install tag="rc-navigation-bar" />
 
 ## Usage
 
@@ -60,15 +41,15 @@ import '@rcarls/rc-webcomponents/rc-navigation-bar/define';
 <nav aria-label="Main navigation">
   <rc-navigation-bar>
     <a href="/library" aria-current="page">
-      <span data-rc-navigation-icon aria-hidden="true">local_library</span>
+      <span data-rc-icon aria-hidden="true">local_library</span>
       <span>Library</span>
     </a>
     <a href="/saved">
-      <span data-rc-navigation-icon aria-hidden="true">bookmark</span>
+      <span data-rc-icon aria-hidden="true">bookmark</span>
       <span>Saved</span>
     </a>
     <a href="/settings">
-      <span data-rc-navigation-icon aria-hidden="true">settings</span>
+      <span data-rc-icon aria-hidden="true">settings</span>
       <span>Settings</span>
     </a>
   </rc-navigation-bar>
@@ -81,7 +62,7 @@ just as `<search>` owns landmark semantics around `rc-search-bar`.
 positioning.
 
 The active indicator measures `[data-rc-navigation-indicator]`, then
-`[data-rc-navigation-icon]`, then the active link itself. Use
+`[data-rc-icon]`, then the active link itself. Use
 `indicator-target` when your markup needs a different measured element.
 The bundled themes set the tagged icon target's `line-height` equal to its
 `block-size`, keeping icon-font glyphs centered within the same box used for
@@ -95,6 +76,13 @@ to restore an icon font's em-based line height.
 ## Live demo
 
 <NavigationBarDemo />
+
+## Accessibility
+
+The element adds no landmark or role; wrap it in a native `<nav>` with its own `aria-label`.
+The links stay native anchors, so Tab and Enter work as on any link. Mark the current link with
+`aria-current="page"` so assistive technology announces it. `active-selector` only chooses which
+link the visual indicator follows; it does not set `aria-current`.
 
 ## Router active classes
 
@@ -141,11 +129,11 @@ const isExpanded = matchMedia('(min-width: 840px)').matches;
 <nav aria-label="Main navigation">
   <rc-navigation-bar>
     <a href="/library" aria-current="page">
-      <span data-rc-navigation-icon aria-hidden="true">local_library</span>
+      <span data-rc-icon aria-hidden="true">local_library</span>
       <span>Library</span>
     </a>
     <a href="/settings">
-      <span data-rc-navigation-icon aria-hidden="true">settings</span>
+      <span data-rc-icon aria-hidden="true">settings</span>
       <span>Settings</span>
     </a>
   </rc-navigation-bar>
@@ -155,11 +143,11 @@ const isExpanded = matchMedia('(min-width: 840px)').matches;
 <nav aria-label="Main navigation">
   <rc-navigation-rail>
     <a href="/library" aria-current="page">
-      <span data-rc-navigation-icon aria-hidden="true">local_library</span>
+      <span data-rc-icon aria-hidden="true">local_library</span>
       <span>Library</span>
     </a>
     <a href="/settings">
-      <span data-rc-navigation-icon aria-hidden="true">settings</span>
+      <span data-rc-icon aria-hidden="true">settings</span>
       <span>Settings</span>
     </a>
   </rc-navigation-rail>

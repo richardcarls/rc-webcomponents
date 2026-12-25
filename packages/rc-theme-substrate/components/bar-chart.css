@@ -1,0 +1,6 @@
+@layer rc-theme-substrate.components {
+  /* The bridge maps the chart's neutral colors; bars keep the accent. */
+  :where(.rc-theme-substrate, :host(.rc-theme-substrate)) rc-bar-chart {
+    --rc-bar-chart-baseline-color: var(--substrate-on-surface-muted, CanvasText);
+  }
+}

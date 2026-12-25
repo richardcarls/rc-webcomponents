@@ -1,4 +1,4 @@
-import { cssText } from '@rcarls/rc-common';
+import { cssText, defineLightDomBaseStyles, rcToken } from '@rcarls/rc-common';
 
 /**
  * Light-DOM base styles for the disclosure panel recipe.
@@ -70,7 +70,7 @@ export const DISCLOSURE_BASE_CSS = cssText`
   }
 
   :is(rc-disclosure, rc-accordion) > details > summary:focus-visible {
-    outline: var(--rc-disclosure-focus-ring, var(--rc-focus-ring, 2px solid Highlight));
+    outline: var(--rc-disclosure-focus-ring, ${rcToken('--rc-focus-ring')});
     outline-offset: var(--rc-disclosure-focus-ring-offset, 0);
   }
 
@@ -136,24 +136,6 @@ export const DISCLOSURE_BASE_CSS = cssText`
 }
 `;
 
-const styledRoots = new WeakSet<Document | ShadowRoot>();
-
 /** Installs the shared disclosure panel styles once per containing root. */
-export function ensureDisclosureBaseStyles(root: Document | ShadowRoot): void {
-  if (styledRoots.has(root)) {
-    return;
-  }
-
-  styledRoots.add(root);
-
-  const $style = (root instanceof Document ? root : root.ownerDocument).createElement('style');
-
-  $style.setAttribute('data-rc-light-dom-base', 'rc-disclosure');
-  $style.textContent = DISCLOSURE_BASE_CSS;
-
-  if (root instanceof Document) {
-    root.head.append($style);
-  } else {
-    root.append($style);
-  }
-}
+export const ensureDisclosureBaseStyles: (root: Document | ShadowRoot) => void =
+  defineLightDomBaseStyles('rc-disclosure', DISCLOSURE_BASE_CSS);

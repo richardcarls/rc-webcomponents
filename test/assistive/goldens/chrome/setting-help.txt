@@ -1,0 +1,4 @@
+touch:help       collapsed, Help, dialog pop up button
+double-tap       About exports | expanded | expanded, Help, dialog pop up button
+swipe:right~     Changes affect future exports
+AndroidBack      collapsed, Help, dialog pop up button
