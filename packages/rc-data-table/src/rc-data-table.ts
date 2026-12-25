@@ -135,6 +135,7 @@ export class RCDataTable extends ReactiveElement {
   private _resizeObserver: ResizeObserver | undefined;
   private _announcer: LiveAnnouncer | undefined;
   private readonly _$managedSort = new Set<Element>();
+  private readonly _$controls = new Set<HTMLElement>();
   private _scrollableWritten = false;
   private _writtenCaptionId: string | null = null;
   private _writtenTabIndex: string | null = null;
@@ -217,14 +218,17 @@ export class RCDataTable extends ReactiveElement {
       this._resizeObserver.observe(this);
     }
 
-    this.addEventListener('click', this._onClick);
+    // A reconnected table can have new headers without another render.
+    if (this.hasUpdated) {
+      this._sync();
+    }
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this._mutationObserver?.disconnect();
     this._resizeObserver?.disconnect();
-    this.removeEventListener('click', this._onClick);
+    this._syncControls([]);
     this._announcer?.dispose();
     this._announcer = undefined;
   }
@@ -284,8 +288,13 @@ export class RCDataTable extends ReactiveElement {
     const key = this.sortKey;
     const direction = this.sortDirection;
     const $active = new Set<Element>();
+    const $headers = this._$headers();
 
-    for (const $th of this._$headers()) {
+    this._syncControls(
+      $headers.flatMap(($th) => [...$th.querySelectorAll<HTMLElement>(SORT_CONTROL_SELECTOR)]),
+    );
+
+    for (const $th of $headers) {
       if (key !== undefined && $th.dataset.rcSortKey === key) {
         $active.add($th);
 
@@ -305,6 +314,25 @@ export class RCDataTable extends ReactiveElement {
     this._$managedSort.clear();
     $active.forEach(($th) => this._$managedSort.add($th));
     this._syncScrollable();
+  }
+
+  /**
+   * Listens on the controls, not the host. Firefox for Android exposes every
+   * descendant of an element with a click listener as clickable, so TalkBack
+   * clicks the header cell and never reaches the button inside it.
+   */
+  private _syncControls($controls: HTMLElement[]): void {
+    for (const $control of this._$controls) {
+      if (!$controls.includes($control)) {
+        $control.removeEventListener('click', this._onClick);
+        this._$controls.delete($control);
+      }
+    }
+
+    for (const $control of $controls) {
+      $control.addEventListener('click', this._onClick);
+      this._$controls.add($control);
+    }
   }
 
   /** While the table overflows, the host is a focusable group named by the caption. */
@@ -358,11 +386,10 @@ export class RCDataTable extends ReactiveElement {
   }
 
   private _onClick = (event: MouseEvent): void => {
-    const $control = (event.target as Element | null)?.closest?.(':is(button, a)');
-    const $th = $control?.parentElement;
+    const $control = event.currentTarget as HTMLElement;
+    const $th = $control.parentElement;
 
     if (
-      !$control ||
       !($th instanceof HTMLTableCellElement) ||
       !$th.matches(SORTABLE_HEADER_SELECTOR) ||
       !this._$headers().includes($th)
