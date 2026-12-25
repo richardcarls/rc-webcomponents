@@ -1,6 +1,6 @@
 Alt+ArrowRight~  collapsed, Fruit, Apple, Button
 Alt+Enter        selected, Apple, option, 1 of 2, In list box Fruit, 2 items
 ArrowDown        selected, Banana, option, 2 of 2
-Enter            collapsed, Fruit, Banana, Button
-Alt+ArrowRight~  Submit fruit, Button, Out of list box Fruit
+Enter            collapsed, Fruit, Banana, Button, Out of list box Fruit
+Alt+ArrowRight~  Submit fruit, Button
 Alt+Enter        Submit fruit, Button
