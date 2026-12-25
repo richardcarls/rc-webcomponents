@@ -109,7 +109,7 @@ export function BottomSheetDemo() {
   return (
     <DemoFrame>
       <rc-button>
-        <button type="button" onClick={() => sheetEl?.showModal()}>
+        <button type="button" aria-haspopup="dialog" onClick={() => sheetEl?.showModal()}>
           Open filter sheet
         </button>
       </rc-button>
@@ -1564,12 +1564,12 @@ export function DialogDemo() {
     <DemoFrame defaultTheme="substrate">
       <p style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', margin: 0 }}>
         <rc-button>
-          <button type="button" onClick={() => dialogEl?.showModal()}>
+          <button type="button" aria-haspopup="dialog" onClick={() => dialogEl?.showModal()}>
             Open draggable dialog
           </button>
         </rc-button>
         <rc-button>
-          <button type="button" onClick={() => confirmEl?.showModal()}>
+          <button type="button" aria-haspopup="dialog" onClick={() => confirmEl?.showModal()}>
             Open confirm dialog
           </button>
         </rc-button>

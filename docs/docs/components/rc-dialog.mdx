@@ -44,7 +44,13 @@ Place a native `<dialog>` as the direct child and name it with `aria-labelledby`
     <button type="button" onclick="document.querySelector('#my-dialog').close()">Close</button>
   </dialog>
 </rc-dialog>
-<button type="button" onclick="document.querySelector('#my-dialog').showModal()">Open</button>
+<button
+  type="button"
+  aria-haspopup="dialog"
+  onclick="document.querySelector('#my-dialog').showModal()"
+>
+  Open
+</button>
 ```
 
 The `<rc-dialog>` element is `display: contents`, so it takes no space where you
@@ -102,6 +108,8 @@ size, background, start-corner radius, and shadow through `--rc-dialog-side-inli
 - Escape closes the dialog through `rc-dialog-request-close`, so close guards still apply.
 - The dialog needs `aria-labelledby` or `aria-label`; development builds warn when both are
   missing. With `role="alertdialog"`, also point `aria-describedby` at the message.
+- Set `aria-haspopup="dialog"` on a button that opens the dialog, so a screen reader can say
+  so before it is pressed. The element doesn't know its opener and can't set this for you.
 
 See the [WAI-ARIA Dialog (Modal) pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/).
 
@@ -122,7 +130,7 @@ after saving or explicitly discarding changes to bypass the guard.
     <button id="discard-note" type="button">Discard</button>
   </dialog>
 </rc-dialog>
-<button id="open-note" type="button">Edit note</button>
+<button id="open-note" type="button" aria-haspopup="dialog">Edit note</button>
 
 <script type="module">
   const $dialog = document.querySelector('#edit-note');

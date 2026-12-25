@@ -42,12 +42,18 @@ Place a `<dialog>` element directly inside `<rc-bottom-sheet>`. The inner
 dialog must have `aria-labelledby` or `aria-label`.
 
 ```html
+<button id="open-filters" type="button" aria-haspopup="dialog">Filters</button>
 <rc-bottom-sheet id="filters" snap-points="40dvh 70dvh 100dvh">
   <dialog aria-label="Filter projects">
     <button type="button" data-rc-bottom-sheet-handle aria-label="Resize sheet"></button>
     <button value="done" formmethod="dialog">Done</button>
   </dialog>
 </rc-bottom-sheet>
+
+<script type="module">
+  document.querySelector('#open-filters').onclick = () =>
+    document.querySelector('#filters').showModal();
+</script>
 ```
 
 The element inherits `rc-dialog` methods and events, including `showModal()`,

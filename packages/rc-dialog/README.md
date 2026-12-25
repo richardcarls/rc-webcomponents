@@ -37,7 +37,9 @@ Place a `<dialog>` element directly inside `<rc-dialog>`. The inner `<dialog>` m
   </dialog>
 </rc-dialog>
 
-<button onclick="document.querySelector('#my-dialog').showModal()">Open</button>
+<button aria-haspopup="dialog" onclick="document.querySelector('#my-dialog').showModal()">
+  Open
+</button>
 ```
 
 ---
@@ -245,6 +247,7 @@ apply.
 - **Escape to close:** Native behavior routes through `rc-dialog-request-close` so guards still
   apply.
 - **`aria-modal`:** `showModal()` implies `aria-modal="true"` without an explicit attribute.
+- **Opener:** Set `aria-haspopup="dialog"` on a button that opens the dialog.
 
 **Required:** The inner `<dialog>` must have `aria-labelledby` or `aria-label`. In development
 mode the component logs a console warning if either is absent.
