@@ -1014,6 +1014,7 @@ export class RCTextarea extends LitElement {
 
     $editor.addEventListener('compositionend', () => {
       this._composing = false;
+      this._syncComposedValidity();
       this._onInput();
 
       if (this._contentAttributesPendingRender) {
@@ -1065,7 +1066,9 @@ export class RCTextarea extends LitElement {
   }
 
   protected _onInputEvent = (): void => {
-    if (!this._composing) {
+    if (this._composing) {
+      this._syncComposedValidity();
+    } else {
       this._onInput();
     }
   };
@@ -2361,6 +2364,25 @@ export class RCTextarea extends LitElement {
       }
 
       // After the event, whose listeners can call setCustomValidity().
+      this._clearInvalid();
+    }
+  }
+
+  /**
+   * After a failed submit, passes text to the native textarea while it is still being composed.
+   * An on-screen keyboard can compose a whole word, and until then the browser would keep its
+   * validation message open. The value and its events still wait for the composition to end.
+   */
+  private _syncComposedValidity(): void {
+    const $textarea = this._$textareaRef?.deref();
+
+    if (!$textarea || !this._$editor) {
+      return;
+    }
+
+    // Text passed on earlier has to follow later changes, such as a canceled composition.
+    if (this._$editor.hasAttribute('aria-invalid') || $textarea.value !== this._value) {
+      $textarea.value = getText(this._$editor);
       this._clearInvalid();
     }
   }

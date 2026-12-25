@@ -2054,6 +2054,39 @@ test('stays marked invalid after a failed submit only until the value is valid',
   await vi.waitFor(() => expect($editor.hasAttribute('aria-invalid')).toBe(false));
 });
 
+test('composed text clears a failed submit before the composition ends', async () => {
+  const host = await renderTextarea(html`
+    <rc-textarea data-testid="host">
+      <textarea aria-label="Notes" required></textarea>
+    </rc-textarea>
+  `);
+  const $editor = getEditor(host);
+  const $textarea = getSlottedTextarea(host);
+  const onInput = vi.fn();
+
+  const compose = (text: string) => {
+    $editor.querySelector('.line')!.replaceChildren(document.createTextNode(text));
+    $editor.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+  };
+
+  await waitRender();
+  $textarea.addEventListener('input', onInput);
+  $textarea.checkValidity();
+  $editor.focus();
+  $editor.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+
+  compose('H');
+  expect($editor.hasAttribute('aria-invalid')).toBe(false);
+  expect($textarea.validity.valid).toBe(true);
+  expect(host.value).toBe('');
+  expect(onInput).not.toHaveBeenCalled();
+
+  // A canceled composition leaves nothing behind to submit.
+  compose('');
+  $editor.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '' }));
+  expect($textarea.value).toBe('');
+});
+
 test('a custom error keeps the invalid mark until an input listener clears it', async () => {
   const host = await renderTextarea();
   const $editor = getEditor(host);
