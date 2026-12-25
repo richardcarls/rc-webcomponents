@@ -80,6 +80,16 @@ add a fallback at the consumption site.
   property to false. The editor toolbar now has a shadow root. Move old
   descendant styling to the `--rc-markdown-editor-toolbar-*` properties.
   Provide `createIcon` or `renderButton` for textarea line-action icons.
+- Query, focus, and label the native range inputs in `rc-range-slider`. Use
+  `::part(thumb):focus-within` for focus styles and remove selectors for
+  `data-rc-range-slider-reflector`. Keyboard changes now fire
+  `rc-range-slider-change`.
+- Each snackbar has a dismiss button, including messages with `duration: 0`.
+  Handle the `dismiss` reason in `rc-snackbar-close` and target the `status`
+  part when styling the live region previously on `surface`.
+- Meters with `low` or `high` add a level word to the displayed value.
+  Customize it with `optimum`, `suboptimal`, and `poor` messages. Use empty
+  strings to keep a value-only display.
 
 ### JavaScript and type imports
 
@@ -127,6 +137,14 @@ so the `dialog-actions` and `dialog-confirm` parts exist only with `multiple`. T
 
 Pages that morph server-rendered markup should give a single `rc-combobox` an
 `<option value="">`, so an empty selection stays empty after a morph.
+
+### Localized messages
+
+Register `rc-select.required`, `rc-combobox.results`, and
+`rc-snackbar.dismiss` for your supported locales. Comboboxes inherit the
+select's required message. If you implement the full `RCSelectMessages` or
+`RCComboboxMessages` interface, add its new members. Partial catalog entries
+continue to use defaults for omitted messages.
 
 ## 0.7 styling migration
 

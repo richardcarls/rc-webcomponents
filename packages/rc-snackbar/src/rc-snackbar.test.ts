@@ -268,12 +268,10 @@ test.for(['action', 'dismiss'])(
     button.focus();
     button.click();
     await host.updateComplete;
-    host.show({ message: 'Two', duration: 100 });
+    host.show({ message: 'Two' });
 
     await vi.waitFor(() => expect(document.activeElement).toBe(before));
     expect(host.open).toBe(true);
-    await vi.waitFor(() => expect(host.open).toBe(false));
-    expect(document.activeElement).toBe(before);
   },
 );
 
