@@ -303,7 +303,9 @@ export class RCTooltip extends LitElement {
     content.setAttribute('role', 'tooltip');
     content.setAttribute('popover', 'manual');
     content.toggleAttribute('hidden', !this._visible);
-    content.setAttribute('aria-hidden', String(!this._visible));
+    // The trigger's description already reads the text, and hidden text still counts there. Left
+    // reachable, it would be a second stop that a screen reader can swipe to.
+    content.setAttribute('aria-hidden', 'true');
   }
 
   private _syncTriggerDescription(): void {
@@ -495,7 +497,6 @@ export class RCTooltip extends LitElement {
     if (content) {
       this._popover.sync(false);
       content.hidden = true;
-      content.setAttribute('aria-hidden', 'true');
     }
 
     this._anchor.update();

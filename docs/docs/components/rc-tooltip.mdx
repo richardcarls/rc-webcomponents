@@ -46,13 +46,15 @@ The tooltip opens below its trigger, or above it on a touch screen, where a fing
 ## Accessibility
 
 The component adds a stable `id` and `role="tooltip"` to the content and adds
-that ID to the trigger's `aria-describedby` list. Focus or pointer hover opens
+that ID to the trigger's `aria-describedby` list. The content itself has
+`aria-hidden="true"`, so screen readers read it once, with the trigger. Focus or pointer hover opens
 the tooltip. It stays open while the pointer moves between the trigger and
 content, and Escape dismisses it without moving focus. Tooltip content is
 descriptive text and must not contain interactive controls or receive focus.
 
 TalkBack reads the description when a swipe or touch lands on the trigger, but tells the page
-nothing, so the tooltip isn't shown until a double-tap focuses the trigger.
+nothing, so the tooltip isn't shown until a double-tap focuses the trigger. For the same reason it
+stays open after a swipe away, until the next tap.
 
 The native Popover API provides top-layer rendering where it is available.
 Browsers without a working Popover API use the same interaction behavior with

@@ -42,6 +42,13 @@ test('focus opens the tooltip and describes the trigger without moving focus', a
   expect(document.activeElement).toBe(trigger);
   expect(content.getAttribute('role')).toBe('tooltip');
   expect(content.id).toBeTruthy();
+  // The trigger's description is the only place a screen reader finds the text.
+  expect(content.getAttribute('aria-hidden')).toBe('true');
+
+  await expect
+    .element(screen.getByTestId('trigger'))
+    .toHaveAccessibleDescription('Save your changes');
+
   expect(trigger.getAttribute('aria-describedby')?.split(/\s+/)).toContain(content.id);
   expect(content.hidden).toBe(false);
 });

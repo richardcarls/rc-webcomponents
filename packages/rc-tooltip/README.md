@@ -30,7 +30,8 @@ Put the trigger in the `trigger` slot and one descriptive element in the
 ```
 
 The component adds a stable `id` and `role="tooltip"` to the content and
-adds that ID to the trigger's `aria-describedby` list. The content is shown
+adds that ID to the trigger's `aria-describedby` list. The content itself has
+`aria-hidden="true"`, so screen readers read it once, with the trigger. It is shown
 when the trigger receives focus or the pointer enters the trigger, stays open
 while the pointer is over the trigger or content, and closes when Escape is
 pressed or both leave. Tooltip content is descriptive only and must not hold
