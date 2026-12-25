@@ -6,4 +6,4 @@ keyboard:h       capital H
 keyboard:i       i
 AndroidBack      Editing, Hi, Edit box, Hi, Notes
 swipe:right~     Send, button
-double-tap       Send, button
+double-tap       Form sent | Send, button

@@ -111,9 +111,13 @@ repeats, clicks on the summary and native `toggle` events on the details
 element with the final open state. Count speech requests separately.
 
 For `live-save` and `required-name`, `state.feedback` records the text inside
-the snackbar status or form alert. Both start empty. Check the message on
-the same step as the required speech and check that the alert clears when
+the snackbar status or the field's error. Both start empty. Check the message on
+the same step as the required speech and check that the error clears when
 the input is corrected. A matching DOM message alone cannot pass a speech check.
+
+After a submission the page shows “Form sent” in a status message. TalkBack
+speaks it in Chrome. Firefox skips it, like other live regions. The `submitted`
+state is what proves the values.
 
 For `plant-sort`, `state.sorted` and `state.rows` record the sorted column and
 the row order. Firefox skips the live region message, so step 2 also accepts
@@ -212,14 +216,13 @@ the typed value in `state` instead. `filter-fruit` reports `REVIEW` in
 Chrome even with the approved echo, because the optional “collapsed” is
 not spoken.
 
-Five scenarios list a Firefox issue under `known`. `usage-meter` matches only when swiping
+Six scenarios list a Firefox issue under `known`. `usage-meter` matches only when swiping
 passes the meter, reaches Done and leaves the page unchanged. `sync-progress` matches only when
 Firefox reads the raw value instead of the value text. Plain `<meter>` and `<progress>`
-elements behave the same way. `live-save` and
-`required-name` match only when the message is on the page and TalkBack
-requests no speech for it. `filter-fruit` matches only the exact old-query
+elements behave the same way. `live-save` matches only when the message is on
+the page and TalkBack requests no speech for it. `filter-fruit` matches only the exact old-query
 wording on Enter, and is `intermittent` because most runs pass. Every other
-check in the case must pass. If Firefox starts announcing the messages, the
+check in the case must pass. If Firefox starts announcing the message, the
 run reports `FIXED` and the entry should be removed.
 
 Check that the popup stays closed and the selection survives the move to

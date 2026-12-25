@@ -5,4 +5,4 @@ type:ban         1 result | b | b, End of field | a | a, End of field | n | n, E
 ArrowDown        (silent)
 Enter            Banana replaced ban, Banana | ana, End of field
 Alt+ArrowRight~  Submit fruit, button
-Alt+Enter        Submit fruit, button
+Alt+Enter        Form sent | Submit fruit, button

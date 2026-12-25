@@ -1,9 +1,8 @@
-import type { RCDialog } from '@rcarls/rc-webcomponents/rc-dialog';
-import type { RCTextarea } from '@rcarls/rc-webcomponents/rc-textarea';
 import { useCallback, useRef } from 'react';
 
+import type { RCDialog } from '@rcarls/rc-webcomponents/rc-dialog';
+import type { RCTextarea } from '@rcarls/rc-webcomponents/rc-textarea';
 import { markdownPlugin } from '@rcarls/rc-textarea-plugin-markdown';
-
 import { DemoFrame } from './DemoFrame';
 
 const SHOWCASE_CSS = `
@@ -83,7 +82,9 @@ A *brief* summary with **key** points.
 export function ThemePreviewShowcase() {
   const dialogRef = useRef<RCDialog>(null);
   const textareaRef = useCallback((el: RCTextarea | null) => {
-    if (el) el.plugin = markdownPlugin;
+    if (el) {
+      el.plugin = markdownPlugin;
+    }
   }, []);
 
   return (
@@ -227,7 +228,11 @@ export function ThemePreviewShowcase() {
                 </span>
               </button>
             </rc-toolbar>
-            <button type="button" onClick={() => dialogRef.current?.showModal()}>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => dialogRef.current?.showModal()}
+            >
               Open dialog
             </button>
           </div>

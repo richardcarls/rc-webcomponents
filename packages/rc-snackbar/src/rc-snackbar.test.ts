@@ -188,7 +188,56 @@ test.for(['action', 'dismiss'])('closing from the %s button returns focus', asyn
   button('dismiss').click();
   await host.updateComplete;
   expect(host.open).toBe(false);
-  expect(document.activeElement).toBe($before);
+  await vi.waitFor(() => expect(document.activeElement).toBe($before));
+});
+
+test('focus gained and returned by one activation goes back in a later frame', async () => {
+  const screen = render(html`
+    <button data-testid="before">Archive</button>
+    <rc-snackbar data-testid="host" duration="0"></rc-snackbar>
+  `);
+  const host = (await screen.getByTestId('host').element()) as RCSnackbar;
+  const $before = (await screen.getByTestId('before').element()) as HTMLButtonElement;
+
+  $before.focus();
+  host.show('One');
+  await host.updateComplete;
+
+  const $dismiss = host.shadowRoot!.querySelector<HTMLButtonElement>('[part="dismiss"]')!;
+
+  // TalkBack's double-tap focuses the button and activates it in the same task.
+  $dismiss.focus();
+  $dismiss.click();
+  await host.updateComplete;
+  expect(document.activeElement).not.toBe($before);
+  await vi.waitFor(() => expect(document.activeElement).toBe($before));
+});
+
+test('focus that moves before it returns stays where it went', async () => {
+  const screen = render(html`
+    <button data-testid="before">Archive</button>
+    <input data-testid="name" aria-label="Name" />
+    <rc-snackbar data-testid="host" duration="0"></rc-snackbar>
+  `);
+  const host = (await screen.getByTestId('host').element()) as RCSnackbar;
+  const $name = (await screen.getByTestId('name').element()) as HTMLInputElement;
+
+  ((await screen.getByTestId('before').element()) as HTMLButtonElement).focus();
+  host.show('One');
+  await host.updateComplete;
+
+  const $dismiss = host.shadowRoot!.querySelector<HTMLButtonElement>('[part="dismiss"]')!;
+
+  $dismiss.focus();
+  $dismiss.click();
+  await host.updateComplete;
+  $name.focus();
+
+  await new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 0))),
+  );
+
+  expect(document.activeElement).toBe($name);
 });
 
 test('a listener that moves focus on the action keeps it there', async () => {
