@@ -401,10 +401,8 @@ export class RCSnackbar extends LitElement {
    * back to where it was. Otherwise focus is lost and TalkBack jumps to the top of the page.
    */
   private _returnFocus(): void {
-    const { activeElement, body } = this.ownerDocument;
-
     // An event listener may have moved focus already.
-    if (activeElement && activeElement !== body && activeElement !== this) {
+    if (this._focusIsElsewhere()) {
       return;
     }
 
@@ -419,11 +417,25 @@ export class RCSnackbar extends LitElement {
 
     this._focusInside = false;
 
-    if (this._$returnTarget?.isConnected) {
-      this._$returnTarget.focus({ preventScroll: true });
-    }
+    const $target = this._$returnTarget;
 
     this._$returnTarget = null;
+
+    // A TalkBack double-tap focuses the button and activates it at once. Focus that returns
+    // straight away never appears to have moved, and TalkBack falls to an unnamed container.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if ($target?.isConnected && !this._focusIsElsewhere()) {
+          $target.focus({ preventScroll: true });
+        }
+      }),
+    );
+  }
+
+  private _focusIsElsewhere(): boolean {
+    const { activeElement, body } = this.ownerDocument;
+
+    return !!activeElement && activeElement !== body && activeElement !== this;
   }
 
   private _closeCurrent(reason: RCSnackbarCloseReason, showNext: boolean): void {
