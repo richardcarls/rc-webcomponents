@@ -542,6 +542,7 @@ export class RCTextarea extends LitElement {
   protected _savedSelection: SavedSelection | null = null;
   protected _rafHandle: number | null = null;
   protected _composing = false;
+  private _composingAfterInvalid = false;
   private _contentAttributesPendingRender = false;
   /** Set by Escape: the next Tab moves focus instead of inserting `\t`. */
   private _tabMovesFocus = false;
@@ -1010,12 +1011,20 @@ export class RCTextarea extends LitElement {
   protected _bindEditorEvents($editor: HTMLElement): void {
     $editor.addEventListener('compositionstart', () => {
       this._composing = true;
+      this._composingAfterInvalid = false;
     });
 
     $editor.addEventListener('compositionend', () => {
       this._composing = false;
       this._syncComposedValidity();
       this._onInput();
+
+      // An input listener may have set a custom error on the committed text.
+      if (this._composingAfterInvalid && this._$textareaRef?.deref()?.validity.valid === false) {
+        this._onTextareaInvalid();
+      }
+
+      this._composingAfterInvalid = false;
 
       if (this._contentAttributesPendingRender) {
         this._contentAttributesPendingRender = false;
@@ -2381,7 +2390,8 @@ export class RCTextarea extends LitElement {
     }
 
     // Text passed on earlier has to follow later changes, such as a canceled composition.
-    if (this._$editor.hasAttribute('aria-invalid') || $textarea.value !== this._value) {
+    if (this._$editor.hasAttribute('aria-invalid') || this._composingAfterInvalid) {
+      this._composingAfterInvalid = true;
       $textarea.value = getText(this._$editor);
       this._clearInvalid();
     }

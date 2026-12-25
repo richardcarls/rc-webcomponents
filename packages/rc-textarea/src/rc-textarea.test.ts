@@ -2085,6 +2085,38 @@ test('composed text clears a failed submit before the composition ends', async (
   compose('');
   $editor.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '' }));
   expect($textarea.value).toBe('');
+  expect($editor.getAttribute('aria-invalid')).toBe('true');
+});
+
+test('after a failed submit the committed composition respects custom validity', async () => {
+  const host = await renderTextarea(html`
+    <rc-textarea data-testid="host">
+      <textarea aria-label="Notes" required></textarea>
+    </rc-textarea>
+  `);
+  const $editor = getEditor(host);
+  const $textarea = getSlottedTextarea(host);
+
+  await waitRender();
+  $textarea.checkValidity();
+
+  $textarea.addEventListener('input', () => {
+    $textarea.setCustomValidity($textarea.value.length < 2 ? 'Too short' : '');
+  });
+
+  $editor.focus();
+
+  for (const text of ['H', 'Hi']) {
+    $editor.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    $editor.querySelector('.line')!.replaceChildren(document.createTextNode(text));
+    $editor.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+    $editor.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: text }));
+    await host.updateComplete;
+    await waitRender();
+    expect(host.value).toBe(text);
+    expect($textarea.validity.customError).toBe(text === 'H');
+    expect($editor.getAttribute('aria-invalid')).toBe(text === 'H' ? 'true' : null);
+  }
 });
 
 test('a custom error keeps the invalid mark until an input listener clears it', async () => {
