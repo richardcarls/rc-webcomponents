@@ -1767,7 +1767,6 @@ export class RCSelect extends LitElement {
 
     // The listbox toggles off an option chosen again, but a single select keeps every pick, as
     // the native picker does. Choosing the empty option leaves nothing selected.
-    const chosen = selected || !this.multiple;
     const singleSelection = activatedValue ? [activatedValue] : [];
 
     if (this.open && this._activePopupMode === 'dialog') {
@@ -1793,8 +1792,11 @@ export class RCSelect extends LitElement {
       this.requestUpdate();
 
       // TalkBack in Chrome doesn't speak a state change on the active descendant, even in a
-      // focused listbox, nor an option's removal after a tap, so announce every change.
-      this._announceSelection(activatedValue, chosen);
+      // focused listbox, nor an option's removal after a tap. In a single select, staging moves
+      // to the option, which is spoken as selected already.
+      if (this.multiple) {
+        this._announceSelection(activatedValue, selected);
+      }
 
       return;
     }

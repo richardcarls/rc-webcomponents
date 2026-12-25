@@ -48,6 +48,32 @@ test('re-announces an identical message by clearing the region first', async () 
   announcer.dispose();
 });
 
+test('empties the region once the message has had time to be spoken', () => {
+  vi.useFakeTimers();
+
+  try {
+    const announcer = new LiveAnnouncer(connectHost());
+    const $region = announcer.element;
+
+    announcer.announce('First');
+    vi.advanceTimersByTime(4000);
+    expect($region.textContent).toBe('First');
+
+    // A new message gets its full time.
+    announcer.announce('Second');
+    vi.advanceTimersByTime(4000);
+    expect($region.textContent).toBe('Second');
+
+    vi.advanceTimersByTime(2000);
+    expect($region.textContent).toBe('');
+    expect($region.isConnected).toBe(true);
+
+    announcer.dispose();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test('dispose removes the region and drops a pending message', async () => {
   const announcer = new LiveAnnouncer(connectHost());
   const $region = announcer.element;

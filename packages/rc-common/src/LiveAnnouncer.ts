@@ -1,3 +1,6 @@
+/** How long a message stays in the region. Swiping or arrowing reaches it until then. */
+const CLEAR_DELAY_MS = 5000;
+
 /** Options for {@link LiveAnnouncer}. */
 export interface LiveAnnouncerOptions {
   /**
@@ -83,7 +86,8 @@ export class LiveAnnouncer {
 
   /**
    * Speaks `message`. The region is emptied first so a message identical to
-   * the previous one is still announced.
+   * the previous one is still announced, and again a few seconds later so an
+   * old message isn't left for a reader to come across in the page.
    */
   announce(message: string): void {
     const $region = this.element;
@@ -100,6 +104,10 @@ export class LiveAnnouncer {
     // and a region that was just mounted register before its text changes.
     this._clearTimer = setTimeout(() => {
       $region.textContent = message;
+
+      this._clearTimer = setTimeout(() => {
+        $region.textContent = '';
+      }, CLEAR_DELAY_MS);
     }, 50);
   }
 

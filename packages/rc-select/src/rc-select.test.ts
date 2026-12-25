@@ -2378,6 +2378,39 @@ test('dialog mode announces an option Space toggles on the focused listbox', asy
   await vi.waitFor(() => expect(status()?.textContent).toBe('⁨Banana⁩, selected'));
 });
 
+test('dialog mode stays quiet when arrow keys stage a single choice', async () => {
+  const host = await getHost(
+    render(html`
+      <rc-select popup-mode="dialog">
+        <select aria-label="Fruit">
+          <option value="apple">Apple</option>
+          <option value="banana">Banana</option>
+        </select>
+      </rc-select>
+    `),
+  );
+  const announce = vi.spyOn(host['_announcer'], 'announce');
+
+  host.openPopup();
+
+  await vi.waitFor(() => {
+    expect(host.renderRoot.querySelector<HTMLDialogElement>('#dialog')?.open).toBe(true);
+  });
+
+  await userEvent.keyboard('{ArrowDown}');
+
+  // The active option is spoken with its selected state.
+  await vi.waitFor(() =>
+    expect(
+      host.renderRoot
+        .querySelector('#dialog-listbox [data-value="banana"]')
+        ?.getAttribute('aria-selected'),
+    ).toBe('true'),
+  );
+
+  expect(announce).not.toHaveBeenCalled();
+});
+
 test.for([false, true])(
   'activating the native label focuses the trigger with multiple=%s',
   async (multiple) => {
