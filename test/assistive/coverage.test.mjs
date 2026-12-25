@@ -66,6 +66,21 @@ test('live-save requires button focus before activation and both feedback and sp
   assert.deepEqual(enter.state, { focus: 'notify', open: true, feedback: 'Draft saved' });
 });
 
+test('required-name moves from the field to submit and back on failed validation', () => {
+  const { assertions, steps } = scenarios.find(({ name }) => name === 'required-name');
+
+  assert.deepEqual(steps.slice(0, 3), ['Tab~Guest name', 'Tab~Send form', 'Enter']);
+
+  assert.deepEqual(
+    assertions.slice(0, 3).map(({ step, speech, state }) => [step, speech, state.focus]),
+    [
+      [1, 'Guest name', 'name'],
+      [2, 'Send form', 'send'],
+      [3, 'Name required', 'name'],
+    ],
+  );
+});
+
 test('filter-fruit checks for an unintended selection before Control+A can mask it', () => {
   const item = scenarios.find(({ name }) => name === 'filter-fruit');
   const activation = item.steps.indexOf('Alt+Enter') + 1;

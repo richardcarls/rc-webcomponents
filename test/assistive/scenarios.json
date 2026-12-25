@@ -446,13 +446,22 @@
     "name": "required-name",
     "tags": ["rc-field"],
     "level": "Extended",
-    "markup": "<rc-field><label slot='label' for='name'>Guest name</label><input id='name' name='guest' required aria-describedby='error'></rc-field><p id='error'></p><button type='submit'>Send form</button>",
+    "markup": "<rc-field><label slot='label' for='name'>Guest name</label><input id='name' name='guest' required aria-describedby='error'></rc-field><p id='error'></p><button id='send' type='submit'>Send form</button>",
     "steps": ["Tab~Guest name", "Tab~Send form", "Enter", "type:Ada", "Enter"],
     "assertions": [
       {
         "step": 1,
         "speech": "Guest name",
         "state": {
+          "focus": "name",
+          "feedback": ""
+        }
+      },
+      {
+        "step": 2,
+        "speech": "Send form",
+        "state": {
+          "focus": "send",
           "feedback": ""
         }
       },
