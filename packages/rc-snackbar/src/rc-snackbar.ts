@@ -418,6 +418,8 @@ export class RCSnackbar extends LitElement {
     this._focusInside = false;
 
     const $target = this._$returnTarget;
+    // The pressed button can keep focus while the message fades out.
+    const $pressed = this.shadowRoot?.activeElement;
 
     this._$returnTarget = null;
 
@@ -425,7 +427,23 @@ export class RCSnackbar extends LitElement {
     // straight away never appears to have moved, and TalkBack falls to an unnamed container.
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
-        if ($target?.isConnected && !this._focusIsElsewhere()) {
+        if (!this.isConnected || this._focusIsElsewhere()) {
+          return;
+        }
+
+        const $focused = this.shadowRoot?.activeElement;
+
+        // Someone moved to a button in a message that opened meanwhile. A move between two
+        // buttons here fires no focusin on the host, so record it for the timer and next return.
+        if (this.open && $focused && $focused !== $pressed) {
+          this._$returnTarget ??= $target;
+          this._focusInside = true;
+          this._stopTimer();
+
+          return;
+        }
+
+        if ($target?.isConnected) {
           $target.focus({ preventScroll: true });
         }
       }),

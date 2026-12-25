@@ -213,6 +213,70 @@ test('focus gained and returned by one activation goes back in a later frame', a
   await vi.waitFor(() => expect(document.activeElement).toBe($before));
 });
 
+test('a new message keeps focus when the previous message was just dismissed', async () => {
+  const screen = render(html`
+    <button data-testid="before">Archive</button>
+    <rc-snackbar data-testid="host" duration="0"></rc-snackbar>
+  `);
+  const host = screen.getByTestId('host').element() as RCSnackbar;
+  const before = screen.getByTestId('before').element() as HTMLButtonElement;
+
+  before.focus();
+  host.show('One');
+  await host.updateComplete;
+
+  const dismiss = host.shadowRoot!.querySelector<HTMLButtonElement>('[part="dismiss"]')!;
+
+  dismiss.focus();
+  dismiss.click();
+  await host.updateComplete;
+  await nextFrame();
+
+  host.show({ message: 'Two', actionLabel: 'Undo', duration: 100 });
+  await host.updateComplete;
+
+  const action = host.shadowRoot!.querySelector<HTMLButtonElement>('[part="action"]')!;
+
+  action.focus();
+  await nextFrame();
+  await nextFrame();
+  expect(host.shadowRoot!.activeElement).toBe(action);
+
+  // The message stays while its button has focus, then returns to the original control.
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(host.open).toBe(true);
+  action.click();
+  await vi.waitFor(() => expect(document.activeElement).toBe(before));
+});
+
+test.for(['action', 'dismiss'])(
+  'focus returns from the %s button when a new message opens unfocused',
+  async (part) => {
+    const screen = render(html`
+      <button data-testid="before">Archive</button>
+      <rc-snackbar data-testid="host" duration="0"></rc-snackbar>
+    `);
+    const host = screen.getByTestId('host').element() as RCSnackbar;
+    const before = screen.getByTestId('before').element() as HTMLButtonElement;
+
+    before.focus();
+    host.show({ message: 'One', actionLabel: 'Undo' });
+    await host.updateComplete;
+
+    const button = host.shadowRoot!.querySelector<HTMLButtonElement>(`[part="${part}"]`)!;
+
+    button.focus();
+    button.click();
+    await host.updateComplete;
+    host.show({ message: 'Two', duration: 100 });
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(before));
+    expect(host.open).toBe(true);
+    await vi.waitFor(() => expect(host.open).toBe(false));
+    expect(document.activeElement).toBe(before);
+  },
+);
+
 test('focus that moves before it returns stays where it went', async () => {
   const screen = render(html`
     <button data-testid="before">Archive</button>
