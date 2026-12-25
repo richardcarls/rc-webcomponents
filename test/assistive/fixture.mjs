@@ -70,6 +70,20 @@ find('#launch')?.addEventListener('click', () => host.showModal());
 find('#close')?.addEventListener('click', () => host.close());
 find('#notify')?.addEventListener('click', () => host.show('Draft saved'));
 
+// The component reports the sort and leaves the rows to its consumer.
+host.addEventListener('rc-data-table-sort', ({ detail }) => {
+  const table = host.querySelector('table');
+  const column = table.querySelector(`th[data-rc-sort-key="${detail.key}"]`).cellIndex;
+  const sign = detail.direction === 'ascending' ? 1 : -1;
+  const text = (row) => row.cells[column].textContent;
+
+  table.tBodies[0].append(
+    ...[...table.tBodies[0].rows].sort(
+      (a, b) => sign * text(a).localeCompare(text(b), 'en', { numeric: true }),
+    ),
+  );
+});
+
 find('[data-result]')?.addEventListener('click', (event) => {
   // Following a link would change the address that identifies the fixture.
   event.preventDefault();
@@ -283,6 +297,7 @@ function observe() {
   const feedback = host.matches('rc-snackbar')
     ? root.querySelector('[role="status"] [part~="message"]')
     : find('#error[role="alert"]');
+  const sortedBy = find('th[aria-sort]') ?? undefined;
   const observation = JSON.stringify({
     focus: focused.id || focused.localName,
     trace: events && {
@@ -304,6 +319,10 @@ function observe() {
     active: id ? root.getElementById(id)?.innerText.trim() : undefined,
     options: options.map(text),
     selected: options.filter((node) => node.getAttribute('aria-selected') === 'true').map(text),
+    sorted: sortedBy && `${sortedBy.dataset.rcSortKey} ${sortedBy.getAttribute('aria-sort')}`,
+    rows: host.matches('rc-data-table')
+      ? [...host.querySelectorAll('tbody th')].map(text)
+      : undefined,
     outcome: output?.value,
     submitted,
   });

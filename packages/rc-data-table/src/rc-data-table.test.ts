@@ -285,6 +285,48 @@ test('has no accessibility violations while sorted', async () => {
   await expectNoA11yViolations(screen.container);
 });
 
+test('keeps the host free of click listeners, which hide header buttons from TalkBack', async () => {
+  const listen = vi.spyOn(HTMLElement.prototype, 'addEventListener');
+
+  try {
+    const $host = await host(render(html`<rc-data-table>${table}</rc-data-table>`));
+
+    const targets = listen.mock.calls.flatMap(([type], i) =>
+      type === 'click' ? [listen.mock.contexts[i]] : [],
+    );
+
+    expect(new Set(targets)).toEqual(
+      new Set([sortButton($host, 'name'), sortButton($host, 'price')]),
+    );
+  } finally {
+    listen.mockRestore();
+  }
+});
+
+test('sorts by header buttons added after the first render or while detached', async () => {
+  const $host = await host(render(html`<rc-data-table>${table}</rc-data-table>`));
+  const sort = vi.fn();
+  const replace = () => header($host, 'name').replaceChildren(document.createElement('button'));
+
+  $host.addEventListener('rc-data-table-sort', sort);
+
+  const $old = sortButton($host, 'name');
+
+  replace();
+  await Promise.resolve();
+  sortButton($host, 'name').click();
+  $old.click();
+  expect(sort).toHaveBeenCalledTimes(1);
+
+  const $parent = $host.parentElement!;
+
+  $host.remove();
+  replace();
+  $parent.append($host);
+  sortButton($host, 'name').click();
+  expect(sort).toHaveBeenCalledTimes(2);
+});
+
 test('only the inner data table sorts when its header is activated', async () => {
   const screen = render(html`
     <rc-data-table data-testid="outer">

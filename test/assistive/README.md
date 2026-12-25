@@ -115,6 +115,10 @@ the snackbar status or form alert. Both start empty. Check the message on
 the same step as the required speech and check that the alert clears when
 the input is corrected. A matching DOM message alone cannot pass a speech check.
 
+For `plant-sort`, `state.sorted` and `state.rows` record the sorted column and
+the row order. Firefox skips the live region message, so step 2 also accepts
+its exact button wording. Chrome adds the row there and must announce the sort.
+
 For `file-menu`, check the focused menu and its active item after Enter
 and ArrowDown. TalkBack can name Open file while the cursor moves past
 it and settles back on New. Check the final outcome separately.

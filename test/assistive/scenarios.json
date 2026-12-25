@@ -658,7 +658,7 @@
     "name": "plant-prices",
     "tags": ["rc-data-table"],
     "level": "Foundation",
-    "markup": "<rc-data-table sort-key='name' sort-direction='ascending'><table><caption>Plants</caption><thead><tr><th scope='col' data-rc-sort-key='name'><button type='button'>Name</button></th><th scope='col' data-rc-sort-key='price'><button type='button'>Price</button></th></tr></thead><tbody><tr><th scope='row'>Fern</th><td>$12</td></tr><tr><th scope='row'>Ivy</th><td>$8</td></tr></tbody></table></rc-data-table><button type='button' data-result='read'>Done</button><output></output>",
+    "markup": "<rc-data-table default-sort-key='name' announce><table><caption>Plants</caption><thead><tr><th scope='col' data-rc-sort-key='name'><button type='button'>Name</button></th><th scope='col' data-rc-sort-key='price'><button type='button'>Price</button></th></tr></thead><tbody><tr><th scope='row'>Fern</th><td>$12</td></tr><tr><th scope='row'>Ivy</th><td>$8</td></tr></tbody></table></rc-data-table><button type='button' data-result='read'>Done</button><output></output>",
     "steps": [
       "swipe:right~Name",
       "swipe:right~Price",
@@ -688,7 +688,7 @@
       },
       {
         "step": 3,
-        "speech": "row header"
+        "speech": "row head(er|ing)"
       },
       {
         "step": 4,
@@ -696,7 +696,7 @@
       },
       {
         "step": 5,
-        "speech": "row header"
+        "speech": "row head(er|ing)"
       },
       {
         "step": 6,
@@ -709,10 +709,47 @@
         }
       }
     ],
-    "manual": [
-      "Do you know which column a price belongs to when you land on it?",
-      "Can you tell which column the table is sorted by?"
-    ]
+    "manual": ["Do you know which column a price belongs to when you land on it?"]
+  },
+  {
+    "name": "plant-sort",
+    "tags": ["rc-data-table"],
+    "level": "Interaction",
+    "markup": "<rc-data-table default-sort-key='name' announce><table><caption>Plants</caption><thead><tr><th scope='col' data-rc-sort-key='name'><button type='button'>Name</button></th><th scope='col' data-rc-sort-key='price'><button type='button'>Price</button></th></tr></thead><tbody><tr><th scope='row'>Fern</th><td>$12</td></tr><tr><th scope='row'>Ivy</th><td>$8</td></tr></tbody></table></rc-data-table><button type='button' data-result='read'>Done</button><output></output>",
+    "steps": [
+      "swipe:right~Price",
+      "double-tap",
+      "swipe:right~Ivy",
+      "swipe:right~8",
+      "swipe:right~Fern"
+    ],
+    "assertions": [
+      {
+        "step": 1,
+        "speech": "Price",
+        "state": {
+          "sorted": "name ascending",
+          "rows": ["Fern", "Ivy"]
+        }
+      },
+      {
+        "step": 2,
+        "speech": "Sorted by Price, ascending|^Price, Button$",
+        "state": {
+          "sorted": "price ascending",
+          "rows": ["Ivy", "Fern"]
+        }
+      },
+      {
+        "step": 3,
+        "speech": "Ivy.*row head(er|ing)"
+      },
+      {
+        "step": 5,
+        "speech": "Fern.*row head(er|ing)"
+      }
+    ],
+    "manual": ["Can you tell which column the table is sorted by, before and after you sort it?"]
   },
   {
     "name": "usage-meter",

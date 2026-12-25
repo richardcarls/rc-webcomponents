@@ -1,0 +1,5 @@
+swipe:right~     Price, column header
+double-tap       Price, Button
+swipe:right~     Ivy, row header, Ivy, 2 items
+swipe:right~     $8
+swipe:right~     Fern, row header, Fern, 2 items

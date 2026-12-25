@@ -93,6 +93,8 @@ navigate.
   in development when a sortable table has no caption.
 - Screen readers announce sort changes inconsistently. Set `announce` to have the element
   announce "Sorted by Name, ascending" through a polite live region.
+- Avoid click handlers on elements around the table. In Firefox for Android they stop
+  TalkBack from activating the header buttons, in a plain table as well.
 - While the table is wider than its container, the element becomes a focusable group named
   by the caption, so keyboard users can scroll it.
 
