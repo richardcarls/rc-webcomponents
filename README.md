@@ -205,7 +205,7 @@ local suite uses Chromium; `yarn test:full` runs Chromium, Firefox, and WebKit s
 bound browser-session resource use. CI always runs the full browser matrix.
 The documentation site uses Docusaurus.
 
-The [screen-reader checks](test/assistive/README.md) maps every public element to an automated
+The [screen-reader checks](test/assistive/README.md) map every public element to an automated
 scenario or a manual evaluation. Run `yarn at:coverage` for the inventory and `yarn test:assistive`
 for the fixture checks in Docker. Run TalkBack separately on the Android emulator.
 
