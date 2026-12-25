@@ -46,7 +46,9 @@ dialog must have `aria-labelledby` or `aria-label`.
 <rc-bottom-sheet id="filters" snap-points="40dvh 70dvh 100dvh">
   <dialog aria-label="Filter projects">
     <button type="button" data-rc-bottom-sheet-handle aria-label="Resize sheet"></button>
-    <button value="done" formmethod="dialog">Done</button>
+    <form method="dialog">
+      <button value="done">Done</button>
+    </form>
   </dialog>
 </rc-bottom-sheet>
 

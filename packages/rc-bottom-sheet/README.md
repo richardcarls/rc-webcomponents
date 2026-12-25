@@ -28,7 +28,9 @@ must have `aria-labelledby` or `aria-label`.
 <rc-bottom-sheet id="filters" snap-points="40dvh 70dvh 100dvh">
   <dialog aria-label="Filter recipes">
     <button type="button" data-rc-bottom-sheet-handle aria-label="Resize sheet"></button>
-    <button value="close" formmethod="dialog">Done</button>
+    <form method="dialog">
+      <button value="close">Done</button>
+    </form>
   </dialog>
 </rc-bottom-sheet>
 
