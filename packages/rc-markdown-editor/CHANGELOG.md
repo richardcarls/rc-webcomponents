@@ -1,5 +1,159 @@
 # @rcarls/rc-markdown-editor
 
+## 0.8.0
+
+### Minor Changes
+
+- 2a499c0: `rc-dialog` and `rc-bottom-sheet` now extend Lit's `ReactiveElement` instead of
+  `LitElement`. They rendered nothing, but Lit still kept a marker comment in the
+  author's markup, and a DOM morph that removed it made the next update throw.
+  `rc-editor-toolbar` now renders into a shadow root instead of its light DOM, so
+  it hydrates from server-rendered markup and survives a morph.
+
+  `rc-bottom-sheet` keeps its `closed-by="any"` and `resize="vertical"` defaults
+  off the host like other reflected defaults, and `ResizeController` from
+  `rc-common` puts its injected resize grip back after a morph removes it. The
+  toolbar's heading select now renders the active level with the `selected`
+  attribute, which a server render serializes correctly.
+
+  Breaking changes:
+
+  - A subclass of `RCDialog` or `RCBottomSheet` can no longer return a template
+    from `render()`. Render inside the author's `<dialog>` instead.
+  - Selectors that reached into `rc-editor-toolbar`, such as
+    `rc-editor-toolbar rc-button`, no longer match. Use the
+    `--rc-markdown-editor-toolbar-*` custom properties, which inherit into the
+    toolbar.
+
+- 1a35860: **Breaking:** the element classes `RcMarkdownEditor` and `RcEditorToolbar` are renamed
+  `RCMarkdownEditor` and `RCEditorToolbar`, matching every other `RC*` element class. The tags
+  and their behavior are unchanged.
+
+  Migration: rename imports and type references, for example
+  `import { RCMarkdownEditor } from '@rcarls/rc-markdown-editor'`.
+
+- 6fef402: Reflected properties no longer write their default values to the host. An
+  element without an `orientation`, `variant`, `placement`, or similar attribute
+  now carries none until the property changes, and removing the attribute
+  restores the default instead of leaving the property `null`. Pages updated by
+  DOM morphing, such as Turbo, Livewire, htmx, or Blazor enhanced navigation, no
+  longer lose those properties when the server markup omits them.
+
+  `rc-common` adds `includeDefaults()`, which puts `useDefault` properties back
+  into the first update's changed map.
+
+  Breaking changes:
+
+  - CSS that selected a default value, such as `rc-toolbar[orientation='horizontal']`,
+    no longer matches an element that omits the attribute. Select the
+    non-default value instead, or use `:not([orientation='vertical'])`.
+  - `rc-segmented-button` no longer reflects `value`, and `rc-menu-button` and
+    `rc-fab-menu` no longer reflect `placement`. Both attributes still set the
+    property.
+  - `rc-markdown-editor` replaces the `toolbar` property, which defaulted to
+    `true`, with `hideToolbar` (`hide-toolbar`). Replace `.toolbar=${false}`
+    with the `hide-toolbar` attribute.
+
+- ea64bd7: **Breaking:** components share one icon marker and one label marker. The
+  component a marker sits in sets its role and size.
+
+  | Removed                                                                                                            | Use                                       |
+  | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
+  | `data-rc-button-icon`, `data-rc-chip-icon`, `data-rc-menu-leading`, `data-rc-navigation-icon`                      | `data-rc-icon`                            |
+  | `data-rc-button-selected-icon`, `data-rc-segmented-button-selected-icon`, `data-rc-navigation-collapse-icon`       | `data-rc-icon="selected"`                 |
+  | `data-rc-navigation-expand-icon`                                                                                   | `data-rc-icon`                            |
+  | `data-rc-button-label`, `data-rc-chip-label`, `data-rc-menu-label`, `data-rc-navigation-label`, `data-group-label` | `data-rc-label`                           |
+  | `data-rc-menu-trailing`                                                                                            | content after the `data-rc-label` element |
+
+  A navigation rail toggle shows its `selected` icon while the rail is expanded,
+  as a toggle `rc-button` does. Theme icon geometry now covers `selected` icons
+  and menu item icons. A menu group's heading is the `[data-rc-label]` that is
+  the group's direct child.
+
+  Migration: rename the markers as the table shows. In CSS, scope a role by its
+  component context, for example `rc-chip [data-rc-icon]`.
+
+### Patch Changes
+
+- 89356e4: Correct package registration examples, native-control requirements, keyboard
+  guidance, event descriptions, and CSS property defaults in the component
+  documentation.
+- 37f6cff: Release label click listeners when a Markdown editor disconnects, and reconnect them to its
+  current labels when it returns. External labels no longer retain removed editor instances.
+- 6c3a2d1: `rc-markdown-editor` now names its rich editing surface from every label of its native
+  textarea, or the textarea's `aria-label`. It previously found only a `<label for>` placed
+  inside the element, so a label outside it, a wrapping label, or an `aria-label` left the
+  editor unnamed. Clicks on any of those labels now focus the active editing surface.
+
+  `rc-common` exports `nativeLabelText()`, which returns the text that names a native control
+  for copying onto a shadow-DOM surface that stands in for it. `rc-textarea` uses it too, and
+  now treats a whitespace-only `aria-label` as no label.
+
+- c2659d1: Fix losing the last rich text edit when a form is submitted within 150 ms of it.
+  The native textarea now updates when focus leaves the editor and before the form's
+  data is read.
+- 9723b63: Exclude a native control's own subtree when copying its wrapping label text to a shadow-DOM
+  surface. Initial textarea content and select option text no longer become part of that label.
+- 28314a6: Importing `rc-textarea` or `rc-markdown-editor` no longer requires a DOM. Their shared
+  stylesheets are now built on first use, and the markdown editor's bundled character
+  reference decoder creates its element lazily, so a server render that evaluates these
+  modules no longer throws.
+- Updated dependencies [7efb2b2]
+- Updated dependencies [142b8a5]
+- Updated dependencies [b7fb87e]
+- Updated dependencies [e233d25]
+- Updated dependencies [38f5100]
+- Updated dependencies [f42051e]
+- Updated dependencies [7663825]
+- Updated dependencies [89356e4]
+- Updated dependencies [32d4ec3]
+- Updated dependencies [8aa7299]
+- Updated dependencies [9fa2d35]
+- Updated dependencies [aebaedd]
+- Updated dependencies [2a499c0]
+- Updated dependencies [a7e0741]
+- Updated dependencies [e9b9af4]
+- Updated dependencies [362f44f]
+- Updated dependencies [37f6f2e]
+- Updated dependencies [b9fd59d]
+- Updated dependencies [6c3a2d1]
+- Updated dependencies [3c0b1f6]
+- Updated dependencies [b88d260]
+- Updated dependencies [9723b63]
+- Updated dependencies [28314a6]
+- Updated dependencies [f13e8db]
+- Updated dependencies [f8bc3ec]
+- Updated dependencies [de4a86e]
+- Updated dependencies [0722bd9]
+- Updated dependencies [6fef402]
+- Updated dependencies [d5c33fd]
+- Updated dependencies [55f3ab3]
+- Updated dependencies [d6bc571]
+- Updated dependencies [45785ec]
+- Updated dependencies [429a0c1]
+- Updated dependencies [ea64bd7]
+- Updated dependencies [ccdf1cf]
+- Updated dependencies [2aedabf]
+- Updated dependencies [3f21c58]
+- Updated dependencies [e00df90]
+- Updated dependencies [984e712]
+- Updated dependencies [1e6a5bf]
+- Updated dependencies [1d58d73]
+- Updated dependencies [7b87d2f]
+- Updated dependencies [8cd7016]
+- Updated dependencies [ac70f8b]
+- Updated dependencies [378a9c9]
+- Updated dependencies [89f5cc2]
+- Updated dependencies [9088e4d]
+- Updated dependencies [7ce0198]
+- Updated dependencies [f1f2cdc]
+- Updated dependencies [9a05625]
+- Updated dependencies [aca4b5b]
+  - @rcarls/rc-common@0.8.0
+  - @rcarls/rc-button@0.8.0
+  - @rcarls/rc-textarea@0.8.0
+  - @rcarls/rc-toolbar@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes

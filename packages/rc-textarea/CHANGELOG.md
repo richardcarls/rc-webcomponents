@@ -1,5 +1,188 @@
 # @rcarls/rc-textarea
 
+## 0.8.0
+
+### Minor Changes
+
+- 32d4ec3: **Breaking:** `rc-field` no longer writes `data-*` state attributes on its host.
+  Computed state is now a custom state: `:state(focused)`, `:state(populated)`,
+  `:state(disabled)`, `:state(readonly)`, `:state(invalid)`, and
+  `:state(multiline)`. `data-required` and `data-validation-attempted` are removed.
+  `rc-textarea` exposes `:state(readonly)` in place of `data-readonly`.
+
+  Migration:
+
+  - Replace `rc-field[data-focused]` with `rc-field:state(focused)`, and likewise
+    for the other computed states.
+  - Replace `[data-has-label]` with `:has(> [slot='label'])`, `[data-group]` with
+    `:has(> fieldset)`, and `[data-control-provider]` with
+    `:has(> :is([data-rc-field-control], rc-select, rc-combobox, rc-textarea))`.
+  - Select a required control with `rc-field:has(:required)`, and an attempted
+    invalid control with `:user-invalid`.
+
+- 6fef402: Reflected properties no longer write their default values to the host. An
+  element without an `orientation`, `variant`, `placement`, or similar attribute
+  now carries none until the property changes, and removing the attribute
+  restores the default instead of leaving the property `null`. Pages updated by
+  DOM morphing, such as Turbo, Livewire, htmx, or Blazor enhanced navigation, no
+  longer lose those properties when the server markup omits them.
+
+  `rc-common` adds `includeDefaults()`, which puts `useDefault` properties back
+  into the first update's changed map.
+
+  Breaking changes:
+
+  - CSS that selected a default value, such as `rc-toolbar[orientation='horizontal']`,
+    no longer matches an element that omits the attribute. Select the
+    non-default value instead, or use `:not([orientation='vertical'])`.
+  - `rc-segmented-button` no longer reflects `value`, and `rc-menu-button` and
+    `rc-fab-menu` no longer reflect `placement`. Both attributes still set the
+    property.
+  - `rc-markdown-editor` replaces the `toolbar` property, which defaulted to
+    `true`, with `hideToolbar` (`hide-toolbar`). Replace `.toolbar=${false}`
+    with the `hide-toolbar` attribute.
+
+- 2aedabf: **Breaking:** shared token defaults now have one owner, the token contract in
+  `themes/token-contract.mjs`. `base.css`, component fallbacks, and the styling
+  guide are generated from it.
+
+  - Components fall back to the same defaults `base.css` declares, so a page
+    without `base.css` now renders like one with it. Fallbacks that differed
+    before change without `base.css`: for example, `rc-button`, `rc-field`, and
+    `rc-search-bar` use a `2.25em` control block size instead of `2.5rem`,
+    popups use a `0.125em` radius, and dialogs, sheets, and snackbars fade over
+    `120ms`. Fallbacks that defer to native or inherited styling, such as
+    `rc-button`'s `revert` background, are unchanged.
+  - `base.css` no longer declares derived tokens (`--rc-border`,
+    `--rc-control-radius`, the `--rc-popup-*` tokens, `--rc-motion-duration`,
+    and the item type tokens). Components resolve them where they read them, so
+    a theme scoped to a class or shadow host that sets only `--rc-surface` now
+    reaches popups too. Migration: if your own CSS reads one of these tokens
+    without a fallback, add the fallback or declare the token yourself.
+  - `base.css` no longer declares `--rc-font-family: inherit`, which left the
+    token unset anyway. Components still inherit the page font.
+  - `--rc-item-font-family`, `--rc-item-font-size`, and `--rc-item-line-height`
+    default to the shared type tokens, so menu, listbox, and adaptive-menu items
+    follow a theme's `--rc-font-*` tokens unless it sets an item type scale.
+  - `--rc-shadow` defaults to `0 2px 8px color-mix(in srgb, CanvasText 15%, transparent)`,
+    the value components already used, which follows dark color schemes.
+  - `@rcarls/rc-common` adds `rcToken()`, which reads a shared token with its
+    contract default as the fallback.
+
+- ac70f8b: **Breaking:** a line action with an `iconName` but no `createIcon` result now
+  shows its `label` as button text. It no longer renders an empty button carrying
+  a `data-icon` attribute.
+
+  Migration: pass `createIcon`, or `renderButton`, to render action icons.
+
+- 89f5cc2: When no theme sets `--rc-textarea-font-family`, the editor now copies the native
+  `<textarea>`'s font, line height, and spacing from the first render, so an unthemed
+  `rc-textarea` matches the native control's typography. Previously the copy only applied when
+  the textarea was replaced after the first render, so unthemed editors fell back to the
+  component's own `monospace` defaults; set `--rc-textarea-font-family` to keep them.
+
+### Patch Changes
+
+- 89356e4: Correct package registration examples, native-control requirements, keyboard
+  guidance, event descriptions, and CSS property defaults in the component
+  documentation.
+- 6c3a2d1: `rc-markdown-editor` now names its rich editing surface from every label of its native
+  textarea, or the textarea's `aria-label`. It previously found only a `<label for>` placed
+  inside the element, so a label outside it, a wrapping label, or an `aria-label` left the
+  editor unnamed. Clicks on any of those labels now focus the active editing surface.
+
+  `rc-common` exports `nativeLabelText()`, which returns the text that names a native control
+  for copying onto a shadow-DOM surface that stands in for it. `rc-textarea` uses it too, and
+  now treats a whitespace-only `aria-label` as no label.
+
+- 3c0b1f6: Elements write their attributes again after a DOM morph removes them. Turbo
+  page refreshes, Livewire, htmx, and Blazor enhanced navigation diff the live DOM
+  against server markup, which removed each element's default `role`,
+  `tabindex`, ARIA state on native children, state attributes such as
+  `has-label`, and the styles that hide a wrapped native control.
+
+  `rc-common` adds `MorphRecoveryController`, which watches an element's host and
+  light DOM for those attributes being removed and re-runs the element's sync.
+
+- 9723b63: Exclude a native control's own subtree when copying its wrapping label text to a shadow-DOM
+  surface. Initial textarea content and select option text no longer become part of that label.
+- 28314a6: Importing `rc-textarea` or `rc-markdown-editor` no longer requires a DOM. Their shared
+  stylesheets are now built on first use, and the markdown editor's bundled character
+  reference decoder creates its element lazily, so a server render that evaluates these
+  modules no longer throws.
+- f13e8db: Build core component packages for ES2021 and add optional browser API fallbacks
+  for ElementInternals, generated IDs, plugin stylesheets, and viewport sizing.
+  Document the minimum browser validation target separately from the tested
+  current-browser tier. Themes and plugins may declare their own requirements.
+
+  `setCustomState` now skips browsers whose CSS can't match `:state()`, including
+  Chromium 90–124, where the old `CustomStateSet` throws for names without `--`.
+  It returns whether the state was applied, and the new `supportsCustomStates`
+  exposes the same check. Where `:state()` doesn't match, `rc-page-turner` uses
+  classes and inline styles for its turn layers, and `rc-field` keys its focus
+  outline on `:focus-within`.
+
+- d5c33fd: In Firefox, every failed submit now moves focus to an invalid `rc-select`,
+  `rc-combobox` or `rc-textarea`, and the browser's message closes when focus
+  leaves. The native control gets a `blur` event at that point.
+- 1e6a5bf: Keep the caret on the new line after Enter by ignoring selection changes from stale editor DOM.
+  Restore collapsed selections reliably in WebKit.
+- 1d58d73: `rc-textarea` is no longer announced as invalid after a failed submit once
+  its value is valid again.
+- 7b87d2f: After a failed submit, `rc-textarea` clears its error at the first letter typed
+  on a phone keyboard. The error used to stay until the whole word was finished,
+  and screen readers repeated it. If composition is canceled or an input listener
+  sets a custom error, the editor reflects the final validity of the native textarea.
+- 8cd7016: Focus that reaches the native textarea inside `rc-textarea`, such as after a
+  failed submit, now moves to the editor. Before, text typed there was lost.
+- 378a9c9: Normalize CRLF and CR line endings to LF in `value`, `defaultValue`, and inserted text, as a native textarea does. Text with CRLF line breaks no longer keeps a `\r` on each line, which collapsed empty lines in Chromium and could misalign the gutter.
+- 9088e4d: The editor now mirrors the native `<textarea>`'s `placeholder` as `aria-placeholder` from the
+  first render; it was only set when the textarea was replaced later. A server-rendered
+  `rc-textarea` now hydrates to the same result as a client render.
+- 7ce0198: Preserve existing plain editor text nodes when native input already matches the
+  committed value. This avoids redundant text deletion and insertion announcements
+  from assistive technology when an input method commits composition.
+- f1f2cdc: Screen readers now hear that an `rc-textarea` is required when its native
+  textarea is, and no longer hear “New line” in an empty one.
+- aca4b5b: Every custom event these elements dispatch is now declared in `HTMLElementEventMap`, so
+  `addEventListener('rc-select-change', ...)` and similar calls receive a typed `CustomEvent`.
+  `rc-menu`, `rc-splitter`, and `rc-textarea` export the detail types they were missing:
+  `RCMenuCloseEvent`, `RCSplitterChangeEvent`, `RCTextareaChangeEvent`, and
+  `RCTextareaSelectEvent`.
+- Updated dependencies [7efb2b2]
+- Updated dependencies [e233d25]
+- Updated dependencies [38f5100]
+- Updated dependencies [f42051e]
+- Updated dependencies [7663825]
+- Updated dependencies [8aa7299]
+- Updated dependencies [aebaedd]
+- Updated dependencies [2a499c0]
+- Updated dependencies [a7e0741]
+- Updated dependencies [e9b9af4]
+- Updated dependencies [362f44f]
+- Updated dependencies [37f6f2e]
+- Updated dependencies [b9fd59d]
+- Updated dependencies [6c3a2d1]
+- Updated dependencies [3c0b1f6]
+- Updated dependencies [b88d260]
+- Updated dependencies [9723b63]
+- Updated dependencies [f13e8db]
+- Updated dependencies [f8bc3ec]
+- Updated dependencies [de4a86e]
+- Updated dependencies [0722bd9]
+- Updated dependencies [6fef402]
+- Updated dependencies [55f3ab3]
+- Updated dependencies [d6bc571]
+- Updated dependencies [45785ec]
+- Updated dependencies [429a0c1]
+- Updated dependencies [ea64bd7]
+- Updated dependencies [ccdf1cf]
+- Updated dependencies [2aedabf]
+- Updated dependencies [3f21c58]
+- Updated dependencies [e00df90]
+- Updated dependencies [9a05625]
+  - @rcarls/rc-common@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes

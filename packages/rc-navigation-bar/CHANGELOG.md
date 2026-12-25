@@ -1,5 +1,76 @@
 # @rcarls/rc-navigation-bar
 
+## 0.8.0
+
+### Minor Changes
+
+- ea64bd7: **Breaking:** components share one icon marker and one label marker. The
+  component a marker sits in sets its role and size.
+
+  | Removed                                                                                                            | Use                                       |
+  | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
+  | `data-rc-button-icon`, `data-rc-chip-icon`, `data-rc-menu-leading`, `data-rc-navigation-icon`                      | `data-rc-icon`                            |
+  | `data-rc-button-selected-icon`, `data-rc-segmented-button-selected-icon`, `data-rc-navigation-collapse-icon`       | `data-rc-icon="selected"`                 |
+  | `data-rc-navigation-expand-icon`                                                                                   | `data-rc-icon`                            |
+  | `data-rc-button-label`, `data-rc-chip-label`, `data-rc-menu-label`, `data-rc-navigation-label`, `data-group-label` | `data-rc-label`                           |
+  | `data-rc-menu-trailing`                                                                                            | content after the `data-rc-label` element |
+
+  A navigation rail toggle shows its `selected` icon while the rail is expanded,
+  as a toggle `rc-button` does. Theme icon geometry now covers `selected` icons
+  and menu item icons. A menu group's heading is the `[data-rc-label]` that is
+  the group's direct child.
+
+  Migration: rename the markers as the table shows. In CSS, scope a role by its
+  component context, for example `rc-chip [data-rc-icon]`.
+
+### Patch Changes
+
+- 9fa2d35: Components no longer let their internal `z-index` layers stack against the page, so a
+  navigation rail's links, a card's footer, or a slider's thumb no longer cover a sticky header
+  at the same `z-index`. Single controls (`rc-button`, `rc-chip`, `rc-meter`, `rc-progress`,
+  `rc-slider`, `rc-range-slider`) and `rc-page-turner` isolate their host. Cards, navigation,
+  splitters, and `rc-virtual-canvas` layer their parts in tree order instead, so author content
+  stays outside any stacking context and a popup there that falls back to fixed positioning,
+  without the top layer, still opens over later page content. `rc-card` renders its state layer
+  before the footer. The expanded `rc-app-bar` keeps its title under its actions inside the bar.
+  The Material field draws its active indicator as `::part(field)::before`, so the label and
+  group legend no longer need a `z-index`.
+  `rc-list` contains the lifted row's layer only during reordering, so fallback popups
+  can open over neighboring rows at rest.
+- Updated dependencies [7efb2b2]
+- Updated dependencies [e233d25]
+- Updated dependencies [38f5100]
+- Updated dependencies [f42051e]
+- Updated dependencies [7663825]
+- Updated dependencies [8aa7299]
+- Updated dependencies [aebaedd]
+- Updated dependencies [2a499c0]
+- Updated dependencies [a7e0741]
+- Updated dependencies [e9b9af4]
+- Updated dependencies [362f44f]
+- Updated dependencies [37f6f2e]
+- Updated dependencies [b9fd59d]
+- Updated dependencies [6c3a2d1]
+- Updated dependencies [3c0b1f6]
+- Updated dependencies [b88d260]
+- Updated dependencies [9723b63]
+- Updated dependencies [f13e8db]
+- Updated dependencies [f8bc3ec]
+- Updated dependencies [de4a86e]
+- Updated dependencies [0722bd9]
+- Updated dependencies [6fef402]
+- Updated dependencies [55f3ab3]
+- Updated dependencies [d6bc571]
+- Updated dependencies [45785ec]
+- Updated dependencies [429a0c1]
+- Updated dependencies [ea64bd7]
+- Updated dependencies [ccdf1cf]
+- Updated dependencies [2aedabf]
+- Updated dependencies [3f21c58]
+- Updated dependencies [e00df90]
+- Updated dependencies [9a05625]
+  - @rcarls/rc-common@0.8.0
+
 ## 0.7.0
 
 ### Patch Changes

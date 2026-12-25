@@ -3,7 +3,7 @@
   "publishConfig": {
     "access": "public"
   },
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Native <meter> enhancer with severity styling from low, high, and optimum, labeled threshold marks, and a formatted value display.",
   "repository": {
     "type": "git",

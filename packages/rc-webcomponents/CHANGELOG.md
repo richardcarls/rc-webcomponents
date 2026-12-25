@@ -1,5 +1,441 @@
 # @rcarls/rc-webcomponents
 
+## 0.8.0
+
+### Minor Changes
+
+- 7899778: Adds `rc-bar-chart`, which draws a native `<table>` as a single-series column chart. Each body
+  row is one bar: a row header for the category, a value as a `<data>` element or plain number,
+  and further cells shown as details. `data-rc-partial` marks a growing value, an empty value
+  leaves a gap, and a direct-child `<datalist>` draws labeled reference lines. The axis rounds
+  to clean ticks unless `max` is set, and tick labels follow the element's locale. The table
+  stays in the accessibility tree as the chart's data, and the chart region reads each bar
+  aloud with the arrow keys, Home, and End. The aggregate, the React wrappers, and all four
+  themes cover it.
+- 81d4824: Adds `rc-breadcrumbs`, a breadcrumb trail enhancer for a native `<nav>` and ordered list of
+  links that follows the WAI-ARIA Breadcrumb pattern. It names an unlabeled landmark in the
+  element's language, draws separators that assistive technology skips, and moves
+  `aria-current="page"` to the link matching `current-href` after client-side navigation.
+  The aggregate, the React wrappers, and all four themes cover it.
+- 4db22ea: Adds `rc-data-table`, a sortable-header enhancer for a native `<table>` that follows the
+  WAI-ARIA sortable table example. Authored `<button>` or link controls in
+  `<th data-rc-sort-key>` headers request a sort; the element reflects it as `aria-sort` on the
+  active header, draws a distinct indicator for each sort state, and fires a cancelable
+  `rc-data-table-sort` for the consumer to re-render the rows. It never sorts data itself. The
+  host becomes a focusable group named by the caption while the table overflows. The aggregate,
+  the React wrappers, and all four themes cover it.
+
+  `rc-pagination` now places its live region on the document body instead of inside the
+  element, so it never joins the consumer's markup.
+
+- 82872b9: Add `@rcarls/rc-page-turner`, a page-turn view for a stack of light-DOM pages
+  (`<rc-page-turner>` with `<rc-page-turner-page>` children) that follows the
+  WAI-ARIA APG carousel pattern without automatic rotation.
+
+  One page shows at a time. Every page stays connected, so a turn never
+  rebuilds content, and pages that aren't shown skip their own rendering through
+  `content-visibility: hidden`. A turn animates only the moving page's
+  `transform`, through the Web Animations API: forward, the current page swings
+  away around the inline-start spine and uncovers the next; back, the previous
+  page swings in over it. The spine follows `dir` and the writing mode. Reduced
+  motion and forced colors get a short fade instead, and an instant change or an
+  engine without `Element.animate()` gets none.
+
+  `activeIndex`/`defaultActiveIndex` work controlled or uncontrolled, with
+  `next()`, `previous()`, `goToIndex(index, instant)`, an `rc-page-turner-change`
+  event, optional previous/next buttons (`navigation`), and inline-axis arrow
+  keys plus Home/End on the focused viewport. Keys pressed inside page content
+  are left to the content. Touch and pen drags turn pages with the page
+  following the pointer, completing past halfway or on a swipe; mouse drags
+  join in with `mouse-dragging`. Accessibility state changes when a turn starts: the
+  departing page becomes `inert` and `aria-hidden`, and focus inside it moves to
+  the arriving page. Built-in text goes through the messages API under
+  `rc-page-turner`.
+
+  `@rcarls/rc-webcomponents` re-exports and registers the new package, with an
+  `./rc-page-turner` subpath and React and Solid typings.
+
+- 34fa00a: Adds `rc-pagination`, a pagination enhancer for a native `<nav>` holding page links or
+  buttons tagged with `data-rc-page`. It keeps `aria-current="page"` on the current page, names
+  the landmark and numbered controls, disables steps past either end, and fires a cancelable
+  `rc-pagination-change` that can hand link navigation to a client-side router. Links that
+  request a download or open in another browsing context keep their native behavior.
+  `mode="cursor"`
+  supports cursor (keyset) paging with only step controls and no page count; the event detail
+  is a union discriminated by `mode`, so narrow on it before reading `page`. The DOM-free
+  `paginationRange()` helper, also at `@rcarls/rc-pagination/range`, builds the page list on a
+  server. The aggregate, the React wrappers, and all four themes cover it.
+- 0f3f55e: Add `@rcarls/rc-theme-tailwind`, a CSS-only Tailwind CSS v4 token bridge and
+  calm SaaS reference theme. It maps Tailwind color, typography, spacing,
+  radius, shadow, and easing variables to the public `--rc-*` semantic contract,
+  with optional native controls and CSS-only component recipes.
+- 2ff138a: Adds generated Blazor event bindings. `blazor/rc-webcomponents.lib.module.js`
+  is a JavaScript initializer that registers every `rc-*` event with Blazor and
+  passes its detail to .NET, and `blazor/RcWebComponents.Events.cs` adds an
+  `EventArgs` class per event and the `[EventHandler]` attributes, so
+  `@onrc-pagination-change` handlers are typed. The docs gain a Blazor guide.
+- 3d6b960: Component manifests record the CSS syntax each custom property accepts in the
+  schema's `syntax` field, including shared tokens an element documents. The
+  aggregate package adds `dist/css-custom-data.json` (exported as
+  `./css-custom-data.json`), VS Code CSS custom data for every shared and
+  component token with its description, syntax, default, and the elements that
+  read it. Add it to `css.customData` for completion and hover documentation.
+- 6572c41: **Breaking:** the React and Solid JSX typings (`@rcarls/rc-webcomponents/react` and
+  `/solid`) are now generated from the Custom Elements Manifest and typed from each component's
+  own class and `HTMLElementEventMap` entries. They no longer export the hand-maintained
+  `RC*Ref`, `RC*Detail`, or shared value types.
+
+  Migration: import element and event types from the component packages, or from the
+  aggregate's per-component subpaths.
+
+  - `RCSelectRef` becomes `RCSelect` from `@rcarls/rc-select` (or
+    `@rcarls/rc-webcomponents/rc-select`); every other `RC<Name>Ref` becomes the `RC<Name>`
+    class the same way.
+  - Event detail types use each package's names, for example `RCSelectChangeDetail` becomes
+    `RCSelectChangeEvent`, `RCComboboxCreateDetail` becomes `RCComboboxCreateEvent`,
+    `RCMenuActivateDetail` becomes `RCMenuActivateEvent`, `RCTransferListChangeDetail` becomes
+    `RCTransferListChangeEvent`, and `RCVirtualCanvasRenderDetail` and
+    `RCVirtualCanvasPointerDetail` become `RCVirtualCanvasRenderInit` and
+    `RCVirtualCanvasPointerInit`. Event handler props such as `onrc-select-change` are now
+    typed, so most casts can be dropped.
+  - Value types such as `RCSelectOption` and `RCSelectValue` come from their packages.
+
+  The typings also cover every element property, accept numeric strings for numeric
+  attributes, and type the components' CSS custom properties in `style` objects.
+
+- 1a35860: **Breaking:** the element classes `RcMarkdownEditor` and `RcEditorToolbar` are renamed
+  `RCMarkdownEditor` and `RCEditorToolbar`, matching every other `RC*` element class. The tags
+  and their behavior are unchanged.
+
+  Migration: rename imports and type references, for example
+  `import { RCMarkdownEditor } from '@rcarls/rc-markdown-editor'`.
+
+- 3617003: Adds `@rcarls/rc-webcomponents/themes/pre-upgrade.css`, which gives every shadow-DOM element
+  the `display` it takes once defined while it is still undefined. A server-rendered page that
+  links it early no longer reflows when the elements register. The values are generated from
+  each element's own `:host` styles at build time.
+- 81ceee8: Add `rc-meter`, which enhances a native `<meter>`. The fill takes its color
+  from the region the value falls in (`optimum`, `suboptimal`, or `poor`, derived
+  from `low`, `high`, and `optimum` the way browsers derive it), and the track is
+  a dimmed step of that color. The gauge follows the native meter's reading
+  unless the host sets `value`, and `value-text` overrides the native
+  `aria-valuetext` only while set. A direct-child `<datalist>` draws labeled
+  threshold marks, which wrap into a key when they would overlap. Where custom
+  states are supported, the host also matches `:state(optimum)`,
+  `:state(suboptimal)`, or `:state(poor)`.
+- 2aedabf: **Breaking:** shared token defaults now have one owner, the token contract in
+  `themes/token-contract.mjs`. `base.css`, component fallbacks, and the styling
+  guide are generated from it.
+
+  - Components fall back to the same defaults `base.css` declares, so a page
+    without `base.css` now renders like one with it. Fallbacks that differed
+    before change without `base.css`: for example, `rc-button`, `rc-field`, and
+    `rc-search-bar` use a `2.25em` control block size instead of `2.5rem`,
+    popups use a `0.125em` radius, and dialogs, sheets, and snackbars fade over
+    `120ms`. Fallbacks that defer to native or inherited styling, such as
+    `rc-button`'s `revert` background, are unchanged.
+  - `base.css` no longer declares derived tokens (`--rc-border`,
+    `--rc-control-radius`, the `--rc-popup-*` tokens, `--rc-motion-duration`,
+    and the item type tokens). Components resolve them where they read them, so
+    a theme scoped to a class or shadow host that sets only `--rc-surface` now
+    reaches popups too. Migration: if your own CSS reads one of these tokens
+    without a fallback, add the fallback or declare the token yourself.
+  - `base.css` no longer declares `--rc-font-family: inherit`, which left the
+    token unset anyway. Components still inherit the page font.
+  - `--rc-item-font-family`, `--rc-item-font-size`, and `--rc-item-line-height`
+    default to the shared type tokens, so menu, listbox, and adaptive-menu items
+    follow a theme's `--rc-font-*` tokens unless it sets an item type scale.
+  - `--rc-shadow` defaults to `0 2px 8px color-mix(in srgb, CanvasText 15%, transparent)`,
+    the value components already used, which follows dark color schemes.
+  - `@rcarls/rc-common` adds `rcToken()`, which reads a shared token with its
+    contract default as the fallback.
+
+- 3f21c58: Server-rendered elements now hydrate to the same shadow DOM a client render produces. The
+  elements that read native children, slotted content, or slot-derived state while rendering
+  use `HydrationController`: their first client update matches the server markup, and a
+  second update applies the real state. Every element except `rc-textarea` and the internal
+  `rc-editor-toolbar` is verified by a per-package server-render fixture.
+
+  `@rcarls/rc-webcomponents/hydrate-support` loads Lit's hydration support; import it before
+  any element definition on a server-rendered page.
+
+  `rc-page-turner` no longer throws when inserted markup connects it before its pages upgrade.
+
+- 984e712: Every component that injects light-DOM base styles now also ships them as a static
+  stylesheet at `@rcarls/<package>/base.css`, and `@rcarls/rc-webcomponents` adds
+  `themes/components-base.css`, which imports all of them. Linking these from a
+  server-rendered page applies the structural layout before the elements upgrade. A
+  `<link>` or `<style>` marked `data-rc-light-dom-base="<tag>"` (or `"all"`) also stops the
+  element from injecting its runtime copy.
+- 422a91a: Adds generated Vue and Svelte typings. `@rcarls/rc-webcomponents/vue` declares
+  every element in Vue's `GlobalComponents`, and
+  `@rcarls/rc-webcomponents/svelte` adds them to `svelte/elements`, so `vue-tsc`,
+  `svelte-check`, and the editor tooling check properties, attribute values, and
+  typed event details. The docs gain Vue and Svelte guides.
+
+### Patch Changes
+
+- 2c908e3: A handle drag that ends at its starting height no longer steps the sheet
+  on the click that follows it. The tap threshold now uses the largest
+  pointer displacement during the gesture, not the net height change.
+- 2fb11a8: `move-bounds="parent"` now keeps a dialog inside the element that contains `<rc-dialog>`. It
+  measured the inline `<rc-dialog>` element itself, whose box is empty, so moving or resizing
+  pushed the dialog outside its container. The bounds apply to both moving and resizing.
+- 25e00b9: `rc-fab` button hover, pressed, focus, and disabled styles now apply in
+  Chromium and Firefox, not only WebKit. A scroll-revealed FAB stays visible
+  while its button has keyboard focus. `rc-fab` now ships `base.css`.
+- 9fa2d35: Components no longer let their internal `z-index` layers stack against the page, so a
+  navigation rail's links, a card's footer, or a slider's thumb no longer cover a sticky header
+  at the same `z-index`. Single controls (`rc-button`, `rc-chip`, `rc-meter`, `rc-progress`,
+  `rc-slider`, `rc-range-slider`) and `rc-page-turner` isolate their host. Cards, navigation,
+  splitters, and `rc-virtual-canvas` layer their parts in tree order instead, so author content
+  stays outside any stacking context and a popup there that falls back to fixed positioning,
+  without the top layer, still opens over later page content. `rc-card` renders its state layer
+  before the footer. The expanded `rc-app-bar` keeps its title under its actions inside the bar.
+  The Material field draws its active indicator as `::part(field)::before`, so the label and
+  group legend no longer need a `z-index`.
+  `rc-list` contains the lifted row's layer only during reordering, so fallback popups
+  can open over neighboring rows at rest.
+- 37f6cff: Release label click listeners when a Markdown editor disconnects, and reconnect them to its
+  current labels when it returns. External labels no longer retain removed editor instances.
+- 6c3a2d1: `rc-markdown-editor` now names its rich editing surface from every label of its native
+  textarea, or the textarea's `aria-label`. It previously found only a `<label for>` placed
+  inside the element, so a label outside it, a wrapping label, or an `aria-label` left the
+  editor unnamed. Clicks on any of those labels now focus the active editing surface.
+
+  `rc-common` exports `nativeLabelText()`, which returns the text that names a native control
+  for copying onto a shadow-DOM surface that stands in for it. `rc-textarea` uses it too, and
+  now treats a whitespace-only `aria-label` as no label.
+
+- 9723b63: Exclude a native control's own subtree when copying its wrapping label text to a shadow-DOM
+  surface. Initial textarea content and select option text no longer become part of that label.
+- f13e8db: Build core component packages for ES2021 and add optional browser API fallbacks
+  for ElementInternals, generated IDs, plugin stylesheets, and viewport sizing.
+  Document the minimum browser validation target separately from the tested
+  current-browser tier. Themes and plugins may declare their own requirements.
+
+  `setCustomState` now skips browsers whose CSS can't match `:state()`, including
+  Chromium 90–124, where the old `CustomStateSet` throws for names without `--`.
+  It returns whether the state was applied, and the new `supportsCustomStates`
+  exposes the same check. Where `:state()` doesn't match, `rc-page-turner` uses
+  classes and inline styles for its turn layers, and `rc-field` keys its focus
+  outline on `:focus-within`.
+
+- d6bc571: Improve the contrast of highlighted options in unthemed selection controls.
+  The default highlight uses CanvasText for the background and Canvas for
+  the label. Standalone listbox selections now use the same shared tokens.
+  Set `--rc-highlight` and `--rc-highlight-text` together to customize the pair.
+  Listbox-specific selection colors still take precedence.
+- f4e94c5: `rc-snackbar`'s auto-close timer now runs only while the pointer and focus are outside the
+  snackbar. It starts over with the full duration when they leave, so a message doesn't close while
+  someone is using it.
+- 7ce0198: Preserve existing plain editor text nodes when native input already matches the
+  committed value. This avoids redundant text deletion and insertion announcements
+  from assistive technology when an input method commits composition.
+- Updated dependencies [1f12e60]
+- Updated dependencies [1f37aa7]
+- Updated dependencies [e2a44ef]
+- Updated dependencies [3f2f9b8]
+- Updated dependencies [7899778]
+- Updated dependencies [81d4824]
+- Updated dependencies [4db22ea]
+- Updated dependencies [82872b9]
+- Updated dependencies [34fa00a]
+- Updated dependencies [7efb2b2]
+- Updated dependencies [bca754a]
+- Updated dependencies [d068aa5]
+- Updated dependencies [ed06a45]
+- Updated dependencies [d58e8e5]
+- Updated dependencies [2c908e3]
+- Updated dependencies [1fb491b]
+- Updated dependencies [7127f26]
+- Updated dependencies [1edc005]
+- Updated dependencies [fae4194]
+- Updated dependencies [142b8a5]
+- Updated dependencies [b7fb87e]
+- Updated dependencies [469f98f]
+- Updated dependencies [a6f30ff]
+- Updated dependencies [af61d21]
+- Updated dependencies [76633d5]
+- Updated dependencies [6514a25]
+- Updated dependencies [ddd5428]
+- Updated dependencies [046297c]
+- Updated dependencies [3f7d469]
+- Updated dependencies [0adff44]
+- Updated dependencies [6c1fcf5]
+- Updated dependencies [aa60edb]
+- Updated dependencies [e233d25]
+- Updated dependencies [925ff3e]
+- Updated dependencies [37fd3a4]
+- Updated dependencies [37f7deb]
+- Updated dependencies [d48a306]
+- Updated dependencies [73bdd04]
+- Updated dependencies [64d283f]
+- Updated dependencies [435dfc8]
+- Updated dependencies [c46c4d4]
+- Updated dependencies [6585098]
+- Updated dependencies [4f4adf8]
+- Updated dependencies [89356e4]
+- Updated dependencies [b8caf97]
+- Updated dependencies [620e179]
+- Updated dependencies [f507e13]
+- Updated dependencies [5467aa0]
+- Updated dependencies [d77e2e2]
+- Updated dependencies [9a47284]
+- Updated dependencies [2fb11a8]
+- Updated dependencies [59c7389]
+- Updated dependencies [5dd4869]
+- Updated dependencies [25e00b9]
+- Updated dependencies [32d4ec3]
+- Updated dependencies [b568b76]
+- Updated dependencies [32d4ec3]
+- Updated dependencies [e53942f]
+- Updated dependencies [8aa7299]
+- Updated dependencies [0c21956]
+- Updated dependencies [7bef893]
+- Updated dependencies [9fa2d35]
+- Updated dependencies [aebaedd]
+- Updated dependencies [2a499c0]
+- Updated dependencies [9ff748a]
+- Updated dependencies [cda9ebe]
+- Updated dependencies [362f44f]
+- Updated dependencies [954d46f]
+- Updated dependencies [37f6f2e]
+- Updated dependencies [b9fd59d]
+- Updated dependencies [37f6cff]
+- Updated dependencies [6c3a2d1]
+- Updated dependencies [1a35860]
+- Updated dependencies [c2659d1]
+- Updated dependencies [36e576b]
+- Updated dependencies [5738a19]
+- Updated dependencies [491039c]
+- Updated dependencies [5d9b822]
+- Updated dependencies [3c0b1f6]
+- Updated dependencies [b88d260]
+- Updated dependencies [9723b63]
+- Updated dependencies [62bfe0a]
+- Updated dependencies [28314a6]
+- Updated dependencies [019446e]
+- Updated dependencies [f13e8db]
+- Updated dependencies [d6c82d2]
+- Updated dependencies [760742b]
+- Updated dependencies [f8bc3ec]
+- Updated dependencies [7b3db98]
+- Updated dependencies [2613cf3]
+- Updated dependencies [710a9ff]
+- Updated dependencies [de4a86e]
+- Updated dependencies [81ceee8]
+- Updated dependencies [0722bd9]
+- Updated dependencies [f38d8c1]
+- Updated dependencies [6fef402]
+- Updated dependencies [d5c33fd]
+- Updated dependencies [c250dcd]
+- Updated dependencies [55f3ab3]
+- Updated dependencies [4c7f32b]
+- Updated dependencies [93509d7]
+- Updated dependencies [d1e2526]
+- Updated dependencies [d42dab4]
+- Updated dependencies [a7e011a]
+- Updated dependencies [c67b527]
+- Updated dependencies [472b781]
+- Updated dependencies [6585098]
+- Updated dependencies [1f4c6f7]
+- Updated dependencies [85df9b7]
+- Updated dependencies [67af090]
+- Updated dependencies [bbac69f]
+- Updated dependencies [6aae6c9]
+- Updated dependencies [08cf651]
+- Updated dependencies [40d1f67]
+- Updated dependencies [e12103f]
+- Updated dependencies [6585098]
+- Updated dependencies [45776dd]
+- Updated dependencies [0040599]
+- Updated dependencies [627b23e]
+- Updated dependencies [9805587]
+- Updated dependencies [42e9949]
+- Updated dependencies [254e8c0]
+- Updated dependencies [50cb2f8]
+- Updated dependencies [927b39c]
+- Updated dependencies [aeba8b1]
+- Updated dependencies [d6bc571]
+- Updated dependencies [45785ec]
+- Updated dependencies [429a0c1]
+- Updated dependencies [ea64bd7]
+- Updated dependencies [ccdf1cf]
+- Updated dependencies [2aedabf]
+- Updated dependencies [b95f6c0]
+- Updated dependencies [4a7ec08]
+- Updated dependencies [7c21899]
+- Updated dependencies [953074e]
+- Updated dependencies [079cf0e]
+- Updated dependencies [2ecaa6a]
+- Updated dependencies [f4e94c5]
+- Updated dependencies [3f21c58]
+- Updated dependencies [e00df90]
+- Updated dependencies [984e712]
+- Updated dependencies [431f773]
+- Updated dependencies [1e6a5bf]
+- Updated dependencies [1d58d73]
+- Updated dependencies [7b87d2f]
+- Updated dependencies [8cd7016]
+- Updated dependencies [ac70f8b]
+- Updated dependencies [378a9c9]
+- Updated dependencies [89f5cc2]
+- Updated dependencies [9088e4d]
+- Updated dependencies [7ce0198]
+- Updated dependencies [f1f2cdc]
+- Updated dependencies [18ae5e1]
+- Updated dependencies [9a05625]
+- Updated dependencies [8c230c9]
+- Updated dependencies [aca4b5b]
+- Updated dependencies [e71a948]
+  - @rcarls/rc-accordion@0.8.0
+  - @rcarls/rc-adaptive-menu@0.8.0
+  - @rcarls/rc-bar-chart@0.8.0
+  - @rcarls/rc-breadcrumbs@0.8.0
+  - @rcarls/rc-data-table@0.8.0
+  - @rcarls/rc-pagination@0.8.0
+  - @rcarls/rc-page-turner@0.8.0
+  - @rcarls/rc-select@0.8.0
+  - @rcarls/rc-combobox@0.8.0
+  - @rcarls/rc-app-bar@0.8.0
+  - @rcarls/rc-bottom-sheet@0.8.0
+  - @rcarls/rc-dialog@0.8.0
+  - @rcarls/rc-button@0.8.0
+  - @rcarls/rc-chip@0.8.0
+  - @rcarls/rc-fab@0.8.0
+  - @rcarls/rc-fab-menu@0.8.0
+  - @rcarls/rc-menu-button@0.8.0
+  - @rcarls/rc-card@0.8.0
+  - @rcarls/rc-carousel@0.8.0
+  - @rcarls/rc-chip-group@0.8.0
+  - @rcarls/rc-listbox@0.8.0
+  - @rcarls/rc-markdown-editor@0.8.0
+  - @rcarls/rc-progress@0.8.0
+  - @rcarls/rc-scroller@0.8.0
+  - @rcarls/rc-splitter@0.8.0
+  - @rcarls/rc-textarea@0.8.0
+  - @rcarls/rc-toolbar@0.8.0
+  - @rcarls/rc-transfer-list@0.8.0
+  - @rcarls/rc-virtual-canvas@0.8.0
+  - @rcarls/rc-disclosure@0.8.0
+  - @rcarls/rc-field@0.8.0
+  - @rcarls/rc-search-bar@0.8.0
+  - @rcarls/rc-menubar@0.8.0
+  - @rcarls/rc-list@0.8.0
+  - @rcarls/rc-meter@0.8.0
+  - @rcarls/rc-navigation-bar@0.8.0
+  - @rcarls/rc-navigation-rail@0.8.0
+  - @rcarls/rc-range-slider@0.8.0
+  - @rcarls/rc-slider@0.8.0
+  - @rcarls/rc-menu@0.8.0
+  - @rcarls/rc-popover@0.8.0
+  - @rcarls/rc-segmented-button@0.8.0
+  - @rcarls/rc-snackbar@0.8.0
+  - @rcarls/rc-virtual-scroller@0.8.0
+  - @rcarls/rc-tooltip@0.8.0
+  - @rcarls/rc-switch@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes

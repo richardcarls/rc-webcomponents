@@ -1,5 +1,162 @@
 # @rcarls/rc-dialog
 
+## 0.8.0
+
+### Minor Changes
+
+- d77e2e2: **Breaking:** `<rc-dialog>` and `<rc-bottom-sheet>` hosts are `display: contents`
+  by default, set in their `@layer rc-base` styles. The host only wraps the native
+  `<dialog>`, so it no longer takes a flex gap or grid cell where it is placed.
+  Migration: move any margin, padding, or border set on the host to the inner
+  `<dialog>`, and remove `display: contents` rules written to work around the gap.
+- 2a499c0: `rc-dialog` and `rc-bottom-sheet` now extend Lit's `ReactiveElement` instead of
+  `LitElement`. They rendered nothing, but Lit still kept a marker comment in the
+  author's markup, and a DOM morph that removed it made the next update throw.
+  `rc-editor-toolbar` now renders into a shadow root instead of its light DOM, so
+  it hydrates from server-rendered markup and survives a morph.
+
+  `rc-bottom-sheet` keeps its `closed-by="any"` and `resize="vertical"` defaults
+  off the host like other reflected defaults, and `ResizeController` from
+  `rc-common` puts its injected resize grip back after a morph removes it. The
+  toolbar's heading select now renders the active level with the `selected`
+  attribute, which a server render serializes correctly.
+
+  Breaking changes:
+
+  - A subclass of `RCDialog` or `RCBottomSheet` can no longer return a template
+    from `render()`. Render inside the author's `<dialog>` instead.
+  - Selectors that reached into `rc-editor-toolbar`, such as
+    `rc-editor-toolbar rc-button`, no longer match. Use the
+    `--rc-markdown-editor-toolbar-*` custom properties, which inherit into the
+    toolbar.
+
+- 6fef402: Reflected properties no longer write their default values to the host. An
+  element without an `orientation`, `variant`, `placement`, or similar attribute
+  now carries none until the property changes, and removing the attribute
+  restores the default instead of leaving the property `null`. Pages updated by
+  DOM morphing, such as Turbo, Livewire, htmx, or Blazor enhanced navigation, no
+  longer lose those properties when the server markup omits them.
+
+  `rc-common` adds `includeDefaults()`, which puts `useDefault` properties back
+  into the first update's changed map.
+
+  Breaking changes:
+
+  - CSS that selected a default value, such as `rc-toolbar[orientation='horizontal']`,
+    no longer matches an element that omits the attribute. Select the
+    non-default value instead, or use `:not([orientation='vertical'])`.
+  - `rc-segmented-button` no longer reflects `value`, and `rc-menu-button` and
+    `rc-fab-menu` no longer reflect `placement`. Both attributes still set the
+    property.
+  - `rc-markdown-editor` replaces the `toolbar` property, which defaulted to
+    `true`, with `hideToolbar` (`hide-toolbar`). Replace `.toolbar=${false}`
+    with the `hide-toolbar` attribute.
+
+- 2aedabf: **Breaking:** shared token defaults now have one owner, the token contract in
+  `themes/token-contract.mjs`. `base.css`, component fallbacks, and the styling
+  guide are generated from it.
+
+  - Components fall back to the same defaults `base.css` declares, so a page
+    without `base.css` now renders like one with it. Fallbacks that differed
+    before change without `base.css`: for example, `rc-button`, `rc-field`, and
+    `rc-search-bar` use a `2.25em` control block size instead of `2.5rem`,
+    popups use a `0.125em` radius, and dialogs, sheets, and snackbars fade over
+    `120ms`. Fallbacks that defer to native or inherited styling, such as
+    `rc-button`'s `revert` background, are unchanged.
+  - `base.css` no longer declares derived tokens (`--rc-border`,
+    `--rc-control-radius`, the `--rc-popup-*` tokens, `--rc-motion-duration`,
+    and the item type tokens). Components resolve them where they read them, so
+    a theme scoped to a class or shadow host that sets only `--rc-surface` now
+    reaches popups too. Migration: if your own CSS reads one of these tokens
+    without a fallback, add the fallback or declare the token yourself.
+  - `base.css` no longer declares `--rc-font-family: inherit`, which left the
+    token unset anyway. Components still inherit the page font.
+  - `--rc-item-font-family`, `--rc-item-font-size`, and `--rc-item-line-height`
+    default to the shared type tokens, so menu, listbox, and adaptive-menu items
+    follow a theme's `--rc-font-*` tokens unless it sets an item type scale.
+  - `--rc-shadow` defaults to `0 2px 8px color-mix(in srgb, CanvasText 15%, transparent)`,
+    the value components already used, which follows dark color schemes.
+  - `@rcarls/rc-common` adds `rcToken()`, which reads a shared token with its
+    contract default as the fallback.
+
+- 984e712: Every component that injects light-DOM base styles now also ships them as a static
+  stylesheet at `@rcarls/<package>/base.css`, and `@rcarls/rc-webcomponents` adds
+  `themes/components-base.css`, which imports all of them. Linking these from a
+  server-rendered page applies the structural layout before the elements upgrade. A
+  `<link>` or `<style>` marked `data-rc-light-dom-base="<tag>"` (or `"all"`) also stops the
+  element from injecting its runtime copy.
+
+### Patch Changes
+
+- 1edc005: Add `persistent` to `rc-bottom-sheet` for a standard sheet that stays on screen. At its lowest snap point the sheet is collapsed and shown while its inner `<dialog>` stays closed, so it never captures Escape or the system back button. Above that point its `<dialog>` is open and non-modal, and a close request allowed by `closed-by` collapses the sheet instead of closing it, firing `rc-bottom-sheet-snap` with the new `close-request` trigger. `requestClose()` and a swipe dismiss collapse it too, after a cancelable `rc-dialog-request-close`; `close()` or `open = false` hides it, as does a close request on a sheet without `snap-points`.
+
+  `rc-dialog` now moves an open dialog to the mode its settings call for when `modal` or `closed-by` changes, including between modal and non-modal, without firing close or toggle events.
+
+- 89356e4: Correct package registration examples, native-control requirements, keyboard
+  guidance, event descriptions, and CSS property defaults in the component
+  documentation.
+- 5467aa0: Show a detached dialog (non-modal with `closed-by="none"`, or a collapsed
+  `persistent` sheet) through a new `:state(detached)` host state instead of
+  inline styles, so a `display` the consumer sets on the inner `<dialog>`, such
+  as `grid`, still applies.
+
+  Browsers without `:state()` support fall back to the inline styles.
+
+- 9a47284: `rc-dialog` keeps focus where it was when a non-modal open moves focus
+  into the dialog. An expanding persistent `rc-bottom-sheet`, which reopens
+  its `<dialog>` natively, no longer drops focus from its handle to the page,
+  so the next key press keeps stepping through the snap points.
+- 2fb11a8: `move-bounds="parent"` now keeps a dialog inside the element that contains `<rc-dialog>`. It
+  measured the inline `<rc-dialog>` element itself, whose box is empty, so moving or resizing
+  pushed the dialog outside its container. The bounds apply to both moving and resizing.
+- 019446e: Open a non-modal `closed-by="none"` dialog or sheet without the native `<dialog>` open state. The component shows the closed `<dialog>` with inline styles instead, so the inner `<dialog>` has no `[open]` attribute; style the open surface through the host's `[open]`. Firefox for Android sends the system back button to any open `<dialog>`, even one that cannot close, which left the page unable to go back while a persistent sheet was showing.
+- 55f3ab3: The resize grip added when there is no handle now sits on the edge or corner
+  set by `resize-origin`, so an `rc-bottom-sheet` has it at the top instead of
+  the bottom corner. The sheet shows the grip while it has keyboard focus. It
+  stays last in the tab order when content is added later.
+- ccdf1cf: `rc-common` adds `defineLightDomBaseStyles(name, css)`, which registers a component's
+  structural light-DOM stylesheet and returns the function that installs it once per document
+  or shadow root, plus `registeredLightDomBaseStyles()` for build tooling. Every component
+  that injects light-DOM base styles now uses it.
+
+  A root that already holds a stylesheet whose `data-rc-light-dom-base` attribute lists the
+  component's tag, or `all`, no longer receives a second runtime copy. A server-rendered page
+  can mark a linked base stylesheet that way to skip the injection.
+
+- Updated dependencies [7efb2b2]
+- Updated dependencies [e233d25]
+- Updated dependencies [38f5100]
+- Updated dependencies [f42051e]
+- Updated dependencies [7663825]
+- Updated dependencies [8aa7299]
+- Updated dependencies [aebaedd]
+- Updated dependencies [2a499c0]
+- Updated dependencies [a7e0741]
+- Updated dependencies [e9b9af4]
+- Updated dependencies [362f44f]
+- Updated dependencies [37f6f2e]
+- Updated dependencies [b9fd59d]
+- Updated dependencies [6c3a2d1]
+- Updated dependencies [3c0b1f6]
+- Updated dependencies [b88d260]
+- Updated dependencies [9723b63]
+- Updated dependencies [f13e8db]
+- Updated dependencies [f8bc3ec]
+- Updated dependencies [de4a86e]
+- Updated dependencies [0722bd9]
+- Updated dependencies [6fef402]
+- Updated dependencies [55f3ab3]
+- Updated dependencies [d6bc571]
+- Updated dependencies [45785ec]
+- Updated dependencies [429a0c1]
+- Updated dependencies [ea64bd7]
+- Updated dependencies [ccdf1cf]
+- Updated dependencies [2aedabf]
+- Updated dependencies [3f21c58]
+- Updated dependencies [e00df90]
+- Updated dependencies [9a05625]
+  - @rcarls/rc-common@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes
