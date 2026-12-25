@@ -1657,13 +1657,20 @@ test.for(['chips', 'compact'] as const)(
   },
 );
 
-test('a tapped popover option refocuses the input without reopening the list', async () => {
+test.for([
+  { pick: 'the current option', value: 'banana', early: 1 },
+  // The new text is announced only if the input keeps focus for a moment.
+  { pick: 'another option', value: 'apple', early: 0 },
+])('tapping $pick refocuses the input without reopening the list', async ({ value, early }) => {
   const screen = render(makeCombobox());
   const $host = await getHost(screen);
   const $input = $host.renderRoot.querySelector<HTMLInputElement>('#trigger')!;
+  const onBlur = vi.fn();
 
+  $host.value = value;
   $input.focus();
   await $host.updateComplete;
+  $input.addEventListener('blur', onBlur);
 
   expect($host.open).toBe(true);
 
@@ -1679,6 +1686,14 @@ test('a tapped popover option refocuses the input without reopening the list', a
   );
 
   expect($host.value).toBe('banana');
+  expect($input.value).toBe('Banana');
+  expect(onBlur).toHaveBeenCalledTimes(early);
+
+  await vi.waitFor(() => {
+    expect(onBlur).toHaveBeenCalledTimes(1);
+    expect(($host.renderRoot as ShadowRoot).activeElement).toBe($input);
+  });
+
   expect(($host.renderRoot as ShadowRoot).activeElement).toBe($input);
   expect($host.open).toBe(false);
 });

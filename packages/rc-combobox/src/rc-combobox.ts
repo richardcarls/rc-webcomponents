@@ -51,6 +51,8 @@ export interface RCComboboxMessages extends RCSelectMessages {
 
 /** Wait after the last keystroke, so the status follows the screen reader's typing echo. */
 const RESULTS_DELAY = 500;
+// How long TalkBack needs to pick up new input text before focus can move.
+const REFOCUS_DELAY = 250;
 
 export const DEFAULT_COMBOBOX_MESSAGES: Readonly<RCComboboxMessages> = Object.freeze({
   ...DEFAULT_SELECT_MESSAGES,
@@ -258,6 +260,9 @@ export class RCCombobox extends RCSelect {
 
   /** The status last spoken, or implied by the list a person opened. */
   private _spokenResults = '';
+  /** Input text when an option was picked, before the selection replaced it. */
+  private _textBeforePick?: string;
+  private _refocusTimer?: ReturnType<typeof setTimeout>;
 
   /** Matching options, with the "Create" option's text when it is offered. */
   private get _resultsStatus(): string {
@@ -294,6 +299,7 @@ export class RCCombobox extends RCSelect {
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    clearTimeout(this._refocusTimer);
     clearTimeout(this._resultsTimer);
   }
 
@@ -472,6 +478,7 @@ export class RCCombobox extends RCSelect {
       return;
     }
 
+    this._textBeforePick = this._$filterInput?.value;
     super._handleListboxChange(e);
     // The pick says more than how many options matched before it.
     clearTimeout(this._resultsTimer);
@@ -490,6 +497,27 @@ export class RCCombobox extends RCSelect {
       this._$listbox?.clearFilter();
       this._updateCreateOption();
     }
+  }
+
+  /**
+   * A blur right after the text changes drops TalkBack's announcement of the new text and
+   * leaves only the letters the caret passed, such as "ana". Let the change go out first.
+   */
+  protected override _refocusTrigger(): void {
+    clearTimeout(this._refocusTimer);
+
+    if (this._textBeforePick === this._selectedLabel) {
+      super._refocusTrigger();
+
+      return;
+    }
+
+    this._refocusTimer = setTimeout(() => {
+      // Leave the input alone if the user has moved on.
+      if (this.isConnected && !this.open && this._$filterInput?.value === this._selectedLabel) {
+        super._refocusTrigger();
+      }
+    }, REFOCUS_DELAY);
   }
 
   private async _activateCreate(text: string) {
@@ -566,13 +594,18 @@ export class RCCombobox extends RCSelect {
     return super.value;
   }
 
+  private get _selectedLabel(): string {
+    const value = this.selectedValues[0];
+
+    return value ? this._labelFor(value) : '';
+  }
+
   private _syncInputToSelection(): void {
     if (this.multiple) {
       return;
     }
 
-    const value = this.selectedValues[0];
-    const label = value ? this._labelFor(value) : '';
+    const label = this._selectedLabel;
 
     this._filterText = label;
 
