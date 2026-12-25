@@ -1,0 +1,5 @@
+swipe:right~     Price, button
+double-tap       Price, button, Row 1 | Sorted by Price, ascending
+swipe:right~     Ivy, row header, Column 1
+swipe:right~     $8, Column 2
+swipe:right~     Fern, row header, Column 1
